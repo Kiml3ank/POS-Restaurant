@@ -138,7 +138,10 @@
 Prisma `where` เทียบคอลัมน์ข้ามกันไม่ได้ จึงตรวจด้วย JS ต่อจาก query **ในฟังก์ชันเดียวกัน**
 ผลพลอยได้ที่ตั้งใจ: **ลดตำแหน่งเจ้าของเป็นผู้จัดการ = session ที่สาขาอื่นตายทันทีใน request ถัดไป**
 
-**`getCurrentStaff()` คืน `{ ...staff, branchId: session.branchId, branch: session.branch, homeBranchId: staff.branchId }`**
+**`getCurrentStaff()` คืน `{ ...staff, branchId: session.branchId, branch: session.branch }`**
+
+(ร่างแรกมี `homeBranchId` ด้วย — ตัดออกตอนเขียน plan เพราะไล่ครบทุกบรรทัดแล้ว **ไม่มีที่ไหนใช้สาขาบ้าน
+ของคนที่ล็อกอินอยู่เลย** · วันที่ต้องใช้ให้ query `Staff.branchId` จาก DB ตรง ๆ ไม่ใช่เติมฟิลด์เผื่อไว้)
 
 → โค้ดที่อ่าน `staff.branchId` / `staff.branch.*` ของพนักงานที่ล็อกอินอยู่ ได้สาขาที่กำลังทำงานทันที
 (grep เจอ 138 + 38 บรรทัด แต่ **บางบรรทัดเป็นแถว `Staff` ที่ดึงจาก DB ตรง ๆ ไม่ใช่คนที่ล็อกอิน**
