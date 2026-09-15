@@ -146,7 +146,7 @@ export async function loginStaff(staffCode: string, pin: string, screen: StaffSc
     return invalid;
   }
 
-  const throttle = await checkLoginThrottle(staff.branchId, code);
+  const throttle = await checkLoginThrottle(staff.tenantId, code);
 
   if (throttle.locked) {
     return {
@@ -159,7 +159,7 @@ export async function loginStaff(staffCode: string, pin: string, screen: StaffSc
   const ipAddress = await clientIp();
 
   if (!verifyPin(pin, staff.pinHash)) {
-    const attempt = await recordFailedLogin(staff.branchId, code);
+    const attempt = await recordFailedLogin(staff.tenantId, code);
 
     // ตารางนี้เขียนอย่างเดียว ห้าม update/delete — เป็นหลักฐานเวลามีคนไล่สุ่ม PIN
     await prisma.auditLog.create({
@@ -182,7 +182,7 @@ export async function loginStaff(staffCode: string, pin: string, screen: StaffSc
     return invalid;
   }
 
-  await clearLoginThrottle(staff.branchId, code);
+  await clearLoginThrottle(staff.tenantId, code);
 
   const session = await createStaffSession({
     staffId: staff.id,

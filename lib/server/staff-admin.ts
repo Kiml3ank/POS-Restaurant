@@ -24,7 +24,7 @@ import {
  * กลายเป็นเรื่องที่ต้องรอ deploy
  *
  * ── กฎที่ไฟล์นี้บังคับ และเหตุผล ─────────────────────────────────────────
- * 1. **แก้ได้เฉพาะคนในสาขาตัวเอง** — เหมือนทุก query ในระบบนี้
+ * 1. **แก้ได้เฉพาะคนในสาขาตัวเอง** — เหมือนทุก query ในระบบนี้ · แต่รหัสพนักงานไม่ซ้ำทั้งเชน
  * 2. **แก้ได้เฉพาะตำแหน่งที่ต่ำกว่าตัวเอง** (`canAssignRole`) กันผู้จัดการ
  *    ตั้งบัญชี OWNER ให้ตัวเองในสองคลิก
  * 3. **ห้ามปิด/ลดตำแหน่งบัญชีตัวเอง** — คนที่เพิ่งลดตำแหน่งตัวเองจะแก้กลับไม่ได้
@@ -190,8 +190,10 @@ export async function createStaffMember(
     return fail(pinError.errorKey, pinError.params);
   }
 
+  // รหัสพนักงานไม่ซ้ำ **ทั้งเชน** (spec เชน §3) — ตรวจก่อนให้ได้ข้อความที่อ่านรู้เรื่อง
+  // แทนที่จะปล่อยให้ unique constraint ของฐานโยน P2002 ขึ้นไปถึงหน้าจอ
   const duplicate = await prisma.staff.findFirst({
-    where: { branchId: actor.branchId, code },
+    where: { tenantId: actor.tenantId, code },
     select: { id: true },
   });
 
@@ -201,6 +203,7 @@ export async function createStaffMember(
 
   const created = await prisma.staff.create({
     data: {
+      tenantId: actor.tenantId,
       branchId: actor.branchId,
       code,
       name,
@@ -263,7 +266,7 @@ export async function updateStaffMember(
   }
 
   const duplicate = await prisma.staff.findFirst({
-    where: { branchId: actor.branchId, code, id: { not: target.id } },
+    where: { tenantId: actor.tenantId, code, id: { not: target.id } },
     select: { id: true },
   });
 

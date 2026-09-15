@@ -20,6 +20,9 @@ import { prisma } from "@/lib/server/db";
  * ไม่ป้องกัน: การไล่สุ่มว่ามีรหัสพนักงานอะไรบ้าง — รหัสที่ไม่มีอยู่จริงไม่มีสาขาให้ผูก
  * แถวนับ และไม่ว่าจะเดาถูกหรือผิด ข้อความที่ได้กลับไปก็เหมือนกันเป๊ะ
  * (การกันเรื่องนั้นต้องเป็น rate limit ระดับ IP ที่ชั้น proxy ซึ่งเป็นคนละงาน)
+ *
+ * ── นับต่อเชน ไม่ใช่ต่อสาขา (ก้อนเชน) ──────────────────────────────────────
+ * PIN ของเจ้าของเชนใช้ได้ทุกสาขา ถ้านับต่อสาขา คนที่ไล่เดาจะได้โควตาคูณจำนวนสาขา
  */
 
 /** กรอกผิดครบจำนวนนี้ = ล็อกรหัสพนักงานนั้นไว้ชั่วคราว */
@@ -40,11 +43,11 @@ export type ThrottleState = { locked: false } | { locked: true; minutesLeft: num
 
 /** ตอนนี้รหัสนี้ถูกล็อกอยู่ไหม — เรียก **ก่อน** ตรวจ PIN เสมอ */
 export async function checkLoginThrottle(
-  branchId: string,
+  tenantId: string,
   staffCode: string,
 ): Promise<ThrottleState> {
   const row = await prisma.staffLoginThrottle.findUnique({
-    where: { branchId_staffCode: { branchId, staffCode } },
+    where: { tenantId_staffCode: { tenantId, staffCode } },
   });
 
   if (!row?.lockedUntil || row.lockedUntil.getTime() <= Date.now()) {
@@ -64,12 +67,12 @@ export async function checkLoginThrottle(
  * ให้เริ่มนับใหม่" หรือ "นับต่อ" — เขียนเป็น transaction เพื่อไม่ให้สองคำขอที่เข้ามา
  * พร้อมกันอ่านค่าเดิมตัวเดียวกันแล้วเขียนทับกันจนนับได้แค่ครั้งเดียว
  */
-export async function recordFailedLogin(branchId: string, staffCode: string): Promise<number> {
+export async function recordFailedLogin(tenantId: string, staffCode: string): Promise<number> {
   const now = new Date();
 
   return prisma.$transaction(async (tx) => {
     const row = await tx.staffLoginThrottle.findUnique({
-      where: { branchId_staffCode: { branchId, staffCode } },
+      where: { tenantId_staffCode: { tenantId, staffCode } },
     });
 
     const windowExpired =
@@ -82,8 +85,8 @@ export async function recordFailedLogin(branchId: string, staffCode: string): Pr
         : null;
 
     await tx.staffLoginThrottle.upsert({
-      where: { branchId_staffCode: { branchId, staffCode } },
-      create: { branchId, staffCode, failedCount, lockedUntil, firstFailedAt: now },
+      where: { tenantId_staffCode: { tenantId, staffCode } },
+      create: { tenantId, staffCode, failedCount, lockedUntil, firstFailedAt: now },
       update: {
         failedCount,
         lockedUntil,
@@ -96,6 +99,6 @@ export async function recordFailedLogin(branchId: string, staffCode: string): Pr
 }
 
 /** ล็อกอินสำเร็จ = ล้างตัวนับทิ้ง (ลบแถวไปเลย ไม่ต้องเก็บแถวที่เป็นศูนย์ไว้) */
-export async function clearLoginThrottle(branchId: string, staffCode: string) {
-  await prisma.staffLoginThrottle.deleteMany({ where: { branchId, staffCode } });
+export async function clearLoginThrottle(tenantId: string, staffCode: string) {
+  await prisma.staffLoginThrottle.deleteMany({ where: { tenantId, staffCode } });
 }

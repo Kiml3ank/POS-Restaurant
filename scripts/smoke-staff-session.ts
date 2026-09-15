@@ -53,10 +53,10 @@ function check(label: string, ok: boolean, detail = "") {
 }
 
 /** ล้างของที่สคริปต์นี้สร้าง — session กับตัวนับของพนักงานสองคนที่ใช้ทดสอบ */
-async function cleanup(staffIds: string[], branchId: string) {
+async function cleanup(staffIds: string[], tenantId: string) {
   await prisma.staffSession.deleteMany({ where: { staffId: { in: staffIds } } });
   await prisma.staffLoginThrottle.deleteMany({
-    where: { branchId, staffCode: { in: [CASHIER_CODE, SERVER_CODE] } },
+    where: { tenantId, staffCode: { in: [CASHIER_CODE, SERVER_CODE] } },
   });
   await prisma.auditLog.deleteMany({
     where: { staffId: { in: staffIds }, action: { in: ["staff.login", "staff.login_failed"] } },
@@ -70,34 +70,35 @@ async function main() {
   });
   const server = await prisma.staff.findFirstOrThrow({ where: { code: SERVER_CODE } });
   const branchId = cashier.branchId;
+  const tenantId = cashier.tenantId;
 
-  await cleanup([cashier.id, server.id], branchId);
+  await cleanup([cashier.id, server.id], tenantId);
 
   console.log("── 1. ตัวนับ PIN ผิดอยู่ใน DB ────────────────────────────────────\n");
 
-  const first = await recordFailedLogin(branchId, CASHIER_CODE);
+  const first = await recordFailedLogin(tenantId, CASHIER_CODE);
   check("ผิดครั้งแรกนับเป็น 1", first === 1, String(first));
 
   const row = await prisma.staffLoginThrottle.findUnique({
-    where: { branchId_staffCode: { branchId, staffCode: CASHIER_CODE } },
+    where: { tenantId_staffCode: { tenantId, staffCode: CASHIER_CODE } },
   });
   check(
     "ตัวนับถูกเขียนลงตาราง ไม่ใช่ค้างอยู่ใน memory ของ process",
     row !== null && row.failedCount === 1,
     `failedCount=${row?.failedCount}`,
   );
-  check("ยังไม่ถูกล็อกตั้งแต่ครั้งแรก", (await checkLoginThrottle(branchId, CASHIER_CODE)).locked === false);
+  check("ยังไม่ถูกล็อกตั้งแต่ครั้งแรก", (await checkLoginThrottle(tenantId, CASHIER_CODE)).locked === false);
 
   for (let i = first + 1; i < MAX_FAILED_ATTEMPTS; i++) {
-    await recordFailedLogin(branchId, CASHIER_CODE);
+    await recordFailedLogin(tenantId, CASHIER_CODE);
   }
   check(
     `ผิดครบ ${MAX_FAILED_ATTEMPTS - 1} ครั้งแล้วยังไม่ล็อก`,
-    (await checkLoginThrottle(branchId, CASHIER_CODE)).locked === false,
+    (await checkLoginThrottle(tenantId, CASHIER_CODE)).locked === false,
   );
 
-  const atLimit = await recordFailedLogin(branchId, CASHIER_CODE);
-  const locked = await checkLoginThrottle(branchId, CASHIER_CODE);
+  const atLimit = await recordFailedLogin(tenantId, CASHIER_CODE);
+  const locked = await checkLoginThrottle(tenantId, CASHIER_CODE);
   check(`ผิดครบ ${MAX_FAILED_ATTEMPTS} ครั้ง = ถูกล็อก`, atLimit === MAX_FAILED_ATTEMPTS && locked.locked === true, String(atLimit));
   check(
     "บอกได้ว่าเหลืออีกกี่นาที",
@@ -121,23 +122,23 @@ async function main() {
     blocked.ok ? "ผ่าน ซึ่งไม่ควรผ่าน" : `${blocked.errorKey} ${JSON.stringify(blockedParams)}`,
   );
 
-  await clearLoginThrottle(branchId, CASHIER_CODE);
+  await clearLoginThrottle(tenantId, CASHIER_CODE);
   check(
     "ล็อกอินสำเร็จ = ล้างตัวนับทิ้งทั้งแถว",
-    (await prisma.staffLoginThrottle.count({ where: { branchId, staffCode: CASHIER_CODE } })) === 0,
+    (await prisma.staffLoginThrottle.count({ where: { tenantId, staffCode: CASHIER_CODE } })) === 0,
   );
 
   /**
    * ตัวนับต้อง "ลืม" ความผิดที่นานมากแล้ว ไม่งั้นพนักงานที่พิมพ์ผิดสองครั้ง
    * เมื่อเดือนที่แล้วจะเหลือโควตาแค่สามครั้งไปตลอดกาล ซึ่งดูเหมือนระบบเสีย
    */
-  await recordFailedLogin(branchId, SERVER_CODE);
-  await recordFailedLogin(branchId, SERVER_CODE);
+  await recordFailedLogin(tenantId, SERVER_CODE);
+  await recordFailedLogin(tenantId, SERVER_CODE);
   await prisma.staffLoginThrottle.update({
-    where: { branchId_staffCode: { branchId, staffCode: SERVER_CODE } },
+    where: { tenantId_staffCode: { tenantId, staffCode: SERVER_CODE } },
     data: { firstFailedAt: new Date(Date.now() - 60 * 60 * 1000) },
   });
-  const afterWindow = await recordFailedLogin(branchId, SERVER_CODE);
+  const afterWindow = await recordFailedLogin(tenantId, SERVER_CODE);
   check(
     "ความผิดที่เก่าเกินหน้าต่างเวลา = เริ่มนับใหม่จาก 1",
     afterWindow === 1,
@@ -163,7 +164,7 @@ async function main() {
     })) > 0,
   );
 
-  await clearLoginThrottle(branchId, SERVER_CODE);
+  await clearLoginThrottle(tenantId, SERVER_CODE);
 
   console.log("\n── 2. session ที่ยกเลิกได้ทันที ──────────────────────────────────\n");
 
@@ -301,7 +302,7 @@ async function main() {
 
   console.log("\n── ล้างข้อมูลที่สร้างระหว่างทดสอบ ───────────────────────────────\n");
 
-  await cleanup([cashier.id, server.id], branchId);
+  await cleanup([cashier.id, server.id], tenantId);
   check(
     "ล้าง session ที่สร้างไว้หมดแล้ว",
     (await prisma.staffSession.count({ where: { staffId: { in: [cashier.id, server.id] } } })) === 0,

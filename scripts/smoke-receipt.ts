@@ -15,6 +15,7 @@ import {
 import { getTableBill } from "@/lib/server/billing";
 import { addToCart, placeOrder } from "@/lib/server/cart";
 import { prisma } from "@/lib/server/db";
+import { seedHqBranch } from "@/scripts/_shared/seed-branch";
 import { takePayment } from "@/lib/server/payment";
 import { getReceipt, listReceipts, recordReceiptPrint } from "@/lib/server/receipt";
 import type { CurrentStaff } from "@/lib/server/staff-session";
@@ -121,7 +122,7 @@ async function currentSeq(branchId: string): Promise<number> {
 }
 
 async function main() {
-  const branch = await prisma.branch.findFirstOrThrow();
+  const branch = await seedHqBranch();
   const owner = await loadStaff("seed-staff-owner");
   const cashier = await loadStaff("seed-staff-cashier");
   const server = await loadStaff("seed-staff-server");

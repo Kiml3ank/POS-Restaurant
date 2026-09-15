@@ -6,6 +6,7 @@ import { CUSTOMER_BROADCAST_EVENTS } from "@/lib/realtime-events";
 import { addToCart, placeOrder } from "@/lib/server/cart";
 import { getTableBill } from "@/lib/server/billing";
 import { prisma } from "@/lib/server/db";
+import { seedHqBranch } from "@/scripts/_shared/seed-branch";
 import {
   deleteMenuEntity,
   getMenuItemForEdit,
@@ -106,7 +107,7 @@ async function cleanup(branchId: string) {
 }
 
 async function main() {
-  const branch = await prisma.branch.findFirstOrThrow();
+  const branch = await seedHqBranch();
   const owner = await loadStaff("seed-staff-owner");
   const cashier = await loadStaff("seed-staff-cashier");
   const kitchen = await loadStaff("seed-staff-kitchen");

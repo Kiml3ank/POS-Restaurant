@@ -5,6 +5,7 @@ import { CURRENCIES, formatMoney, formatMoneyDelta, lineTotalOf } from "@/lib/mo
 import { addToCart, placeOrder } from "@/lib/server/cart";
 import { getTableBill } from "@/lib/server/billing";
 import { prisma } from "@/lib/server/db";
+import { seedHqBranch } from "@/scripts/_shared/seed-branch";
 import { getPosTable, getPosTables } from "@/lib/server/pos";
 import { openOrJoinTableSession, resolveSessionByToken } from "@/lib/server/table-session";
 import type { Currency } from "@/lib/generated/prisma/enums";
@@ -234,7 +235,7 @@ async function main() {
   check("lineTotalOf ยังคิดด้วยจำนวนเต็มล้วน", lineTotalOf(6_000, 3_500, 3) === 28_500);
 
   // ── 7. ต่อกับ DB จริง ────────────────────────────────────────────────
-  const branch = await prisma.branch.findFirstOrThrow();
+  const branch = await seedHqBranch();
   check(
     "สกุลเงินของสาขาอ่านออกมาเป็นค่าใน enum",
     (Object.keys(CURRENCIES) as Currency[]).includes(branch.currency),

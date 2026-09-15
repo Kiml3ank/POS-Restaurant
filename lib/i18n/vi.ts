@@ -250,7 +250,7 @@ export const vi = {
   "error.staff_meal_other_bill": "{name} đang có hóa đơn mở ở bàn {table} — vui lòng đóng hóa đơn đó trước",
   "error.pin_digits_only": "Mã PIN chỉ được chứa chữ số",
   "error.pin_length": "Mã PIN phải dài từ {min} đến {max} chữ số",
-  "error.staff_code_duplicate": "Mã nhân viên {code} đã tồn tại trong chi nhánh này",
+  "error.staff_code_duplicate": "Mã nhân viên {code} đã được dùng trong chuỗi nhà hàng này",
   "error.currency_unknown": "Không nhận ra đơn vị tiền tệ \"{currency}\"",
   "error.modifier_group_required": "Vui lòng chọn \"{group}\" trước",
   "error.modifier_group_min.one": "\"{group}\" cần chọn ít nhất {count} tùy chọn",

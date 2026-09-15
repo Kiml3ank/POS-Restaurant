@@ -8,6 +8,7 @@ import type { RealtimeEvent } from "@/lib/realtime-events";
 import { addToCart, placeOrder } from "@/lib/server/cart";
 import { getTableBill } from "@/lib/server/billing";
 import { prisma } from "@/lib/server/db";
+import { seedHqBranch } from "@/scripts/_shared/seed-branch";
 import { getPayment, takePayment } from "@/lib/server/payment";
 import { stopRealtime, subscribeToBranch } from "@/lib/server/realtime";
 import type { CurrentStaff } from "@/lib/server/staff-session";
@@ -89,7 +90,7 @@ async function seedTwoOrders(branchId: string, timezone: string) {
 }
 
 async function main() {
-  const branch = await prisma.branch.findFirstOrThrow();
+  const branch = await seedHqBranch();
   const owner = await loadStaff("seed-staff-owner");
   const cashier = await loadStaff("seed-staff-cashier");
   const server = await loadStaff("seed-staff-server");

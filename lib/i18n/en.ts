@@ -241,7 +241,7 @@ export const en: Dictionary = {
   "error.staff_meal_other_bill": "{name} already has an open bill at table {table} — close that one first",
   "error.pin_digits_only": "PIN must be digits only",
   "error.pin_length": "PIN must be {min}-{max} digits long",
-  "error.staff_code_duplicate": "Staff code {code} already exists in this branch",
+  "error.staff_code_duplicate": "Staff code {code} is already used in this restaurant chain",
   "error.currency_unknown": "Unknown currency \"{currency}\"",
   "error.modifier_group_required": "Please choose \"{group}\" first",
   "error.modifier_group_min.one": "\"{group}\" needs at least {count} option",

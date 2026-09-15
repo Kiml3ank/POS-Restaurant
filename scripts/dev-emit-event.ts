@@ -2,6 +2,7 @@ import "dotenv/config";
 
 import { REALTIME_EVENT_VERSION, type RealtimeEventType } from "@/lib/realtime-events";
 import { prisma } from "@/lib/server/db";
+import { seedHqBranch } from "@/scripts/_shared/seed-branch";
 import { publishRealtimeEvent } from "@/lib/server/realtime";
 
 /**
@@ -38,7 +39,7 @@ async function main() {
     process.exit(1);
   }
 
-  const branch = await prisma.branch.findFirstOrThrow({ select: { id: true, name: true } });
+  const branch = await seedHqBranch();
   const tableCode = process.argv[3];
   const table = tableCode
     ? await prisma.restaurantTable.findUnique({

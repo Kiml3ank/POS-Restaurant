@@ -179,16 +179,23 @@ enum StaffScreenKind {
   ADMIN
 }
 
-/// ผู้เช่าระบบ = กิจการ/แบรนด์ร้านอาหาร 1 ราย (อาจมีหลายสาขา)
+/// ผู้เช่าระบบ = กิจการ/แบรนด์ร้านอาหาร 1 ราย (เชน) — มีได้หลายสาขา
 model Tenant {
   id        String   @id @default(cuid())
+  /// รหัสเชนที่พิมพ์ตอนตั้งเครื่อง (spec เชน §5.2) — ตัวเล็ก ตัวเลข ขีด
+  ///
+  /// ไม่ซ้ำ **ทั้งระบบ** เพราะเครื่องที่ยังไม่ได้ตั้งไม่รู้ว่าตัวเองอยู่เชนไหน
+  /// (เหตุผลเดียวกับ `RestaurantTable.tableCode`) · ไม่ใช่ความลับ — PIN ของคนตั้งเครื่องคือตัวกัน
+  slug      String   @unique
   name      String
   /// เลขประจำตัวผู้เสียภาษี 13 หลัก — ใช้ออกใบกำกับภาษีอย่างย่อในบทที่ 12
   taxId     String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  branches Branch[]
+  branches       Branch[]
+  staff          Staff[]
+  loginThrottles StaffLoginThrottle[]
 
   @@map("tenants")
 }
@@ -253,7 +260,6 @@ model Branch {
   auditLogs        AuditLog[]
   staffSessions    StaffSession[]
   shifts           Shift[]
-  loginThrottles   StaffLoginThrottle[]
   payments         Payment[]
   receipts         Receipt[]
   documentCounters DocumentCounter[]
@@ -773,9 +779,15 @@ model Payment {
 /// พนักงานหน้าร้าน — ล็อกอินด้วย PIN สั้น ไม่ใช่อีเมล/รหัสผ่าน เพราะต้องกดเร็วหน้าเครื่อง
 model Staff {
   id       String @id @default(cuid())
+  /// เชนของพนักงาน — รหัสพนักงานไม่ซ้ำ **ทั้งเชน** (spec เชน §3)
+  ///
+  /// เก็บซ้ำกับ `branch.tenantId` โดยตั้งใจ เพราะ unique constraint ข้ามตารางไม่ได้
+  /// ตัวสร้างพนักงานทุกตัวต้องตั้งค่านี้จากสาขาเดียวกับ `branchId` เสมอ
+  tenantId String
+  /// สาขาบ้าน — เจ้าของเชน (OWNER) ทำงานได้ทุกสาขา ตำแหน่งอื่นทำงานได้เฉพาะสาขานี้
   branchId String
   name     String
-  /// รหัสพนักงานที่ใช้พิมพ์คู่กับ PIN — ไม่ซ้ำภายในสาขา
+  /// รหัสพนักงานที่ใช้พิมพ์คู่กับ PIN — ไม่ซ้ำภายในเชน
   code     String
 
   /// เก็บเฉพาะ hash ของ PIN เท่านั้น ห้ามเก็บ PIN ดิบเด็ดขาด
@@ -789,6 +801,7 @@ model Staff {
   updatedAt   DateTime  @updatedAt
 
   branch            Branch         @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  tenant            Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   openedSessions    TableSession[]
   placedOrders      Order[]
   auditLogs         AuditLog[]
@@ -803,7 +816,7 @@ model Staff {
   openedShifts      Shift[]        @relation("ShiftOpenedBy")
   closedShifts      Shift[]        @relation("ShiftClosedBy")
 
-  @@unique([branchId, code])
+  @@unique([tenantId, code])
   @@index([branchId, isActive])
   @@map("staff")
 }
@@ -880,16 +893,19 @@ model StaffSession {
   @@map("staff_sessions")
 }
 
-/// ตัวนับ "กรอก PIN ผิด" ที่ทุก instance เห็นตรงกัน (บทที่ 13b)
+/// ตัวนับ "กรอก PIN ผิด" ที่ทุก instance เห็นตรงกัน (บทที่ 13b · ย้ายเป็นต่อเชนในก้อนเชน)
 ///
 /// เดิมตัวนับอยู่ใน memory ของ process — deploy หลาย instance เมื่อไหร่ คนที่ไล่สุ่ม PIN
 /// จะได้โควตาใหม่ทุกครั้งที่ load balancer สลับเครื่องให้ เท่ากับไม่มี rate limit เลย
 ///
 /// ผูกกับ "รหัสพนักงานที่พิมพ์เข้ามา" ไม่ใช่กับ staffId เพราะต้องนับกรณีพิมพ์รหัส
-/// ที่ไม่มีอยู่จริงด้วย ไม่งั้นการไล่สุ่มรหัสพนักงานจะไม่ถูกจำกัดเลย
+/// ที่ไม่มีอยู่จริงด้วย
+///
+/// **นับต่อเชน ไม่ใช่ต่อสาขา** — PIN ของเจ้าของเชนใช้ได้ทุกสาขา ถ้านับต่อสาขา
+/// คนที่เดา PIN จะได้ 5 ครั้ง × จำนวนสาขา · รหัสพนักงานไม่ซ้ำทั้งเชน จึงเท่ากับ "ต่อคน" พอดี
 model StaffLoginThrottle {
   id       String @id @default(cuid())
-  branchId String
+  tenantId String
 
   /// รหัสพนักงานตามที่พิมพ์เข้ามา (trim แล้ว)
   staffCode String
@@ -901,9 +917,9 @@ model StaffLoginThrottle {
   firstFailedAt DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
-  @@unique([branchId, staffCode])
+  @@unique([tenantId, staffCode])
   @@map("staff_login_throttle")
 }
 

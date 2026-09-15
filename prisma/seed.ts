@@ -4,9 +4,10 @@ import { PrismaPg } from "@prisma/adapter-pg";
 
 import { PrismaClient } from "../lib/generated/prisma/client";
 import { hashPin } from "../lib/server/pin";
+import { DOCUMENT_SERIES } from "../lib/receipt";
 
 /**
- * Seed สำหรับ dev — 1 กิจการ 1 สาขา พร้อมเมนู/โต๊ะ/พนักงานชุดตัวอย่าง
+ * Seed สำหรับ dev — 1 เชน 2 สาขา (HQ มีเมนูครบ · Q7 ยังไม่มีเมนูจนถึงขั้นที่ 2 ของงานเชน)
  * ให้บทที่ 6-9 มีข้อมูลจริงให้เรนเดอร์ตั้งแต่บรรทัดแรก
  *
  * ใช้ upsert ด้วย id คงที่ทุกจุด สั่ง `npm run db:seed` ซ้ำกี่รอบก็ได้ผลเหมือนเดิม
@@ -503,15 +504,45 @@ const SELLER = {
   receiptFooter: "Cảm ơn quý khách — hẹn gặp lại!",
 };
 
-/** ชุดเอกสารที่ต้องมีตัวเดินเลขพร้อมใช้ตั้งแต่วินาทีแรกของสาขา */
-const DOCUMENT_SERIES = ["ABB"] as const;
+/** รหัสเชนที่พิมพ์ตอนตั้งเครื่อง — scripts/_shared/seed-branch.ts อ้างถึงค่านี้ */
+const TENANT_SLUG = "sen-vang";
+
+/**
+ * สาขาที่สองของเชน (ก้อนเชน 2026-09-14)
+ *
+ * มีไว้ให้ทุกเส้นทางที่ "ต้องแยกสาขา" ถูกทดสอบจริง — ก่อนก้อนนี้เคส `otherBranch`
+ * ใน smoke สามชุดข้ามไปเงียบ ๆ ตลอด เพราะฐาน dev มีสาขาเดียว
+ *
+ * **ยังไม่มีเมนู** โดยตั้งใจ — ขั้นที่ 2 (เมนูกลางของเชน) จะเป็นคนเติม
+ * ชื่อโต๊ะ C1-C3 ไม่ชนกับ A1-B2 ของ HQ และรหัสพนักงาน 1xx ไม่ชนกับ 00x (ไม่ซ้ำทั้งเชน)
+ */
+const SECOND_BRANCH = {
+  code: "Q7",
+  name: "Chi nhánh Quận 7",
+  addressLine: "45 Nguyễn Thị Thập, Quận 7, TP. Hồ Chí Minh",
+  phone: "028 3777 5678",
+  stations: [
+    { id: "seed-q7-station-hot", code: "HOT", name: "Bếp nóng", sortOrder: 1 },
+    { id: "seed-q7-station-bar", code: "BAR", name: "Quầy pha chế", sortOrder: 2 },
+  ],
+  tables: [
+    { id: "seed-q7-table-c1", name: "C1", tableCode: "q7c1hx", seats: 4, sortOrder: 1, kind: "DINE_IN" as const },
+    { id: "seed-q7-table-c2", name: "C2", tableCode: "q7c2jv", seats: 4, sortOrder: 2, kind: "DINE_IN" as const },
+    { id: "seed-q7-table-c3", name: "C3", tableCode: "q7c3kw", seats: 6, sortOrder: 3, kind: "DINE_IN" as const },
+  ],
+  staff: [
+    { id: "seed-q7-manager", code: "101", name: "Võ Thị Hạnh", role: "MANAGER" as const, pin: "5678" },
+    { id: "seed-q7-cashier", code: "102", name: "Đặng Văn Khoa", role: "CASHIER" as const, pin: "6789" },
+  ],
+};
 
 async function main() {
   const tenant = await prisma.tenant.upsert({
     where: { id: "seed-tenant" },
-    update: { taxId: SELLER.taxId },
+    update: { taxId: SELLER.taxId, slug: TENANT_SLUG },
     create: {
       id: "seed-tenant",
+      slug: TENANT_SLUG,
       name: SELLER.tenantName,
       taxId: SELLER.taxId,
     },
@@ -646,7 +677,7 @@ async function main() {
       where: { id: staffData.id },
       // ไม่แตะ pinHash ตอน update เพื่อไม่ให้สั่ง seed ซ้ำแล้ว PIN เปลี่ยนทุกรอบ
       update: { name: staffData.name, role: staffData.role },
-      create: { ...staffData, branchId: branch.id, pinHash: hashPin(pin) },
+      create: { ...staffData, tenantId: tenant.id, branchId: branch.id, pinHash: hashPin(pin) },
     });
   }
 
@@ -667,6 +698,60 @@ async function main() {
     });
   }
 
+  // ── สาขาที่สอง ────────────────────────────────────────────────────────────
+  const second = await prisma.branch.upsert({
+    where: { tenantId_code: { tenantId: tenant.id, code: SECOND_BRANCH.code } },
+    // เหตุผลเดียวกับ HQ: update ไม่แตะสกุลเงิน/timezone/อัตรา
+    update: { addressLine: SECOND_BRANCH.addressLine, phone: SECOND_BRANCH.phone },
+    create: {
+      tenantId: tenant.id,
+      code: SECOND_BRANCH.code,
+      name: SECOND_BRANCH.name,
+      addressLine: SECOND_BRANCH.addressLine,
+      phone: SECOND_BRANCH.phone,
+      receiptFooter: SELLER.receiptFooter,
+      serviceChargeBp: 500,
+      vatRateBp: 800,
+      pricesIncludeVat: false,
+      currency: "VND",
+      timezone: "Asia/Ho_Chi_Minh",
+    },
+  });
+
+  for (const station of SECOND_BRANCH.stations) {
+    await prisma.station.upsert({
+      where: { id: station.id },
+      update: { name: station.name, sortOrder: station.sortOrder },
+      create: { ...station, branchId: second.id },
+    });
+  }
+
+  for (const table of SECOND_BRANCH.tables) {
+    await prisma.restaurantTable.upsert({
+      where: { id: table.id },
+      update: { name: table.name, seats: table.seats, sortOrder: table.sortOrder, kind: table.kind },
+      create: { ...table, branchId: second.id },
+    });
+  }
+
+  for (const member of SECOND_BRANCH.staff) {
+    const { pin, ...staffData } = member;
+
+    await prisma.staff.upsert({
+      where: { id: staffData.id },
+      update: { name: staffData.name, role: staffData.role },
+      create: { ...staffData, tenantId: tenant.id, branchId: second.id, pinHash: hashPin(pin) },
+    });
+  }
+
+  for (const series of DOCUMENT_SERIES) {
+    await prisma.documentCounter.upsert({
+      where: { branchId_series: { branchId: second.id, series } },
+      update: {},
+      create: { branchId: second.id, series },
+    });
+  }
+
   console.log(
     [
       `seeded tenant=${tenant.name} branch=${branch.code} (${branch.id}) ${branch.currency} ${branch.timezone}`,
@@ -674,6 +759,8 @@ async function main() {
       `  modifierGroups=${MODIFIER_GROUPS.length} tables=${TABLES.length} staff=${STAFF.length}`,
       `  ลองเปิดหน้าลูกค้าที่ /t/${TABLES[0].tableCode}`,
       `  PIN พนักงาน dev: ${STAFF.map((s) => `${s.code}=${s.pin}`).join(" ")}`,
+      `  เชน ${TENANT_SLUG} · สาขาที่สอง ${second.code} (${second.id}) tables=${SECOND_BRANCH.tables.length} ` +
+        `staff=${SECOND_BRANCH.staff.map((s) => `${s.code}=${s.pin}`).join(" ")} · ยังไม่มีเมนู`,
     ].join("\n"),
   );
 
