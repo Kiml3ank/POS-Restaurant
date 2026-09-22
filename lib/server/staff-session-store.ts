@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { Prisma } from "@/lib/generated/prisma/client";
 import type { StaffScreenKind } from "@/lib/generated/prisma/enums";
 import { canActInBranch, type StaffScreen } from "@/lib/rbac";
 import { STAFF_SCREEN_KIND } from "@/lib/staff-session-cookie";
@@ -38,20 +39,26 @@ export const SESSION_REVOKE_REASONS = {
   deactivated: "deactivated",
   /** เครื่องถูกตั้งให้สาขาอื่น — session ที่ค้างในเบราว์เซอร์เป็นของสาขาเดิม (ก้อนเชน) */
   deviceRebind: "device_rebind",
+  /** เจ้าของเชนสลับไปจัดการสาขาอื่น — ใบใหม่ของสาขาปลายทางถูกออกแทน (ก้อนเชน) */
+  switchBranch: "switch_branch",
 } as const;
 
 export type SessionRevokeReason =
   (typeof SESSION_REVOKE_REASONS)[keyof typeof SESSION_REVOKE_REASONS];
 
-export async function createStaffSession(input: {
-  staffId: string;
-  branchId: string;
-  screen: StaffScreen;
-  ipAddress?: string | null;
-}) {
+export async function createStaffSession(
+  input: {
+    staffId: string;
+    branchId: string;
+    screen: StaffScreen;
+    ipAddress?: string | null;
+  },
+  /** ส่ง `tx` มาเมื่อต้องสร้างใบใหม่ในทรานแซกชันเดียวกับการปิดใบเดิม (สลับสาขา) */
+  db: Prisma.TransactionClient = prisma,
+) {
   const expiresAt = new Date(Date.now() + SESSION_TTL_HOURS * 60 * 60 * 1000);
 
-  return prisma.staffSession.create({
+  return db.staffSession.create({
     data: {
       staffId: input.staffId,
       branchId: input.branchId,

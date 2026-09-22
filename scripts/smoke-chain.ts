@@ -1,8 +1,12 @@
 import "dotenv/config";
 
-import { canEditChainInfo, isStaffScreen } from "@/lib/rbac";
+import { canEditChainInfo, canManageChain, isStaffScreen } from "@/lib/rbac";
 import { DOCUMENT_SERIES } from "@/lib/receipt";
+import { getTableBill } from "@/lib/server/billing";
+import { addToCart, placeOrder } from "@/lib/server/cart";
+import { createBranch, getChainOverview, switchActingBranch } from "@/lib/server/chain";
 import { prisma } from "@/lib/server/db";
+import { takePayment } from "@/lib/server/payment";
 import { openTableByStaff } from "@/lib/server/pos";
 import { updateBusinessInfo } from "@/lib/server/settings";
 import { listChainOwnersOutsideBranch } from "@/lib/server/staff-admin";
@@ -25,6 +29,7 @@ import {
   loadActiveStaffSession,
   toActingStaff,
 } from "@/lib/server/staff-session-store";
+import { openOrJoinTableSession } from "@/lib/server/table-session";
 import {
   SEED_SECOND_CODE,
   SEED_TENANT_SLUG,
@@ -60,6 +65,27 @@ const SEED_CODES = Object.values(SEED_STAFF).map((staff) => staff.code);
 const TEMP_OWNER_CODE = "S-OWN";
 const Q7_TABLE_ID = "seed-q7-table-c1";
 
+/** สาขาที่ชุดนี้สร้างผ่าน createBranch() — สกุล LAK เพื่อให้หน้าเชนมีสองสกุลเงินจริง */
+const SMOKE_BRANCH_CODE = "SMK";
+
+/**
+ * ลบสาขาทดสอบทั้งก้อน — ลำดับสำคัญ: ออร์เดอร์ → ใบเสร็จ → การรับเงิน → รอบโต๊ะ → สาขา
+ * (Restrict ทั้งสาย · ที่เหลือ Cascade จาก Branch)
+ */
+async function dropSmokeBranch(tenantId: string) {
+  const branch = await prisma.branch.findFirst({ where: { tenantId, code: SMOKE_BRANCH_CODE } });
+
+  if (!branch) {
+    return;
+  }
+
+  await prisma.order.deleteMany({ where: { branchId: branch.id } });
+  await prisma.receipt.deleteMany({ where: { branchId: branch.id } });
+  await prisma.payment.deleteMany({ where: { branchId: branch.id } });
+  await prisma.tableSession.deleteMany({ where: { branchId: branch.id } });
+  await prisma.branch.delete({ where: { id: branch.id } });
+}
+
 /** ล้างรอบโต๊ะที่ชุดนี้เปิดที่ Q7 — ยังไม่มีออร์เดอร์/การรับเงิน จึงลบรอบได้ตรง ๆ */
 async function resetQ7Table() {
   await prisma.tableSession.deleteMany({ where: { tableId: Q7_TABLE_ID } });
@@ -81,7 +107,7 @@ async function cleanupRun(tenantId: string, startedAt: Date) {
     where: {
       staffId: { in: SEED_IDS },
       createdAt: { gte: startedAt },
-      action: { in: ["staff.login", "staff.login_failed", "device.bind"] },
+      action: { in: ["staff.login", "staff.login_failed", "device.bind", "staff.switch_branch"] },
     },
   });
   await prisma.staffLoginThrottle.deleteMany({ where: { tenantId, staffCode: { in: SEED_CODES } } });
@@ -107,14 +133,15 @@ async function dropOtherChain() {
 async function main() {
   const startedAt = new Date();
 
-  await dropOtherChain();
-  await prisma.staff.deleteMany({ where: { code: TEMP_OWNER_CODE } });
-  await resetQ7Table();
-
   const hq = await seedHqBranch();
   const q7 = await prisma.branch.findFirstOrThrow({
     where: { code: SEED_SECOND_CODE, tenant: { slug: SEED_TENANT_SLUG } },
   });
+
+  await dropOtherChain();
+  await prisma.staff.deleteMany({ where: { code: TEMP_OWNER_CODE } });
+  await resetQ7Table();
+  await dropSmokeBranch(hq.tenantId);
 
   await cleanupRun(hq.tenantId, startedAt);
 
@@ -485,7 +512,162 @@ async function main() {
       "หน้าพนักงานของ HQ ไม่ซ้ำเจ้าของที่อยู่ในรายชื่อ HQ อยู่แล้ว",
       ownersAtHq.every((row) => row.id !== SEED_STAFF.owner.id),
     );
+
+    console.log("\n── 6. เพิ่มสาขา ──────────────────────────────────────────────────\n");
+
+    check("เจ้าของจัดการเชนได้", canManageChain("OWNER"));
+    check("ผู้จัดการจัดการเชนไม่ได้", !canManageChain("MANAGER"));
+
+    const ownerHqRow = await prisma.staff.findUniqueOrThrow({
+      where: { id: SEED_STAFF.owner.id },
+      include: { branch: true },
+    });
+    const ownerAtHq = ownerHqRow as CurrentStaff;
+
+    const validInput = { name: "Chi nhánh thử", code: "smk", currency: "LAK", timezone: "Asia/Vientiane" };
+    const byManager = await createBranch(managerActor, validInput);
+    check("ผู้จัดการเพิ่มสาขาไม่ได้", !byManager.ok && byManager.errorKey === "error.cannot_manage_chain");
+
+    const badCode = await createBranch(ownerAtHq, { ...validInput, code: "a b!" });
+    check("รหัสสาขามีอักขระแปลก = ปฏิเสธ", !badCode.ok && badCode.errorKey === "error.branch_code_invalid");
+    const dupCode = await createBranch(ownerAtHq, { ...validInput, code: "HQ" });
+    check("รหัสสาขาซ้ำในเชน = ปฏิเสธ", !dupCode.ok && dupCode.errorKey === "error.branch_code_duplicate");
+    const badZone = await createBranch(ownerAtHq, { ...validInput, timezone: "Mars/Olympus" });
+    check("timezone ที่ไม่มีจริง = ปฏิเสธ", !badZone.ok && badZone.errorKey === "error.timezone_unknown");
+    const badCurrency = await createBranch(ownerAtHq, { ...validInput, currency: "USD" });
+    check("สกุลเงินที่ระบบไม่รู้จัก = ปฏิเสธ", !badCurrency.ok && badCurrency.errorKey === "error.currency_unknown");
+
+    const created = await createBranch(ownerAtHq, validInput);
+    check("เจ้าของเพิ่มสาขาได้ (รหัสตัวเล็กถูกทำเป็นตัวใหญ่)", created.ok, created.ok ? "" : created.errorKey);
+
+    const smk = await prisma.branch.findFirstOrThrow({
+      where: { tenantId: hq.tenantId, code: SMOKE_BRANCH_CODE },
+      include: { documentCounters: true },
+    });
+    check(
+      "สาขาใหม่มีตัวเดินเลขเอกสารครบทุกชุดตั้งแต่วินาทีแรก",
+      DOCUMENT_SERIES.every((series) => smk.documentCounters.some((row) => row.series === series)),
+    );
+    check(
+      "อัตราภาษี/ค่าบริการคัดลอกจากสาขาที่กำลังทำงาน",
+      smk.vatRateBp === hq.vatRateBp &&
+        smk.serviceChargeBp === hq.serviceChargeBp &&
+        smk.pricesIncludeVat === hq.pricesIncludeVat &&
+        smk.staffMealDiscountBp === hq.staffMealDiscountBp,
+    );
+    check(
+      "เพิ่มสาขาเขียน AuditLog branch.create ในสาขาใหม่",
+      (await prisma.auditLog.count({ where: { action: "branch.create", branchId: smk.id } })) === 1,
+    );
+
+    const overviewRefused = await getChainOverview(managerActor);
+    check("ผู้จัดการเปิดหน้าเชนไม่ได้", !overviewRefused.ok);
+
+    const overview = await getChainOverview(ownerAtHq);
+    const smkRow = overview.ok ? overview.data.branches.find((row) => row.id === smk.id) : undefined;
+    check(
+      "หน้าเชนเห็นสาขาใหม่ พร้อมจำนวนเมนู/โต๊ะ/พนักงานตามจริง",
+      smkRow !== undefined && smkRow.menuItemCount === 0 && smkRow.tableCount === 0 && smkRow.staffCount === 0,
+    );
+    check(
+      "ป้าย 'กำลังดู' อยู่ที่สาขาของ session เท่านั้น",
+      overview.ok && overview.data.branches.filter((row) => row.isCurrent).map((row) => row.id).join() === hq.id,
+    );
+
+    console.log("\n── 7. รับเงินเต็มเส้นทางที่สาขาใหม่ ─────────────────────────────\n");
+
+    const smkTable = await prisma.restaurantTable.create({
+      data: { branchId: smk.id, name: "T1", tableCode: `smk-${Date.now()}`, kind: "DINE_IN" },
+    });
+    const smkCategory = await prisma.menuCategory.create({ data: { branchId: smk.id, name: "Thử" } });
+    const smkItem = await prisma.menuItem.create({
+      data: { branchId: smk.id, categoryId: smkCategory.id, name: "Nước suối", basePrice: 10_000 },
+    });
+
+    const smkSession = await openOrJoinTableSession({ tableId: smkTable.id, branchId: smk.id, pax: 1 });
+    await addToCart({
+      tableSessionId: smkSession.id,
+      branchId: smk.id,
+      tableId: smkTable.id,
+      timezone: smk.timezone,
+      note: null,
+      menuItemId: smkItem.id,
+      quantity: 1,
+      modifierIds: [],
+    });
+    await placeOrder(smkSession.id);
+
+    const smkBill = (await getTableBill(smk.id, smkTable.id))!.bill;
+    const ownerAtSmk = { ...ownerHqRow, branchId: smk.id, branch: smk } as CurrentStaff;
+    const smkPaid = await takePayment(ownerAtSmk, smkTable.id, {
+      method: "CASH",
+      receivedAmount: smkBill.grandTotal,
+      expectedTotal: smkBill.grandTotal,
+    });
+    check("รับเงินที่สาขาใหม่ได้", smkPaid.ok, smkPaid.ok ? "" : smkPaid.errorKey);
+
+    const smkReceipt = await prisma.receipt.findFirst({ where: { branchId: smk.id } });
+    check(
+      "ใบเสร็จใบแรกของสาขาใหม่เลข SMK-00000001",
+      smkReceipt?.number === "SMK-00000001",
+      smkReceipt?.number ?? "ไม่มีใบเสร็จ",
+    );
+
+    const overviewAfter = await getChainOverview(ownerAtHq);
+    if (overviewAfter.ok) {
+      const currencies = new Set(overviewAfter.data.branches.map((row) => row.currency));
+      check(
+        "ยอดรวมหนึ่งบรรทัดต่อสกุลเงิน ไม่บวกข้ามสกุล",
+        overviewAfter.data.totalsByCurrency.length === currencies.size,
+        overviewAfter.data.totalsByCurrency.map((row) => row.currency).join(","),
+      );
+      check(
+        "ยอดรวมของแต่ละสกุล = ผลบวกของสาขาในสกุลนั้น",
+        overviewAfter.data.totalsByCurrency.every(
+          (total) =>
+            total.salesTotal ===
+            overviewAfter.data.branches
+              .filter((row) => row.currency === total.currency)
+              .reduce((sum, row) => sum + row.salesTotal, 0),
+        ),
+      );
+      check(
+        "ยอดวันนี้ของสาขาใหม่ = เงินที่เพิ่งรับ",
+        overviewAfter.data.branches.find((row) => row.id === smk.id)?.salesTotal === smkBill.grandTotal,
+      );
+    } else {
+      check("หน้าเชนเปิดได้หลังรับเงิน", false, overviewAfter.errorKey);
+    }
+
+    console.log("\n── 8. สลับสาขา ───────────────────────────────────────────────────\n");
+
+    const hqAdminSession = await createStaffSession({ staffId: SEED_STAFF.owner.id, branchId: hq.id, screen: "admin" });
+
+    const switchByManager = await switchActingBranch(managerActor, hqAdminSession.id, hq.id, null);
+    check("ผู้จัดการสลับสาขาไม่ได้", !switchByManager.ok && switchByManager.errorKey === "error.cannot_manage_chain");
+
+    const switchForeign = await switchActingBranch(ownerAtHq, hqAdminSession.id, otherBranch.id, null);
+    check("สลับไปสาขาของเชนอื่นไม่ได้", !switchForeign.ok && switchForeign.errorKey === "error.branch_not_found");
+
+    const switchSame = await switchActingBranch(ownerAtHq, hqAdminSession.id, hq.id, null);
+    check("สลับไปสาขาที่อยู่แล้ว = ปฏิเสธ", !switchSame.ok && switchSame.errorKey === "error.branch_already_current");
+
+    const switched = await switchActingBranch(ownerAtHq, hqAdminSession.id, q7.id, null);
+    check(
+      "เจ้าของสลับไป Q7 ได้ session ใบใหม่ของ Q7",
+      switched.ok && switched.session.branchId === q7.id && switched.session.screen === "ADMIN",
+      switched.ok ? switched.session.branchId : switched.errorKey,
+    );
+    const oldSession = await prisma.staffSession.findUniqueOrThrow({ where: { id: hqAdminSession.id } });
+    check("ใบเดิมถูกปิดด้วยเหตุผล switch_branch", oldSession.revokedAt !== null && oldSession.revokedReason === "switch_branch");
+    check(
+      "สลับสาขาเขียน AuditLog ในสาขาปลายทาง",
+      (await prisma.auditLog.count({
+        where: { action: "staff.switch_branch", branchId: q7.id, staffId: SEED_STAFF.owner.id, createdAt: { gte: startedAt } },
+      })) === 1,
+    );
   } finally {
+    await dropSmokeBranch(hq.tenantId);
     await prisma.staff.deleteMany({ where: { code: TEMP_OWNER_CODE } });
     await resetQ7Table();
     await cleanupRun(hq.tenantId, startedAt);

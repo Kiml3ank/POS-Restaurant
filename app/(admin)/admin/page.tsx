@@ -5,7 +5,7 @@ import { LiveRefresh } from "@/components/live-refresh";
 import type { PaymentMethod, SalePointKind } from "@/lib/generated/prisma/enums";
 import { formatMoney } from "@/lib/money";
 import { paymentMethodKey } from "@/lib/payment-method";
-import { canAccessScreen, canReadAuditLog, canViewDashboard } from "@/lib/rbac";
+import { canAccessScreen, canManageChain, canReadAuditLog, canViewDashboard } from "@/lib/rbac";
 import { salePointKey } from "@/lib/sale-point";
 import { getDashboard } from "@/lib/server/dashboard";
 import { getT, type Translator } from "@/lib/server/locale";
@@ -213,6 +213,13 @@ export default async function AdminHomePage() {
           <Link href="/admin/reports" className="kicker">
             {t("admin.reports.link")} ›
           </Link>
+
+          {/* ทางเข้าหน้าเชน — เหตุผลเดียวกับประวัติกะ/รายงาน: ไม่เพิ่มโมดูลในแถบเมนู */}
+          {canManageChain(staff.role) ? (
+            <Link href="/admin/chain" className="kicker">
+              {t("admin.chain.link")} ›
+            </Link>
+          ) : null}
 
           {/*
             บอกตรง ๆ ว่าอะไรยังไม่มีและเพราะอะไร ดีกว่าปล่อยช่องว่างหรือใส่ตัวเลขปลอม

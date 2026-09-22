@@ -34,6 +34,15 @@ export type DashboardResult =
   | { ok: false; errorKey: MessageKey; params?: MessageParams }
   | { ok: true; data: Awaited<ReturnType<typeof buildDashboard>> };
 
+/**
+ * เงื่อนไข "เงินที่รับวันนี้ของสาขา" — ใช้ร่วมกับหน้าภาพรวมเชน (ก้อนเชน)
+ *
+ * ห้ามเขียนเงื่อนไขนี้ชุดที่สองที่อื่น ไม่งั้นวันหนึ่งยอดวันนี้บนสองหน้าจะไม่ตรงกัน
+ */
+export function paidTodayWhere(branchId: string, today: { gte: Date; lt: Date }) {
+  return { branchId, paidAt: { gte: today.gte, lt: today.lt } };
+}
+
 export async function getDashboard(staff: CurrentStaff): Promise<DashboardResult> {
   if (!canViewDashboard(staff.role)) {
     return { ok: false, errorKey: "error.cannot_view_dashboard" as const };
@@ -45,7 +54,7 @@ export async function getDashboard(staff: CurrentStaff): Promise<DashboardResult
 async function buildDashboard(staff: CurrentStaff) {
   const branchId = staff.branchId;
   const today = branchTodayRangeUtc(staff.branch.timezone);
-  const paidToday = { branchId, paidAt: { gte: today.gte, lt: today.lt } };
+  const paidToday = paidTodayWhere(branchId, today);
 
   const [payments, openSessions, kitchenItems, sensitiveEvents, activeSessions] = await Promise.all([
     prisma.payment.findMany({

@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { LocaleSwitcher } from "@/components/locale-switcher";
-import { canAccessScreen, canEditMenu, canViewDashboard, staffRoleKey } from "@/lib/rbac";
+import { canAccessScreen, canEditMenu, canManageChain, canViewDashboard, staffRoleKey } from "@/lib/rbac";
 import { getT } from "@/lib/server/locale";
 import { getCurrentStaff } from "@/lib/server/staff-session";
 
@@ -42,8 +42,27 @@ export default async function AdminLayout({
         >
           <span className="size-3.5 flex-none bg-[var(--color-accent)]" />
           <span className="display text-[17px] whitespace-nowrap">{t("admin.brand")}</span>
+          {/*
+            ชื่อสาขาที่กำลังจัดการ — **ทุกตำแหน่งต้องเห็น** ตั้งแต่ก้อนเชน เพราะเจ้าของสลับสาขาได้
+            แล้วแถบนี้คือที่เดียวที่บอกว่ากำลังยืนอยู่ในนามสาขาไหน
+          */}
           <span className="kicker hidden truncate sm:inline">{staff.branch.name}</span>
         </Link>
+
+        {/*
+          เจ้าของเชน: ทางลัดไปหน้าเชน (ก้อนเชน) — แยกออกจากลิงก์แบรนด์เพราะลิงก์ซ้อนลิงก์ไม่ได้
+          · ซ่อนที่ <div> ครอบ ไม่ใช่ที่ตัวลิงก์ (กฎ specificity ของ .pos-skin)
+          · **ตัด `sm` ออกเหลือ `xl`** เพราะที่ 768/1024 แถบหัวจอล้นกล่อง 114px/65px
+            (ตัววัดข้อ 5 ของ audit:screens จับได้ — เชลล์ overflow-hidden ตัดทิ้งเงียบ ๆ)
+            จอที่แคบกว่านั้นเข้าหน้าเชนจากลิงก์บนหน้าสรุปวันนี้ ซึ่งมีอยู่ทุกความกว้าง
+        */}
+        {canManageChain(staff.role) ? (
+          <div className="hidden min-w-0 items-center border-r-2 border-[var(--color-text)] px-4 xl:flex xl:px-6">
+            <Link href="/admin/chain" className="kicker truncate whitespace-nowrap underline">
+              {t("admin.chain.switch")}
+            </Link>
+          </div>
+        ) : null}
 
         <div className="flex min-w-0 flex-1 items-center justify-end gap-3 px-4 lg:gap-6 lg:px-6">
           {/*

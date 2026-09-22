@@ -1,6 +1,6 @@
 import "dotenv/config";
 
-import type { StaffScreen } from "@/lib/rbac";
+import { canActInBranch, type StaffScreen } from "@/lib/rbac";
 import { STAFF_SCREEN_KIND, STAFF_SESSION_COOKIES } from "@/lib/staff-session-cookie";
 import { prisma } from "@/lib/server/db";
 import { createStaffToken } from "@/lib/server/staff-session";
@@ -12,6 +12,7 @@ import { createStaffSession } from "@/lib/server/staff-session-store";
  *
  *     npm run dev:staff-cookie 001            # ค่าเริ่มต้นคือจอ POS
  *     npm run dev:staff-cookie 001 kds
+ *     npm run dev:staff-cookie 001 admin Q7   # เจ้าของเชนทำงานในนามสาขา Q7 (ก้อนเชน)
  *     curl -H "Cookie: kds_staff_session=<token>" http://localhost:3000/kds
  *
  * ── เปลี่ยนไปจากเดิมในบทที่ 13b ──────────────────────────────────────────
@@ -63,7 +64,7 @@ async function main() {
       select: { code: true, name: true, role: true },
     });
 
-    console.error("ใช้: npm run dev:staff-cookie <รหัสพนักงาน> [pos|kds|admin]");
+    console.error("ใช้: npm run dev:staff-cookie <รหัสพนักงาน> [pos|kds|admin] [รหัสสาขา]");
     console.error("พนักงานที่มีอยู่:");
     for (const row of staff) {
       console.error(`  ${row.code}  ${row.name} (${row.role})`);
@@ -80,6 +81,23 @@ async function main() {
 
   if (!staff) {
     throw new Error(`ไม่พบพนักงานรหัส ${staffCode}`);
+  }
+
+  /**
+   * สาขาที่ session จะทำงาน — ค่าเริ่มต้นคือสาขาบ้าน · ระบุรหัสสาขาได้เฉพาะคนที่ทำงานข้ามสาขาได้
+   * ตรวจด้วย `canActInBranch()` ตัวเดียวกับระบบจริง ไม่งั้นได้ token ที่ getCurrentStaff() ปฏิเสธ
+   */
+  const branchCode = process.argv[4]?.trim().toUpperCase();
+  const actingBranch = branchCode
+    ? await prisma.branch.findFirst({ where: { tenantId: staff.tenantId, code: branchCode, isActive: true } })
+    : staff.branch;
+
+  if (!actingBranch) {
+    throw new Error(`ไม่พบสาขา ${branchCode} ในเชนของพนักงานคนนี้`);
+  }
+
+  if (!canActInBranch(staff.role, staff.branchId, actingBranch.id)) {
+    throw new Error(`${staff.name} (${staff.role}) ทำงานที่สาขา ${actingBranch.code} ไม่ได้ — ข้ามสาขาได้เฉพาะเจ้าของเชน`);
   }
 
   /**
@@ -100,7 +118,7 @@ async function main() {
 
   const session = await createStaffSession({
     staffId: staff.id,
-    branchId: staff.branchId,
+    branchId: actingBranch.id,
     screen,
     ipAddress: null,
   });
@@ -108,11 +126,11 @@ async function main() {
   const token = createStaffToken({
     jti: session.id,
     sid: staff.id,
-    bid: staff.branchId,
+    bid: actingBranch.id,
     exp: session.expiresAt.getTime(),
   });
 
-  console.error(`${staff.name} (${staff.role}) · สาขา ${staff.branch.name} · จอ ${screen}`);
+  console.error(`${staff.name} (${staff.role}) · สาขา ${actingBranch.name} · จอ ${screen}`);
   console.error(
     `หมดอายุ ${session.expiresAt.toISOString()} · session ${session.id}` +
       (staleDevSessions.count > 0 ? ` · ปิดใบเก่าของเครื่องมือ dev ${staleDevSessions.count} ใบ` : ""),

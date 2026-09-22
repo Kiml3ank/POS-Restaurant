@@ -374,3 +374,13 @@ export function canBindDevice(role: StaffRole, homeBranchId: string, branchId: s
 
   return role === "MANAGER" && homeBranchId === branchId;
 }
+
+/**
+ * จัดการเชน (ก้อนเชน) — หน้าภาพรวมเชน · เพิ่มสาขา · สลับสาขาที่กำลังจัดการ
+ *
+ * OWNER เท่านั้น — ตรงกับนิยามของเจ้าของเชนใน `canActInBranch()` คนเดียวที่ทำงานได้ทุกสาขา
+ * จึงเป็นคนเดียวที่มีเหตุผลจะเห็นทุกสาขาพร้อมกัน
+ */
+export function canManageChain(role: StaffRole): boolean {
+  return role === "OWNER";
+}

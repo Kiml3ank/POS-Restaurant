@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 
 import { formError, type FormState } from "@/lib/form-state";
 import { canAccessScreen } from "@/lib/rbac";
+import { createBranch } from "@/lib/server/chain";
 import {
   deleteMenuEntity,
   moveSortOrder,
@@ -33,7 +34,7 @@ import {
   upsertStation,
   upsertTable,
 } from "@/lib/server/settings";
-import { getCurrentStaff, loginStaff, logoutStaff } from "@/lib/server/staff-session";
+import { getCurrentStaff, loginStaff, logoutStaff, switchBranch } from "@/lib/server/staff-session";
 import type { MessageParams } from "@/lib/i18n/translate";
 import type { MessageKey } from "@/lib/i18n/vi";
 
@@ -680,4 +681,41 @@ export async function deleteTableAction(
   refresh();
 
   return { status: "success", messageKey: "msg.sale_point_deleted" };
+}
+
+/**
+ * สลับสาขาที่เจ้าของเชนกำลังจัดการ (ก้อนเชน) — สำเร็จแล้วพาไปหน้าแรกของสาขาปลายทาง
+ *
+ * ไม่เรียก requireAdminStaff() ซ้ำ เพราะ `switchBranch()` อ่าน session ของหลังร้านเองอยู่แล้ว
+ * และตรวจ `canManageChain()` ที่ชั้นธุรกิจ
+ */
+export async function switchBranchAction(_prevState: FormState, formData: FormData): Promise<FormState> {
+  const result = await switchBranch(String(formData.get("branchId") ?? ""));
+
+  if (!result.ok) {
+    return formError(result);
+  }
+
+  redirect("/admin");
+}
+
+export async function createBranchAction(_prevState: FormState, formData: FormData): Promise<FormState> {
+  const staff = await requireAdminStaff();
+
+  if (!staff) {
+    return NOT_SIGNED_IN;
+  }
+
+  const result = await createBranch(staff, {
+    name: String(formData.get("name") ?? ""),
+    code: String(formData.get("code") ?? ""),
+    currency: String(formData.get("currency") ?? ""),
+    timezone: String(formData.get("timezone") ?? ""),
+  });
+
+  if (!result.ok) {
+    return formError(result);
+  }
+
+  redirect("/admin/chain");
 }

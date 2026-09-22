@@ -87,7 +87,7 @@ function invalidRate(
 }
 
 /** ตรวจว่า timezone ที่ส่งมา Node รู้จักจริง — ผิดแล้วทั้งระบบคิดวันผิด */
-function invalidTimezone(timezone: string): boolean {
+export function invalidTimezone(timezone: string): boolean {
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: timezone });
     return false;

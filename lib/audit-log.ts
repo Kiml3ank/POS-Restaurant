@@ -42,6 +42,8 @@ const AUDIT_ACTION_KEYS: Record<string, MessageKey> = {
   "table_session.staff_meal_clear": "audit.action.staff_meal_clear",
   "staff.login": "audit.action.staff_login",
   "device.bind": "audit.action.device_bind",
+  "staff.switch_branch": "audit.action.staff_switch_branch",
+  "branch.create": "audit.action.branch_create",
   "staff.session_revoke": "audit.action.staff_session_revoke",
   "staff.create": "audit.action.staff_create",
   "staff.update": "audit.action.staff_update",

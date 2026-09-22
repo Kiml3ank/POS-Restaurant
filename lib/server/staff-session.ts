@@ -12,6 +12,8 @@ import {
 } from "@/lib/last-staff-cookie";
 import type { StaffScreen } from "@/lib/rbac";
 import { STAFF_SESSION_COOKIES } from "@/lib/staff-session-cookie";
+import { switchActingBranch } from "@/lib/server/chain";
+import { clientIp } from "@/lib/server/client-ip";
 import {
   createDeviceToken,
   resolveDeviceToken,
@@ -264,6 +266,45 @@ export async function getCurrentStaff(screen: StaffScreen) {
   }
 
   return toActingStaff(session);
+}
+
+/**
+ * สลับสาขาที่เจ้าของเชนกำลังจัดการบนจอหลังร้าน (ก้อนเชน) — ตรรกะอยู่ที่ `switchActingBranch()`
+ * ที่นี่ทำแค่หา id ของใบปัจจุบันจาก cookie แล้วเขียน cookie ใบใหม่หลังทรานแซกชันสำเร็จ
+ */
+export async function switchBranch(targetBranchId: string) {
+  const staff = await getCurrentStaff("admin");
+  const store = await cookies();
+  const payload = readToken(store.get(STAFF_SESSION_COOKIES.admin)?.value ?? "");
+
+  if (!staff || !payload) {
+    return { ok: false as const, errorKey: "error.session_expired" as const };
+  }
+
+  const result = await switchActingBranch(staff, payload.jti, targetBranchId, await clientIp());
+
+  if (!result.ok) {
+    return result;
+  }
+
+  store.set(
+    STAFF_SESSION_COOKIES.admin,
+    createStaffToken({
+      jti: result.session.id,
+      sid: staff.id,
+      bid: result.session.branchId,
+      exp: result.session.expiresAt.getTime(),
+    }),
+    {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      expires: result.session.expiresAt,
+    },
+  );
+
+  return { ok: true as const, branch: result.branch };
 }
 
 export type CurrentStaff = NonNullable<Awaited<ReturnType<typeof getCurrentStaff>>>;
