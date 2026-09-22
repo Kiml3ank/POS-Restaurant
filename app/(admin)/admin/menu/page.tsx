@@ -46,7 +46,7 @@ export default async function AdminMenuPage() {
 
         <div className="flex items-center gap-3">
           {/* คนอื่นแก้เมนูอยู่พร้อมกันได้ (ครัวกดของหมดจากอีกเครื่อง) */}
-          <LiveRefresh src="/api/realtime" className="text-[var(--color-accent-700)]" />
+          <LiveRefresh src="/api/realtime?screen=admin" className="text-[var(--color-accent-700)]" />
           {editable ? (
             <Link href="/admin/menu/category/new" className="btn btn-secondary h-10 text-[14px]">
               {t("admin.menu.addCategory")}

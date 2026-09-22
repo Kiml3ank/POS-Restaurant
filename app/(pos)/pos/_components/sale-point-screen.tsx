@@ -143,7 +143,7 @@ export async function SalePointScreen({
               ขณะที่พนักงานยืนถือเครื่องอยู่ที่โต๊ะเดียวกัน — ตะกร้าเป็นใบเดียวกัน
               ถ้าจอไม่อัปเดตเอง พนักงานจะกดสั่งซ้ำของที่ลูกค้าเพิ่งใส่ไปเอง
             */}
-            <LiveRefresh src="/api/realtime" className="text-[var(--color-accent-700)]" />
+            <LiveRefresh src="/api/realtime?screen=pos" className="text-[var(--color-accent-700)]" />
 
             {session ? (
               <span className="flex items-baseline gap-2 lg:gap-3">

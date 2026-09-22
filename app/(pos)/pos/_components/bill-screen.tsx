@@ -90,7 +90,7 @@ export async function BillScreen({
 
         <div className="flex min-w-0 flex-1 items-center justify-end gap-3 px-4 lg:px-6">
           {/* ยอดเปลี่ยนได้ระหว่างที่ยืนอ่านอยู่ ถ้าลูกค้ากดสั่งเพิ่มจากมือถือ (บทที่ 8) */}
-          <LiveRefresh src="/api/realtime" className="text-[var(--color-accent-700)]" />
+          <LiveRefresh src="/api/realtime?screen=pos" className="text-[var(--color-accent-700)]" />
         </div>
       </div>
 

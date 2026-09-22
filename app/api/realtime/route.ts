@@ -5,6 +5,7 @@ import {
   REALTIME_SSE_EVENT,
   type RealtimeEvent,
 } from "@/lib/realtime-events";
+import { isStaffScreen } from "@/lib/rbac";
 import { subscribeToBranch } from "@/lib/server/realtime";
 import { getCurrentStaff } from "@/lib/server/staff-session";
 import { resolveCustomerContext } from "@/lib/server/table-session";
@@ -24,7 +25,7 @@ import { resolveCustomerContext } from "@/lib/server/table-session";
  *
  * ── ใครต่อสายนี้ได้บ้าง ──────────────────────────────────────────────────
  *   ?table=<tableCode>  ลูกค้าที่มี cookie ของรอบโต๊ะนั้น → ได้เฉพาะ event ของโต๊ะตัวเอง
- *   (ไม่มี query)        พนักงานที่ล็อกอินแล้ว           → ได้ทุก event ของสาขาตัวเอง
+ *   ?screen=pos|kds|admin  พนักงานที่ล็อกอินจอนั้นอยู่  → ได้ทุก event ของสาขาที่ session ทำงานอยู่
  *
  * ทั้งสองทางตรวจสิทธิ์ด้วยฟังก์ชันตัวเดียวกับที่หน้าจอใช้ ไม่มีทางลัดของตัวเอง
  */
@@ -197,11 +198,24 @@ async function resolveAudience(request: NextRequest): Promise<Audience | null> {
     };
   }
 
-  const staff = await getCurrentStaff();
+  /**
+   * ต้องบอกจอเสมอ (ก้อนเชน) — ห้ามถอยไปใช้ cookie ใบแรกที่เจอ
+   *
+   * เบราว์เซอร์เดียวถือ session ได้สามใบ และตั้งแต่มีการสลับสาขา แต่ละใบอาจเป็น
+   * **คนละสาขา** กัน การหยิบใบแรกทำให้จอหลังร้านที่ดู Q7 อยู่ไปฟัง event ของ HQ
+   * แล้วตัวเลขบนจอค้างอยู่เงียบ ๆ
+   */
+  const screen = request.nextUrl.searchParams.get("screen");
+
+  if (!isStaffScreen(screen)) {
+    return null;
+  }
+
+  const staff = await getCurrentStaff(screen);
 
   if (!staff) {
     return null;
   }
 
-  return { branchId: staff.branchId, onlyTableId: null, label: `staff:${staff.code}` };
+  return { branchId: staff.branchId, onlyTableId: null, label: `staff:${staff.code}:${screen}` };
 }

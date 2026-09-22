@@ -11,7 +11,7 @@ import {
   type LastStaffOnDevice,
 } from "@/lib/last-staff-cookie";
 import type { StaffScreen } from "@/lib/rbac";
-import { ALL_STAFF_SESSION_COOKIES, STAFF_SESSION_COOKIES } from "@/lib/staff-session-cookie";
+import { STAFF_SESSION_COOKIES } from "@/lib/staff-session-cookie";
 import {
   createDeviceToken,
   resolveDeviceToken,
@@ -25,6 +25,7 @@ import {
   SESSION_REVOKE_REASONS,
   SESSION_TTL_HOURS,
   loadActiveStaffSession,
+  toActingStaff,
   revokeStaffSession,
 } from "@/lib/server/staff-session-store";
 
@@ -234,29 +235,22 @@ export async function logoutStaff(screen: StaffScreen) {
 }
 
 /**
- * พนักงานที่ล็อกอินอยู่ตอนนี้ — null เมื่อ cookie หาย / ลายเซ็นไม่ผ่าน / หมดอายุ /
- * ถูกยกเลิกไปแล้ว / บัญชีถูกปิด
+ * พนักงานที่ล็อกอินอยู่ตอนนี้ "ในสาขาที่ session นี้ทำงานอยู่" — null เมื่อ cookie หาย /
+ * ลายเซ็นไม่ผ่าน / หมดอายุ / ถูกยกเลิก / บัญชีถูกปิด / สาขาถูกปิด / ทำงานในสาขานั้นไม่ได้แล้ว
  *
  * เงื่อนไข "ยังใช้ได้ไหม" ทั้งหมดอยู่ที่ `loadActiveStaffSession()` ที่เดียว
  * ที่นี่ทำแค่แกะ cookie แล้วส่งต่อ
  *
- * `screen` บอกว่าจะอ่าน cookie ใบไหน — **ทุกหน้าจอต้องระบุเสมอ**
- * ละไว้ได้เฉพาะที่เดียวคือ /api/realtime ซึ่งเป็นท่อกลางที่ทุกจอต่อเข้ามา
- * และให้สิทธิ์แค่ "ฟัง event ของสาขาตัวเอง" ไม่ใช่สิทธิ์กดอะไร
+ * **`screen` บังคับตั้งแต่ก้อนเชน** — เดิม /api/realtime ละไว้แล้วหยิบ cookie ใบแรกที่ใช้ได้
+ * ซึ่งผิดทันทีที่เบราว์เซอร์เดียวถือ session ของสองสาขา (POS ของสาขาเครื่อง + หลังร้าน
+ * ที่เจ้าของสลับไปอีกสาขา)
+ *
+ * ⚠ `branchId` ของผลลัพธ์คือสาขาที่ทำงานอยู่ ไม่ใช่สาขาบ้าน (ดู `toActingStaff()`)
  */
-export async function getCurrentStaff(screen?: StaffScreen) {
+export async function getCurrentStaff(screen: StaffScreen) {
   const store = await cookies();
-
-  const tokens = screen
-    ? [store.get(STAFF_SESSION_COOKIES[screen])?.value]
-    : ALL_STAFF_SESSION_COOKIES.map((name) => store.get(name)?.value);
-
-  // ใบแรกที่ลายเซ็นผ่านและยังไม่หมดอายุชนะ — ตอนไม่ระบุ screen เราสนใจแค่ว่า
-  // "คนนี้เป็นพนักงานของสาขาไหน" ไม่ได้สนใจว่ามาจากจอไหน
-  const payload = tokens.reduce<StaffTokenPayload | null>(
-    (found, token) => found ?? (token ? readToken(token) : null),
-    null,
-  );
+  const token = store.get(STAFF_SESSION_COOKIES[screen])?.value;
+  const payload = token ? readToken(token) : null;
 
   if (!payload) {
     return null;
@@ -269,7 +263,7 @@ export async function getCurrentStaff(screen?: StaffScreen) {
     return null;
   }
 
-  return session.staff;
+  return toActingStaff(session);
 }
 
 export type CurrentStaff = NonNullable<Awaited<ReturnType<typeof getCurrentStaff>>>;

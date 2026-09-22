@@ -65,7 +65,7 @@ export default async function PosTableMapPage() {
             และตัวเลข "พร้อมเสิร์ฟ" ที่ครัวเพิ่งกด จะขึ้นเองโดยพนักงานไม่ต้องกดโหลดใหม่
             ซึ่งเป็นเหตุผลทั้งหมดที่หน้านี้มีอยู่: พนักงานเดินผ่านแล้วเหลือบมอง ไม่ได้มายืนกด
           */}
-          <LiveRefresh src="/api/realtime" className="text-[var(--color-accent-700)]" />
+          <LiveRefresh src="/api/realtime?screen=pos" className="text-[var(--color-accent-700)]" />
 
           <div className="flex flex-col gap-1">
             <span className="kicker">{t("pos.map.open")}</span>

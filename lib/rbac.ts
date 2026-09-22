@@ -64,6 +64,14 @@ export function canAccessScreen(role: StaffRole, screen: StaffScreen): boolean {
 }
 
 /**
+ * ชื่อจอที่อ่านมาเป็น string ดิบ (query string ของ /api/realtime) — ตรวจก่อนใช้ ห้าม cast
+ * (เหตุผลเดียวกับ `isStaffRole()`)
+ */
+export function isStaffScreen(value: string | null | undefined): value is StaffScreen {
+  return typeof value === "string" && Object.hasOwn(SCREEN_ROLES, value);
+}
+
+/**
  * การยกเลิกรายการที่ครัวเริ่มทำแล้ว = ของถูกทิ้งจริง มีต้นทุนจริง
  * จึงจำกัดไว้ที่ระดับหัวหน้าขึ้นไป และต้องกรอกเหตุผลเสมอ (เคสโกงในบทที่ 13)
  */

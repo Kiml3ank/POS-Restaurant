@@ -44,7 +44,7 @@ export default async function PosShiftPage() {
     <main className="flex min-h-0 flex-1 flex-col overflow-auto p-4 lg:p-8">
       <div className="mb-4 flex items-baseline justify-between gap-4">
         <h1 className="display text-[26px]">{t("pos.shift.title")}</h1>
-        <LiveRefresh src="/api/realtime" className="text-[var(--color-accent-700)]" />
+        <LiveRefresh src="/api/realtime?screen=pos" className="text-[var(--color-accent-700)]" />
       </div>
 
       {report === null ? (

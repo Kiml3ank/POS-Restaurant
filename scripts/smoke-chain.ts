@@ -1,7 +1,9 @@
 import "dotenv/config";
 
+import { isStaffScreen } from "@/lib/rbac";
 import { DOCUMENT_SERIES } from "@/lib/receipt";
 import { prisma } from "@/lib/server/db";
+import { openTableByStaff } from "@/lib/server/pos";
 import {
   createDeviceToken,
   resolveDeviceToken,
@@ -16,6 +18,11 @@ import {
   recordFailedLogin,
 } from "@/lib/server/staff-login-throttle";
 import { createStaffToken } from "@/lib/server/staff-session";
+import {
+  createStaffSession,
+  loadActiveStaffSession,
+  toActingStaff,
+} from "@/lib/server/staff-session-store";
 import {
   SEED_SECOND_CODE,
   SEED_TENANT_SLUG,
@@ -46,6 +53,16 @@ const SEED_STAFF = {
 };
 const SEED_IDS = Object.values(SEED_STAFF).map((staff) => staff.id);
 const SEED_CODES = Object.values(SEED_STAFF).map((staff) => staff.code);
+
+/** เจ้าของชั่วคราวที่ชุดนี้สร้างเพื่อทดสอบการลดตำแหน่ง — ห้ามแตะเจ้าของใน seed */
+const TEMP_OWNER_CODE = "S-OWN";
+const Q7_TABLE_ID = "seed-q7-table-c1";
+
+/** ล้างรอบโต๊ะที่ชุดนี้เปิดที่ Q7 — ยังไม่มีออร์เดอร์/การรับเงิน จึงลบรอบได้ตรง ๆ */
+async function resetQ7Table() {
+  await prisma.tableSession.deleteMany({ where: { tableId: Q7_TABLE_ID } });
+  await prisma.restaurantTable.update({ where: { id: Q7_TABLE_ID }, data: { status: "AVAILABLE" } });
+}
 
 /**
  * ล้างของที่รอบนี้สร้างให้พนักงาน seed — ของเก่าก่อน `startedAt` ไม่แตะ
@@ -89,6 +106,8 @@ async function main() {
   const startedAt = new Date();
 
   await dropOtherChain();
+  await prisma.staff.deleteMany({ where: { code: TEMP_OWNER_CODE } });
+  await resetQ7Table();
 
   const hq = await seedHqBranch();
   const q7 = await prisma.branch.findFirstOrThrow({
@@ -315,7 +334,87 @@ async function main() {
       !lockedSetup.ok && lockedSetup.errorKey.startsWith("error.locked_out."),
     );
     await clearLoginThrottle(hq.tenantId, SEED_STAFF.managerQ7.code);
+
+    console.log("\n── 4. สาขาที่ session ทำงานอยู่ ──────────────────────────────────\n");
+
+    const forged = await createStaffSession({ staffId: SEED_STAFF.managerQ7.id, branchId: hq.id, screen: "admin" });
+    check(
+      "session ของผู้จัดการ Q7 ที่ชี้ไปสาขา HQ = ใช้ไม่ได้",
+      (await loadActiveStaffSession(forged.id, "admin")) === null,
+    );
+
+    const ownerSessionQ7 = await createStaffSession({ staffId: SEED_STAFF.owner.id, branchId: q7.id, screen: "admin" });
+    const ownerLoaded = await loadActiveStaffSession(ownerSessionQ7.id, "admin");
+    check("session ของเจ้าของเชนที่ Q7 ใช้ได้", ownerLoaded !== null);
+
+    const acting = ownerLoaded ? toActingStaff(ownerLoaded) : null;
+    check(
+      "toActingStaff() คืนสาขาของ session ไม่ใช่สาขาบ้าน",
+      acting?.branchId === q7.id && acting.branch.id === q7.id,
+      acting?.branchId ?? "null",
+    );
+
+    const crossTenant = await createStaffSession({
+      staffId: SEED_STAFF.owner.id,
+      branchId: otherBranch.id,
+      screen: "admin",
+    });
+    check(
+      "session ของเจ้าของเชนนี้ที่สาขาของเชนอื่น = ใช้ไม่ได้",
+      (await loadActiveStaffSession(crossTenant.id, "admin")) === null,
+    );
+
+    const tempOwner = await prisma.staff.create({
+      data: {
+        tenantId: hq.tenantId,
+        branchId: hq.id,
+        code: TEMP_OWNER_CODE,
+        name: "เจ้าของชั่วคราว",
+        role: "OWNER",
+        pinHash: hashPin("9999"),
+      },
+    });
+    const tempAtQ7 = await createStaffSession({ staffId: tempOwner.id, branchId: q7.id, screen: "admin" });
+    const tempAtHq = await createStaffSession({ staffId: tempOwner.id, branchId: hq.id, screen: "admin" });
+    check("ก่อนลดตำแหน่ง: session ของเจ้าของที่ Q7 ใช้ได้", (await loadActiveStaffSession(tempAtQ7.id, "admin")) !== null);
+
+    await prisma.staff.update({ where: { id: tempOwner.id }, data: { role: "MANAGER" } });
+    check(
+      "ลดตำแหน่งเจ้าของ → session ที่สาขาอื่นใช้ไม่ได้ทันที",
+      (await loadActiveStaffSession(tempAtQ7.id, "admin")) === null,
+    );
+    check("session ที่สาขาบ้านยังใช้ได้", (await loadActiveStaffSession(tempAtHq.id, "admin")) !== null);
+
+    const closedStaff = await prisma.staff.create({
+      data: {
+        tenantId: other.id,
+        branchId: closedBranch.id,
+        code: "X2-1",
+        name: "คนของสาขาที่ปิด",
+        role: "MANAGER",
+        pinHash: hashPin("9999"),
+      },
+    });
+    const closedSession = await createStaffSession({ staffId: closedStaff.id, branchId: closedBranch.id, screen: "pos" });
+    check("สาขาถูกปิด = session ของสาขานั้นใช้ไม่ได้", (await loadActiveStaffSession(closedSession.id, "pos")) === null);
+
+    if (acting) {
+      await openTableByStaff(acting, Q7_TABLE_ID, 2);
+    }
+    const q7Session = await prisma.tableSession.findFirst({ where: { tableId: Q7_TABLE_ID, status: "OPEN" } });
+    check(
+      "เจ้าของที่ทำงานอยู่ Q7 เปิดโต๊ะ → รอบโต๊ะลงบัญชี Q7",
+      q7Session?.branchId === q7.id,
+      q7Session?.branchId ?? "ไม่มีรอบ",
+    );
+
+    check(
+      "isStaffScreen รับเฉพาะชื่อจอที่รู้จัก",
+      isStaffScreen("admin") && isStaffScreen("pos") && !isStaffScreen("root") && !isStaffScreen("") && !isStaffScreen(null),
+    );
   } finally {
+    await prisma.staff.deleteMany({ where: { code: TEMP_OWNER_CODE } });
+    await resetQ7Table();
     await cleanupRun(hq.tenantId, startedAt);
     await dropOtherChain();
   }

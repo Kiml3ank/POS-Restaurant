@@ -62,7 +62,7 @@ export default async function AdminHomePage() {
           บิลปิดหรือครัวกดเปลี่ยนสถานะ ถ้าไม่ต่อ เจ้าของร้านที่เปิดจอนี้ทิ้งไว้
           จะเห็นยอดค้างอยู่ที่เวลาที่เปิดหน้า ซึ่งอันตรายกว่าไม่มีตัวเลขให้ดู
         */}
-        <LiveRefresh src="/api/realtime" className="text-[var(--color-accent-700)]" />
+        <LiveRefresh src="/api/realtime?screen=admin" className="text-[var(--color-accent-700)]" />
       </header>
 
       <div className="min-h-0 flex-1 overflow-auto p-4 lg:p-6">

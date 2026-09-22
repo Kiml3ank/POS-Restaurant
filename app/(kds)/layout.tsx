@@ -52,7 +52,7 @@ export default async function KdsLayout({
             ไฟ "สดอยู่" ไม่ถูกซ่อนบนจอแคบเด็ดขาด — มันคือสิ่งเดียวที่บอกครัวว่า
             จอที่กำลังมองอยู่เป็นของสดหรือภาพค้าง ซึ่งสำคัญกว่าชื่อคนกดเสียอีก
           */}
-          <LiveRefresh src="/api/realtime" className="text-[var(--color-accent-700)]" />
+          <LiveRefresh src="/api/realtime?screen=kds" className="text-[var(--color-accent-700)]" />
           {/*
             ปุ่มภาษาบนแถบนี้เริ่มที่ sm — ที่ 390px แถบล้นไปทับชื่อจอ (วัดแล้ว: เวียดนาม
             74px · อังกฤษ 53px) และสิ่งที่ห้ามหายจากแถบนี้คือไฟ "สดอยู่" ไม่ใช่ปุ่มภาษา

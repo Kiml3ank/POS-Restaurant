@@ -61,7 +61,7 @@ export default async function AdminReceiptsPage({
           </span>
         </div>
         {/* บิลใหม่เกิดได้ตลอดเวลาที่ร้านเปิด — ลิสต์ที่ค้างภาพทำให้กระทบยอดผิด */}
-        <LiveRefresh src="/api/realtime" />
+        <LiveRefresh src="/api/realtime?screen=admin" />
       </header>
 
       {!result.ok ? (

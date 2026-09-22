@@ -56,7 +56,7 @@ export default async function PosCounterQueuePage() {
         <div className="flex flex-wrap items-end gap-4 lg:gap-8">
           {/* รับ event เดียวกับผังโต๊ะและจอครัว — ครัวกด "เสร็จแล้ว" ที่จอครัว
               แล้วคิวตรงนี้ต้องขึ้นเองโดยแคชเชียร์ไม่ต้องกดโหลดใหม่ (บทที่ 8) */}
-          <LiveRefresh src="/api/realtime" className="text-[var(--color-accent-700)]" />
+          <LiveRefresh src="/api/realtime?screen=pos" className="text-[var(--color-accent-700)]" />
 
           <div className="flex flex-col gap-1">
             <span className="kicker">{t("pos.counter.openBills")}</span>

@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { StaffScreenKind } from "@/lib/generated/prisma/enums";
-import type { StaffScreen } from "@/lib/rbac";
+import { canActInBranch, type StaffScreen } from "@/lib/rbac";
 import { STAFF_SCREEN_KIND } from "@/lib/staff-session-cookie";
 import { prisma } from "@/lib/server/db";
 
@@ -63,14 +63,17 @@ export async function createStaffSession(input: {
 }
 
 /**
- * อ่าน session ที่ **ยังใช้ได้จริง** พร้อมข้อมูลพนักงาน — query ครั้งเดียวจบ
+ * อ่าน session ที่ **ยังใช้ได้จริง** พร้อมข้อมูลพนักงานและสาขาของ session — query ครั้งเดียวจบ
  *
  * เงื่อนไขครบชุดอยู่ที่นี่ที่เดียว: ยังไม่ถูกยกเลิก · ยังไม่หมดอายุ · เป็นของจอนี้ ·
- * บัญชียัง `isActive` — **ห้ามกระจายเงื่อนไขพวกนี้ไปเขียนซ้ำที่ไหนอีก** เพราะที่ที่
- * ลืมไปข้อหนึ่งจะกลายเป็นประตูหลังที่เปิดค้างอยู่โดยไม่มีใครเห็น
+ * บัญชียัง `isActive` · **สาขาของ session ยังเปิด · อยู่เชนเดียวกับพนักงาน ·
+ * พนักงานทำงานในสาขานั้นได้** (สามข้อหลังเพิ่มในก้อนเชน) — **ห้ามกระจายเงื่อนไขพวกนี้
+ * ไปเขียนซ้ำที่ไหนอีก** เพราะที่ที่ลืมไปข้อหนึ่งจะกลายเป็นประตูหลังที่เปิดค้างอยู่
  *
- * `screen` ต้องตรงเสมอ (ใบของ POS เปิด /kds ไม่ได้) ยกเว้นผู้เรียกที่ตั้งใจไม่ระบุจอ
- * ซึ่งมีที่เดียวคือ /api/realtime — ท่อที่ให้สิทธิ์แค่ "ฟัง event ของสาขาตัวเอง"
+ * ผลพลอยได้ที่ตั้งใจ: ลดตำแหน่งเจ้าของเชนเป็นผู้จัดการ = session ที่เปิดค้างอยู่ที่สาขาอื่น
+ * ใช้ไม่ได้ใน request ถัดไปทันที ไม่ต้องรอหมดอายุ
+ *
+ * `screen` ต้องตรงเสมอ ยกเว้นผู้เรียกที่ตั้งใจไม่ระบุจอ (ตอนนี้เหลือแค่ smoke)
  */
 export async function loadActiveStaffSession(sessionId: string, screen?: StaffScreen) {
   const session = await prisma.staffSession.findFirst({
@@ -80,11 +83,39 @@ export async function loadActiveStaffSession(sessionId: string, screen?: StaffSc
       expiresAt: { gt: new Date() },
       ...(screen ? { screen: STAFF_SCREEN_KIND[screen] } : {}),
       staff: { isActive: true },
+      branch: { isActive: true },
     },
-    include: { staff: { include: { branch: true } } },
+    include: { staff: { include: { branch: true } }, branch: true },
   });
 
+  if (!session) {
+    return null;
+  }
+
+  // สองข้อที่ `where` ของ Prisma เทียบข้ามคอลัมน์ไม่ได้ — ตรวจที่นี่ ในฟังก์ชันเดียวกันเสมอ
+  if (session.branch.tenantId !== session.staff.tenantId) {
+    return null;
+  }
+
+  if (!canActInBranch(session.staff.role, session.staff.branchId, session.branchId)) {
+    return null;
+  }
+
   return session;
+}
+
+/**
+ * พนักงาน "ในฐานะที่กำลังทำงานอยู่" — `branchId`/`branch` เป็นของ **session** ไม่ใช่สาขาบ้าน
+ *
+ * ⚠ **ความหมายของ `staff.branchId` เปลี่ยนตั้งแต่ก้อนเชน:** ทุกที่ที่ได้พนักงานจาก
+ * `getCurrentStaff()` จะได้ "สาขาที่กำลังทำงาน" — เจ้าของที่ล็อกอินที่เครื่อง Q7 หรือสลับไป Q7
+ * กดอะไรก็ลงบัญชี Q7 โดยที่ query เดิมทุกตัวที่กรอง `staff.branchId` ไม่ต้องแก้เลย
+ * วันที่ต้องใช้สาขาบ้านจริง ๆ ให้ query `Staff.branchId` จาก DB ตรง ๆ
+ */
+export function toActingStaff(
+  session: NonNullable<Awaited<ReturnType<typeof loadActiveStaffSession>>>,
+) {
+  return { ...session.staff, branchId: session.branchId, branch: session.branch };
 }
 
 /** ปิด session ใบเดียว — ใช้ตอนกดล็อกจอ */
