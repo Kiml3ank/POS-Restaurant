@@ -49,11 +49,15 @@ export async function StaffLoginPanel({
   const lastStaff = await readLastStaffOnDevice(screen);
 
   return (
-    <div className="flex w-full flex-col gap-5">
-      <div className="flex items-center justify-between gap-3 border-2 border-[var(--color-text)] px-4 py-3">
-        <span className="flex min-w-0 flex-col">
-          <span className="kicker">{t("device.branch")}</span>
-          <span className="display truncate text-[16px]">{device.branchName}</span>
+    <div className="flex w-full flex-col gap-4">
+      {/*
+        แถบเดียวแนวนอน ไม่ใช่ป้ายซ้อนสองบรรทัด — วัดแล้วแบบสองบรรทัดสูง 63px
+        ซึ่งดันหน้าล็อกอินให้เลื่อนได้ที่ 1440x900 (เดิมพอดีจอ) · แบบนี้เหลือ ~40px
+      */}
+      <div className="flex items-center justify-between gap-3 border-2 border-[var(--color-text)] px-4 py-2">
+        <span className="flex min-w-0 items-baseline gap-2">
+          <span className="kicker whitespace-nowrap">{t("device.branch")}</span>
+          <span className="display truncate text-[15px]">{device.branchName}</span>
         </span>
         <Link href={`${loginPath}?setup=1`} className="kicker whitespace-nowrap underline">
           {t("device.change")}
