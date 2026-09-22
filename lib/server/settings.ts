@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 
 import type { Currency, SalePointKind } from "@/lib/generated/prisma/enums";
 import { CURRENCIES } from "@/lib/money";
-import { canEditSettings, canEditTaxSettings } from "@/lib/rbac";
+import { canEditChainInfo, canEditSettings, canEditTaxSettings } from "@/lib/rbac";
 import { clientIp } from "@/lib/server/client-ip";
 import { prisma } from "@/lib/server/db";
 import type { CurrentStaff } from "@/lib/server/staff-session";
@@ -303,11 +303,24 @@ export async function updateBusinessInfo(
   });
 
   /**
-   * ปล่อยว่างได้ (ยังไม่จด) แต่ถ้ากรอกมาต้องตรงรูปแบบของประเทศสาขา — ไม่งั้นเอกสาร
-   * ที่พิมพ์ออกไปใช้ไม่ได้จริง และจะไม่มีใครรู้จนกว่าสรรพากรจะทัก
-   * เดิมตรวจแบบไทย 13 หลักอย่างเดียว สาขาเวียดนามจึงบันทึก MST 10 หลักของตัวเองไม่ได้
+   * ชื่อกิจการกับเลขผู้เสียภาษีอยู่ที่ `Tenant` = **ของทุกสาขาในเชน** (ก้อนเชน)
+   *
+   * ฟอร์มของผู้จัดการส่งค่าปัจจุบันมาเสมอ (ช่อง readOnly) — จึงตรวจที่ "ค่าเปลี่ยนไหม"
+   * ไม่ใช่ "ส่งมาไหม" · POST ที่ยิงตรงมาพร้อมชื่อใหม่ถูกปฏิเสธที่นี่ ไม่ใช่ที่ฟอร์ม
    */
-  if (taxId && !TAX_ID_PATTERN[branch.currency].test(taxId)) {
+  const chainChanged =
+    tenantName !== branch.tenant.name || (taxId || null) !== branch.tenant.taxId;
+
+  if (chainChanged && !canEditChainInfo(actor.role)) {
+    return fail("error.cannot_edit_chain_info");
+  }
+
+  /**
+   * ตรวจรูปแบบเฉพาะเมื่อเลขเปลี่ยน — เลขเดียวใช้ทุกสาขาในเชน แต่สาขาต่างสกุลเงินมีกฎคนละแบบ
+   * ตรวจทุกครั้งแล้วผู้จัดการสาขาสกุลอื่นจะบันทึกที่อยู่ตัวเองไม่ได้เลย เพราะเลขที่ไม่ได้แตะ
+   * (ข้อจำกัดของ "เลขผู้เสียภาษีระดับเชน" — จดไว้ใน spec เชน §6)
+   */
+  if (taxId && taxId !== branch.tenant.taxId && !TAX_ID_PATTERN[branch.currency].test(taxId)) {
     return fail(taxIdErrorKey(branch.currency));
   }
 
@@ -330,15 +343,18 @@ export async function updateBusinessInfo(
   };
 
   /**
-   * แก้สองตารางในคำสั่งเดียว — ชื่อกิจการกับเลขผู้เสียภาษีอยู่ที่ `Tenant`
-   * ส่วนที่อยู่/เบอร์/ท้ายใบอยู่ที่ `Branch` ถ้าอันหนึ่งสำเร็จอีกอันล้ม
-   * ใบเสร็จจะพิมพ์ข้อมูลผสมสองยุคออกมา
+   * แก้สองตารางในคำสั่งเดียว — ถ้าอันหนึ่งสำเร็จอีกอันล้ม ใบเสร็จจะพิมพ์ข้อมูลผสมสองยุค
+   * · ไม่เขียน `Tenant` เลยเมื่อค่าเชนไม่เปลี่ยน (ผู้จัดการบันทึกที่อยู่ = ไม่แตะแถวของเชน)
    */
   await prisma.$transaction([
-    prisma.tenant.update({
-      where: { id: branch.tenantId },
-      data: { name: after.tenantName, taxId: after.taxId },
-    }),
+    ...(chainChanged
+      ? [
+          prisma.tenant.update({
+            where: { id: branch.tenantId },
+            data: { name: after.tenantName, taxId: after.taxId },
+          }),
+        ]
+      : []),
     prisma.branch.update({
       where: { id: branch.id },
       data: {

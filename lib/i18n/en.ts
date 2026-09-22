@@ -213,6 +213,8 @@ export const en: Dictionary = {
   "error.sale_point_has_open_bill": "This sale point has an open bill — take payment or close it before disabling",
   "error.cannot_delete_tables": "Your role can't delete tables",
   "error.cannot_edit_business_info": "Your role can't edit business info",
+  "error.cannot_edit_chain_info":
+    "Only the chain owner can change the business name and tax ID — they're shared by every restaurant in the chain",
   "error.cannot_edit_stations": "Your role can't edit kitchen stations",
   "error.cannot_edit_tables": "Your role can't edit tables",
   "error.cannot_reissue_qr": "Your role can't reissue QR codes",
@@ -915,6 +917,8 @@ export const en: Dictionary = {
   "admin.staff.activeCount.one": "{count} active",
   "admin.staff.activeCount.other": "{count} active",
   "admin.staff.add": "Add staff member",
+  "admin.staff.chainOwners": "Chain owners can also access this restaurant: {names}",
+  "admin.staff.ownerHint": "An owner can access every restaurant in the chain",
   "admin.staff.addSubtitle": "Set code, name, role, and initial PIN",
   "admin.staff.lastLogin": "last signed in {time}",
   "admin.staff.neverLoggedIn": "never signed in",
@@ -949,6 +953,8 @@ export const en: Dictionary = {
   "admin.settings.ratesReadonly": "Currently VAT {vat} · service charge {service} · staff discount {meal} — owner only",
   "admin.settings.businessTitle": "Business details on receipts",
   "admin.settings.businessNote": "Issued receipts snapshot these values — editing here never changes an old one",
+  "admin.settings.chainLockedNote":
+    "Business name and tax ID are shared by the whole chain — only the chain owner can change them",
   "admin.settings.stationsTitle": "Kitchen stations",
   "admin.settings.stationsNote": "The kitchen display splits tickets by the station linked to each item · renaming is safe for tickets already on screen",
   "admin.settings.used": "Already used — can't delete",

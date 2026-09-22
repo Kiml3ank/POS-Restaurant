@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { formatBp } from "@/lib/bill";
-import { canAccessScreen, canEditSettings, canEditTaxSettings } from "@/lib/rbac";
+import { canAccessScreen, canEditChainInfo, canEditSettings, canEditTaxSettings } from "@/lib/rbac";
 import { salePointKey } from "@/lib/sale-point";
 import { prisma } from "@/lib/server/db";
 import { getT } from "@/lib/server/locale";
@@ -23,7 +23,7 @@ import {
  *
  * ── สามแผง สามระดับสิทธิ์ ────────────────────────────────────────────────
  *   1. อัตราภาษี/ค่าบริการ/สกุลเงิน — **เจ้าของร้านเท่านั้น** (เปลี่ยนยอดที่ลูกค้าจ่าย)
- *   2. ข้อมูลร้านบนใบเสร็จ — เจ้าของร้าน/ผู้จัดการ
+ *   2. ข้อมูลร้านบนใบเสร็จ — เจ้าของร้าน/ผู้จัดการ (ชื่อกิจการ/เลขผู้เสียภาษีเป็นของทั้งเชน = เจ้าของเท่านั้น)
  *   3. สถานีครัว — เจ้าของร้าน/ผู้จัดการ
  *   4. จุดขาย (โต๊ะ/เคาน์เตอร์/ช่องไรเดอร์) — เจ้าของร้าน/ผู้จัดการ
  *
@@ -134,6 +134,7 @@ export default async function SettingsPage() {
               addressLine={branch.addressLine}
               phone={branch.phone}
               receiptFooter={branch.receiptFooter}
+              chainLocked={!canEditChainInfo(staff.role)}
             />
           </section>
 

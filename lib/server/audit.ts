@@ -95,7 +95,8 @@ export async function listAuditLogs(
       orderBy: { action: "asc" },
     }),
     prisma.staff.findMany({
-      where: { branchId: staff.branchId },
+      // เจ้าของเชนเขียน log ในสาขานี้ได้ทั้งที่อยู่สาขาอื่น — ต้องกรองหาคนนั้นได้ด้วย (ก้อนเชน)
+      where: { OR: [{ branchId: staff.branchId }, { tenantId: staff.tenantId, role: "OWNER" }] },
       orderBy: { code: "asc" },
       select: { id: true, name: true },
     }),

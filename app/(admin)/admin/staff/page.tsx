@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 
 import { canAccessScreen, canManageStaff, staffRoleKey } from "@/lib/rbac";
 import { getT } from "@/lib/server/locale";
-import { listStaff } from "@/lib/server/staff-admin";
+import { listChainOwnersOutsideBranch, listStaff } from "@/lib/server/staff-admin";
 import { getCurrentStaff } from "@/lib/server/staff-session";
 
 /**
@@ -42,7 +42,10 @@ export default async function StaffListPage() {
     );
   }
 
-  const rows = await listStaff(staff.branchId);
+  const [rows, chainOwners] = await Promise.all([
+    listStaff(staff.branchId),
+    listChainOwnersOutsideBranch(staff.tenantId, staff.branchId),
+  ]);
   const activeCount = rows.filter((row) => row.isActive).length;
   const loggedIn = rows.reduce((sum, row) => sum + row.activeSessions, 0);
 
@@ -62,6 +65,12 @@ export default async function StaffListPage() {
       </header>
 
       <div className="min-h-0 flex-1 overflow-auto p-4 lg:p-6">
+        {chainOwners.length > 0 ? (
+          <p className="kicker mx-auto mb-3 w-full max-w-[900px]">
+            {t("admin.staff.chainOwners", { names: chainOwners.map((owner) => owner.name).join(", ") })}
+          </p>
+        ) : null}
+
         <ul className="panel mx-auto flex w-full max-w-[900px] flex-col">
           {rows.map((row) => (
             <li key={row.id} className="border-b border-[var(--color-divider)] last:border-b-0">

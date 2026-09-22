@@ -222,6 +222,8 @@ export const vi = {
   "error.sale_point_has_open_bill": "Điểm bán này còn hóa đơn đang mở — vui lòng thanh toán hoặc đóng trước khi vô hiệu hóa",
   "error.cannot_delete_tables": "Vị trí của bạn không thể xóa bàn",
   "error.cannot_edit_business_info": "Vị trí của bạn không thể sửa thông tin doanh nghiệp",
+  "error.cannot_edit_chain_info":
+    "Chỉ chủ chuỗi mới sửa được tên doanh nghiệp và mã số thuế — hai mục này dùng chung cho mọi nhà hàng trong chuỗi",
   "error.cannot_edit_stations": "Vị trí của bạn không thể sửa khu bếp",
   "error.cannot_edit_tables": "Vị trí của bạn không thể sửa bàn",
   "error.cannot_reissue_qr": "Vị trí của bạn không thể cấp lại mã QR",
@@ -940,6 +942,8 @@ export const vi = {
   "admin.staff.activeCount.one": "{count} người đang hoạt động",
   "admin.staff.activeCount.other": "{count} người đang hoạt động",
   "admin.staff.add": "Thêm nhân viên",
+  "admin.staff.chainOwners": "Chủ chuỗi cũng vào được nhà hàng này: {names}",
+  "admin.staff.ownerHint": "Chủ nhà hàng vào được mọi nhà hàng trong chuỗi",
   "admin.staff.addSubtitle": "Đặt mã, tên, vị trí và PIN ban đầu",
   "admin.staff.lastLogin": "đăng nhập gần nhất {time}",
   "admin.staff.neverLoggedIn": "chưa từng đăng nhập",
@@ -974,6 +978,8 @@ export const vi = {
   "admin.settings.ratesReadonly": "Hiện tại: VAT {vat} · phí phục vụ {service} · giảm giá nhân viên {meal} — chỉ chủ nhà hàng được sửa",
   "admin.settings.businessTitle": "Thông tin cửa hàng trên phiếu",
   "admin.settings.businessNote": "Phiếu đã in lưu lại các giá trị này — sửa ở đây không làm thay đổi phiếu cũ",
+  "admin.settings.chainLockedNote":
+    "Tên doanh nghiệp và mã số thuế dùng chung cho cả chuỗi — chỉ chủ chuỗi sửa được",
   "admin.settings.stationsTitle": "Khu bếp",
   "admin.settings.stationsNote": "Màn hình bếp chia phiếu theo khu bếp gắn với từng món · đổi tên không ảnh hưởng phiếu đang hiển thị",
   "admin.settings.used": "Đã được dùng — không thể xóa",

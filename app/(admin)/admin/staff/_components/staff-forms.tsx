@@ -46,6 +46,7 @@ function RoleSelect({
           </option>
         ))}
       </select>
+      {roles.includes("OWNER") ? <span className="kicker">{t("admin.staff.ownerHint")}</span> : null}
     </label>
   );
 }

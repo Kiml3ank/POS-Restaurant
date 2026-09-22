@@ -146,6 +146,21 @@ export async function getStaffMember(branchId: string, staffId: string) {
   };
 }
 
+/**
+ * เจ้าของเชนที่เข้าสาขานี้ได้ แต่ไม่อยู่ในรายชื่อพนักงานของสาขา (ก้อนเชน)
+ *
+ * ผู้จัดการต้องรู้ว่าใครเข้าสาขาตัวเองได้บ้าง — ไม่งั้นหน้านี้บอกไม่ครบ
+ * คืน **แค่ชื่อ ไม่คืนรหัสพนักงาน** (รหัสคือครึ่งหนึ่งของสิ่งที่ต้องใช้ล็อกอิน —
+ * เหตุผลเดียวกับ lib/last-staff-cookie.ts)
+ */
+export async function listChainOwnersOutsideBranch(tenantId: string, branchId: string) {
+  return prisma.staff.findMany({
+    where: { tenantId, role: "OWNER", isActive: true, branchId: { not: branchId } },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
+  });
+}
+
 async function writeStaffAudit(input: {
   branchId: string;
   actorId: string;
@@ -282,6 +297,7 @@ export async function updateStaffMember(
    * เจ้าของร้านที่ใช้งานได้อยู่แล้ว) — เก็บไว้เพราะวันที่ใครผ่อนด่านแรก
    * (เช่น ยอมให้แก้ชื่อตัวเองได้) บรรทัดนี้คือสิ่งเดียวที่กันร้านไม่ให้
    * ล็อกตัวเองออกถาวร **ห้ามลบทิ้งเพราะ "ไม่มีเทสต์ครอบ"**
+   * · ก้อนเชน: นับทั้งเชน เพราะเจ้าของทำงานได้ทุกสาขา
    */
   const losingLastOwner =
     target.role === "OWNER" && (input.role !== "OWNER" || !input.isActive);
@@ -289,7 +305,7 @@ export async function updateStaffMember(
   if (losingLastOwner) {
     const otherOwners = await prisma.staff.count({
       where: {
-        branchId: actor.branchId,
+        tenantId: actor.tenantId,
         role: "OWNER",
         isActive: true,
         id: { not: target.id },

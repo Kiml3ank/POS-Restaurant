@@ -1,9 +1,11 @@
 import "dotenv/config";
 
-import { isStaffScreen } from "@/lib/rbac";
+import { canEditChainInfo, isStaffScreen } from "@/lib/rbac";
 import { DOCUMENT_SERIES } from "@/lib/receipt";
 import { prisma } from "@/lib/server/db";
 import { openTableByStaff } from "@/lib/server/pos";
+import { updateBusinessInfo } from "@/lib/server/settings";
+import { listChainOwnersOutsideBranch } from "@/lib/server/staff-admin";
 import {
   createDeviceToken,
   resolveDeviceToken,
@@ -17,7 +19,7 @@ import {
   clearLoginThrottle,
   recordFailedLogin,
 } from "@/lib/server/staff-login-throttle";
-import { createStaffToken } from "@/lib/server/staff-session";
+import { createStaffToken, type CurrentStaff } from "@/lib/server/staff-session";
 import {
   createStaffSession,
   loadActiveStaffSession,
@@ -411,6 +413,77 @@ async function main() {
     check(
       "isStaffScreen รับเฉพาะชื่อจอที่รู้จัก",
       isStaffScreen("admin") && isStaffScreen("pos") && !isStaffScreen("root") && !isStaffScreen("") && !isStaffScreen(null),
+    );
+
+    console.log("\n── 5. ข้อมูลเชนแก้ได้เฉพาะเจ้าของ ─────────────────────────────────\n");
+
+    check("เจ้าของแก้ข้อมูลเชนได้", canEditChainInfo("OWNER"));
+    check("ผู้จัดการแก้ข้อมูลเชนไม่ได้", !canEditChainInfo("MANAGER"));
+
+    const tenantBefore = await prisma.tenant.findUniqueOrThrow({ where: { id: hq.tenantId } });
+    const q7Before = await prisma.branch.findUniqueOrThrow({ where: { id: q7.id } });
+    const managerActor = (await prisma.staff.findUniqueOrThrow({
+      where: { id: SEED_STAFF.managerQ7.id },
+      include: { branch: true },
+    })) as CurrentStaff;
+
+    // ค่าที่ฟอร์มของผู้จัดการส่งมาจริง — ช่องชื่อเชน/เลขผู้เสียภาษีเป็น readOnly จึงส่งค่าปัจจุบัน
+    const baseInfo = {
+      tenantName: tenantBefore.name,
+      taxId: tenantBefore.taxId ?? "",
+      branchName: q7Before.name,
+      addressLine: q7Before.addressLine ?? "",
+      phone: q7Before.phone ?? "",
+      receiptFooter: q7Before.receiptFooter ?? "",
+    };
+
+    try {
+      const renameChain = await updateBusinessInfo(managerActor, { ...baseInfo, tenantName: "เชนที่ผู้จัดการตั้งเอง" });
+      check(
+        "ผู้จัดการเปลี่ยนชื่อเชนไม่ได้",
+        !renameChain.ok && renameChain.errorKey === "error.cannot_edit_chain_info",
+        renameChain.ok ? "เปลี่ยนได้ ซึ่งไม่ควรได้" : renameChain.errorKey,
+      );
+
+      const retax = await updateBusinessInfo(managerActor, { ...baseInfo, taxId: "0319999999" });
+      check(
+        "ผู้จัดการเปลี่ยนเลขผู้เสียภาษีไม่ได้",
+        !retax.ok && retax.errorKey === "error.cannot_edit_chain_info",
+        retax.ok ? "" : retax.errorKey,
+      );
+
+      const ownAddress = await updateBusinessInfo(managerActor, { ...baseInfo, addressLine: "Địa chỉ thử Q7" });
+      check("ผู้จัดการแก้ที่อยู่สาขาตัวเองได้", ownAddress.ok, ownAddress.ok ? "" : ownAddress.errorKey);
+      check(
+        "การแก้ของผู้จัดการไม่แตะชื่อเชน",
+        (await prisma.tenant.findUniqueOrThrow({ where: { id: hq.tenantId } })).name === tenantBefore.name,
+      );
+
+      if (acting) {
+        const ownerRename = await updateBusinessInfo(acting, {
+          ...baseInfo,
+          tenantName: `${tenantBefore.name} (thử)`,
+        });
+        check("เจ้าของเชนเปลี่ยนชื่อเชนได้ขณะทำงานอยู่ Q7", ownerRename.ok, ownerRename.ok ? "" : ownerRename.errorKey);
+      }
+    } finally {
+      await prisma.tenant.update({
+        where: { id: hq.tenantId },
+        data: { name: tenantBefore.name, taxId: tenantBefore.taxId },
+      });
+      await prisma.branch.update({ where: { id: q7.id }, data: { addressLine: q7Before.addressLine } });
+      await prisma.auditLog.deleteMany({
+        where: { action: "settings.business_update", entityId: q7.id, createdAt: { gte: startedAt } },
+      });
+    }
+
+    const ownersAtQ7 = await listChainOwnersOutsideBranch(q7.tenantId, q7.id);
+    check("หน้าพนักงานของ Q7 เห็นเจ้าของเชนที่อยู่สาขาอื่น", ownersAtQ7.some((row) => row.id === SEED_STAFF.owner.id));
+    check("รายชื่อเจ้าของเชนไม่คืนรหัสพนักงาน", ownersAtQ7.every((row) => !("code" in row)));
+    const ownersAtHq = await listChainOwnersOutsideBranch(hq.tenantId, hq.id);
+    check(
+      "หน้าพนักงานของ HQ ไม่ซ้ำเจ้าของที่อยู่ในรายชื่อ HQ อยู่แล้ว",
+      ownersAtHq.every((row) => row.id !== SEED_STAFF.owner.id),
     );
   } finally {
     await prisma.staff.deleteMany({ where: { code: TEMP_OWNER_CODE } });

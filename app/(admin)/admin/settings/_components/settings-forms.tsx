@@ -185,6 +185,7 @@ export function BusinessInfoForm({
   phone,
   receiptFooter,
   disabledReason,
+  chainLocked = false,
 }: {
   tenantName: string;
   taxId: string | null;
@@ -193,6 +194,8 @@ export function BusinessInfoForm({
   phone: string | null;
   receiptFooter: string | null;
   disabledReason?: string;
+  /** ชื่อกิจการ/เลขผู้เสียภาษีเป็นของทั้งเชน — คนที่ไม่ใช่เจ้าของเห็นค่าได้แต่แก้ไม่ได้ */
+  chainLocked?: boolean;
 }) {
   const { t } = useT();
   const [state, formAction] = useActionState<FormState, FormData>(
@@ -213,6 +216,7 @@ export function BusinessInfoForm({
             name="tenantName"
             type="text"
             required
+            readOnly={chainLocked}
             maxLength={120}
             defaultValue={tenantName}
             className="input h-12"
@@ -225,11 +229,16 @@ export function BusinessInfoForm({
             name="taxId"
             type="text"
             inputMode="numeric"
+            readOnly={chainLocked}
             maxLength={20}
             defaultValue={taxId ?? ""}
             className="input h-12"
           />
         </label>
+
+        {chainLocked ? (
+          <p className="kicker sm:col-span-2">{t("admin.settings.chainLockedNote")}</p>
+        ) : null}
 
         <label className="flex flex-col gap-1">
           <span className="kicker">{t("admin.settings.branchName")}</span>
