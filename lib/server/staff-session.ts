@@ -1,8 +1,8 @@
 import "server-only";
 
 import { cookies } from "next/headers";
-import { createHmac, timingSafeEqual } from "node:crypto";
 
+import { DEVICE_COOKIE, DEVICE_COOKIE_MAX_AGE_DAYS } from "@/lib/device-cookie";
 import {
   LAST_STAFF_TTL_DAYS,
   decodeLastStaff,
@@ -10,24 +10,21 @@ import {
   lastStaffCookieName,
   type LastStaffOnDevice,
 } from "@/lib/last-staff-cookie";
-import { countKey } from "@/lib/i18n/translate";
 import type { StaffScreen } from "@/lib/rbac";
 import { ALL_STAFF_SESSION_COOKIES, STAFF_SESSION_COOKIES } from "@/lib/staff-session-cookie";
-import { clientIp } from "@/lib/server/client-ip";
-import { prisma } from "@/lib/server/db";
-import { verifyPin } from "@/lib/server/pin";
 import {
-  MAX_FAILED_ATTEMPTS,
-  checkLoginThrottle,
-  clearLoginThrottle,
-  recordFailedLogin,
-} from "@/lib/server/staff-login-throttle";
+  createDeviceToken,
+  resolveDeviceToken,
+  verifyDeviceSetup,
+  type DeviceBinding,
+  type DeviceSetupInput,
+} from "@/lib/server/device-binding";
+import { readSignedPayload, signPayload } from "@/lib/server/signed-token";
+import { authenticateStaff } from "@/lib/server/staff-login";
 import {
   SESSION_REVOKE_REASONS,
   SESSION_TTL_HOURS,
-  createStaffSession,
   loadActiveStaffSession,
-  purgeExpiredStaffSessions,
   revokeStaffSession,
 } from "@/lib/server/staff-session-store";
 
@@ -67,153 +64,55 @@ type StaffTokenPayload = {
   exp: number;
 };
 
-function authSecret(): string {
-  const secret = process.env.AUTH_SECRET;
-
-  if (!secret || secret.length < 32) {
-    throw new Error(
-      "ไม่พบ AUTH_SECRET (หรือสั้นเกินไป) — ดูวิธีสร้างค่าใหม่ที่ .env.example",
-    );
-  }
-
-  return secret;
-}
-
-const sign = (data: string) => createHmac("sha256", authSecret()).update(data).digest("base64url");
-
 /**
  * ประกอบ token — export เพราะ `scripts/dev-staff-cookie.ts` ต้องออก cookie
  * ให้ curl ใช้ทดสอบ และรูปแบบ token ต้องมีที่เดียวเสมอ ไม่ใช่เขียนซ้ำสองที่
  * แล้ววันหนึ่งแก้ที่นี่ที่เดียวจนเครื่องมือ dev พังเงียบ ๆ
  */
 export function createStaffToken(payload: StaffTokenPayload): string {
-  const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
-  return `${body}.${sign(body)}`;
+  return signPayload(payload);
 }
 
 function readToken(token: string): StaffTokenPayload | null {
-  const [body, signature] = token.split(".");
+  const payload = readSignedPayload(token) as Partial<StaffTokenPayload> | null;
 
-  if (!body || !signature) {
+  // ไม่มี jti = cookie รุ่นก่อนบทที่ 13b หรือ token ของเครื่องที่ถูกยัดมาผิดช่อง — ใช้ไม่ได้
+  if (
+    !payload ||
+    typeof payload.jti !== "string" ||
+    typeof payload.sid !== "string" ||
+    typeof payload.bid !== "string" ||
+    typeof payload.exp !== "number" ||
+    payload.exp <= Date.now()
+  ) {
     return null;
   }
 
-  const expected = Buffer.from(sign(body));
-  const actual = Buffer.from(signature);
-
-  // เทียบลายเซ็นแบบ timing-safe เหมือนตอนเทียบ PIN
-  if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
-    return null;
-  }
-
-  try {
-    const payload = JSON.parse(Buffer.from(body, "base64url").toString()) as StaffTokenPayload;
-
-    // ไม่มี jti = cookie รุ่นก่อนบทที่ 13b — ถือว่าใช้ไม่ได้ ไม่ใช่ยอมให้ผ่าน
-    if (!payload.jti || payload.exp <= Date.now()) {
-      return null;
-    }
-
-    return payload;
-  } catch {
-    return null;
-  }
+  return payload as StaffTokenPayload;
 }
 
 /**
- * ล็อกอินด้วยรหัสพนักงาน + PIN แล้วออก session ให้ "หน้าจอนั้นหน้าจอเดียว"
+ * ล็อกอินบน "เครื่องที่ตั้งแล้ว" แล้วออก session ให้หน้าจอนั้นหน้าจอเดียว
  *
- * ล็อกอินเข้าจอครัวไม่แตะ session ของเครื่อง POS ที่เปิดค้างอยู่ในเบราว์เซอร์
- * เดียวกันเลย และกลับกันด้วย
+ * ตรรกะทั้งหมดอยู่ที่ `authenticateStaff()` (lib/server/staff-login.ts) — ที่นี่ทำแค่
+ * อ่าน cookie ของเครื่อง แล้วเขียน cookie ของ session กับ "คนล่าสุดที่ใช้เครื่องนี้"
+ *
+ * ล็อกอินเข้าจอครัวไม่แตะ session ของเครื่อง POS ที่เปิดค้างอยู่ในเบราว์เซอร์เดียวกัน
  */
 export async function loginStaff(staffCode: string, pin: string, screen: StaffScreen) {
-  const code = staffCode.trim();
+  const device = await readDeviceOnRequest();
 
-  if (!code || !pin) {
-    return { ok: false as const, errorKey: "error.pin_fields_required" as const };
+  if (!device) {
+    return { ok: false as const, errorKey: "error.device_not_set_up" as const };
   }
 
-  const staff = await prisma.staff.findFirst({
-    where: { code, isActive: true },
-    include: { branch: true },
-  });
+  const result = await authenticateStaff(device, staffCode, pin, screen);
 
-  // ข้อความเดียวกันทั้งกรณีไม่มีรหัสนี้และกรณี PIN ผิด เพื่อไม่ให้ใช้หน้าล็อกอิน
-  // ไล่เดาว่ารหัสพนักงานไหนมีอยู่จริง
-  const invalid = { ok: false as const, errorKey: "error.bad_pin" as const };
-
-  if (!staff) {
-    return invalid;
+  if (!result.ok) {
+    return result;
   }
 
-  const throttle = await checkLoginThrottle(staff.tenantId, code);
-
-  if (throttle.locked) {
-    return {
-      ok: false as const,
-      errorKey: countKey("error.locked_out", throttle.minutesLeft),
-      params: { count: throttle.minutesLeft },
-    };
-  }
-
-  const ipAddress = await clientIp();
-
-  if (!verifyPin(pin, staff.pinHash)) {
-    const attempt = await recordFailedLogin(staff.tenantId, code);
-
-    // ตารางนี้เขียนอย่างเดียว ห้าม update/delete — เป็นหลักฐานเวลามีคนไล่สุ่ม PIN
-    await prisma.auditLog.create({
-      data: {
-        branchId: staff.branchId,
-        staffId: staff.id,
-        action: "staff.login_failed",
-        entityType: "staff",
-        entityId: staff.id,
-        ipAddress,
-        metadata: {
-          staffCode: code,
-          screen,
-          attempt,
-          locked: attempt >= MAX_FAILED_ATTEMPTS,
-        },
-      },
-    });
-
-    return invalid;
-  }
-
-  await clearLoginThrottle(staff.tenantId, code);
-
-  const session = await createStaffSession({
-    staffId: staff.id,
-    branchId: staff.branchId,
-    screen,
-    ipAddress,
-  });
-
-  await prisma.staff.update({ where: { id: staff.id }, data: { lastLoginAt: new Date() } });
-
-  /**
-   * บันทึกการเข้าที่ **สำเร็จ** ด้วย ไม่ใช่เฉพาะที่ผิด (spec §26 Login history)
-   *
-   * ก่อนหน้านี้ log มีแต่ครั้งที่ผิด ซึ่งตอบคำถามสำคัญที่สุดของการสืบสวนไม่ได้เลย:
-   * "ตอนที่บิลนั้นถูกยกเลิก ใครล็อกอินอยู่บ้าง" — ครั้งที่สำเร็จคือครั้งที่ทำอะไรได้จริง
-   */
-  await prisma.auditLog.create({
-    data: {
-      branchId: staff.branchId,
-      staffId: staff.id,
-      action: "staff.login",
-      entityType: "staff_session",
-      entityId: session.id,
-      ipAddress,
-      metadata: { staffCode: code, screen, role: staff.role },
-    },
-  });
-
-  // เก็บกวาดของเก่าแบบเงียบ ๆ — ล้มเหลวก็ไม่ควรทำให้การล็อกอินล้มตาม
-  void purgeExpiredStaffSessions().catch(() => {});
-
+  const { staff, session } = result;
   const store = await cookies();
 
   store.set(
@@ -221,7 +120,7 @@ export async function loginStaff(staffCode: string, pin: string, screen: StaffSc
     createStaffToken({
       jti: session.id,
       sid: staff.id,
-      bid: staff.branchId,
+      bid: session.branchId,
       exp: session.expiresAt.getTime(),
     }),
     {
@@ -253,6 +152,51 @@ export async function loginStaff(staffCode: string, pin: string, screen: StaffSc
   );
 
   return { ok: true as const, staff, sessionId: session.id };
+}
+
+/** เครื่องนี้เป็นของสาขาไหน — `null` = ยังไม่ได้ตั้ง / cookie ปลอม / สาขาถูกปิด */
+export async function readDeviceOnRequest(): Promise<DeviceBinding | null> {
+  const store = await cookies();
+  return resolveDeviceToken(store.get(DEVICE_COOKIE)?.value);
+}
+
+/**
+ * ตั้งเครื่องนี้ให้สาขา (spec เชน §5.2) — **ไม่ล็อกอินให้** พากลับหน้าล็อกอินเสมอ
+ *
+ * สำเร็จแล้วปิด session ทุกจอที่ค้างอยู่ในเบราว์เซอร์นี้ (ใบเก่าเป็นของสาขาเดิม) และล้างชื่อ
+ * "คนล่าสุดที่ใช้เครื่องนี้" (ชื่อคนของอีกสาขาจะหลอกคนที่มารับกะ) · ล้มเหลว = ไม่แตะอะไรเลย
+ * เครื่องยังเป็นของสาขาเดิมต่อไป
+ */
+export async function setUpDevice(input: DeviceSetupInput) {
+  const result = await verifyDeviceSetup(input);
+
+  if (!result.ok) {
+    return result;
+  }
+
+  const store = await cookies();
+
+  for (const screen of Object.keys(STAFF_SESSION_COOKIES) as StaffScreen[]) {
+    const token = store.get(STAFF_SESSION_COOKIES[screen])?.value;
+    const payload = token ? readToken(token) : null;
+
+    if (payload) {
+      await revokeStaffSession(payload.jti, { reason: SESSION_REVOKE_REASONS.deviceRebind });
+    }
+
+    store.delete(STAFF_SESSION_COOKIES[screen]);
+    store.delete(lastStaffCookieName(screen));
+  }
+
+  store.set(DEVICE_COOKIE, createDeviceToken(result.branch), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: DEVICE_COOKIE_MAX_AGE_DAYS * 24 * 60 * 60,
+  });
+
+  return { ok: true as const, branch: result.branch };
 }
 
 /**

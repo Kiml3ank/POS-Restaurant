@@ -328,3 +328,30 @@ export function canViewShiftHistory(role: StaffRole): boolean {
 export function canViewReports(role: StaffRole): boolean {
   return role === "OWNER" || role === "MANAGER";
 }
+
+/**
+ * คนนี้ทำงานในสาขานี้ได้ไหม (ก้อนเชน) — **ที่เดียวของทั้งระบบ**
+ *
+ * เจ้าของเชนทำงานได้ทุกสาขาในเชนตัวเอง · ตำแหน่งอื่นทำงานได้เฉพาะสาขาบ้าน
+ * ใช้ทั้งตอนล็อกอิน (staff-login.ts) และทุก request (loadActiveStaffSession)
+ *
+ * ⚠ ฟังก์ชันนี้ไม่เห็น tenantId — **ผู้เรียกต้องตรวจเองว่าสาขาอยู่เชนเดียวกับพนักงาน**
+ */
+export function canActInBranch(role: StaffRole, homeBranchId: string, branchId: string): boolean {
+  return role === "OWNER" || homeBranchId === branchId;
+}
+
+/**
+ * ตั้งเครื่องให้สาขาได้ไหม (ก้อนเชน · spec §5.2)
+ *
+ * แคบกว่า `canActInBranch()` โดยตั้งใจ — แคชเชียร์ทำงานที่สาขาตัวเองได้ แต่ **ต้องไม่
+ * เปลี่ยนโน้ตบุ๊กที่บ้านให้เป็นเครื่องของร้านเองได้** คนที่ตัดสินว่าเครื่องไหนเป็นของร้าน
+ * คือคนที่รับผิดชอบสาขา
+ */
+export function canBindDevice(role: StaffRole, homeBranchId: string, branchId: string): boolean {
+  if (role === "OWNER") {
+    return true;
+  }
+
+  return role === "MANAGER" && homeBranchId === branchId;
+}

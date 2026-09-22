@@ -46,6 +46,7 @@ const REVOKE_KEYS: Record<string, MessageKey> = {
   revoked_all: "revokeReason.revoked_all",
   pin_reset: "revokeReason.pin_reset",
   deactivated: "revokeReason.deactivated",
+  device_rebind: "revokeReason.device_rebind",
 };
 
 const ALL_ROLES: StaffRole[] = ["OWNER", "MANAGER", "CASHIER", "SERVER", "KITCHEN"];

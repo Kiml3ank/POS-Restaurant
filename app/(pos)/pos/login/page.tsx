@@ -1,10 +1,10 @@
 import { redirect } from "next/navigation";
 
 import { LocaleSwitcher } from "@/components/locale-switcher";
-import { PinForm } from "@/components/pin-form";
+import { StaffLoginPanel } from "@/components/staff-login-panel";
 import { canAccessScreen, staffRoleKey } from "@/lib/rbac";
 import { getT } from "@/lib/server/locale";
-import { getCurrentStaff, readLastStaffOnDevice } from "@/lib/server/staff-session";
+import { getCurrentStaff } from "@/lib/server/staff-session";
 
 import { loginAction } from "../actions";
 
@@ -30,11 +30,17 @@ import { loginAction } from "../actions";
  * screenshot จริงแล้วว่าวาดครบ: เครื่องหมายบรรทัดแรกล้นขึ้นไปในช่องว่างเหนือหัวเรื่อง
  * และบรรทัดสองไม่ชนบรรทัดแรกเพราะตัวพิมพ์ใหญ่ไม่มีหาง · **ถ้าลด gap เหนือหัวเรื่อง
  * หรือใส่ overflow-hidden ให้กล่องนี้ ต้องถ่ายภาพตรวจใหม่** ตัววัดตัวเลขมองไม่เห็นเรื่องนี้
+ *
+ * ก้อนเชน: แผงขวาเป็น StaffLoginPanel — เครื่องที่ยังไม่ได้ตั้งจะเห็นฟอร์มตั้งเครื่องแทนแป้น PIN
  */
-export default async function PosLoginPage() {
+export default async function PosLoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ setup?: string }>;
+}) {
   const { t } = await getT();
   const staff = await getCurrentStaff("pos");
-  const lastStaff = await readLastStaffOnDevice("pos");
+  const { setup } = await searchParams;
 
   if (staff && canAccessScreen(staff.role, "pos")) {
     redirect("/pos");
@@ -67,12 +73,16 @@ export default async function PosLoginPage() {
             <span>002 · 2345 {t(staffRoleKey("CASHIER"))}</span>
             <span>003 · 3456 {t(staffRoleKey("SERVER"))}</span>
           </div>
+          <div className="kicker flex flex-wrap justify-between gap-3">
+            <span>{t("login.devDevice")}</span>
+            <span>sen-vang · HQ · Q7</span>
+          </div>
         </div>
       </div>
 
       <div className="flex items-center justify-center bg-[var(--color-neutral-100)] p-5 sm:p-10 xl:p-14">
         <div className="w-full max-w-[440px]">
-          <PinForm action={loginAction} lastStaff={lastStaff} />
+          <StaffLoginPanel screen="pos" action={loginAction} setup={setup === "1"} />
         </div>
       </div>
     </main>

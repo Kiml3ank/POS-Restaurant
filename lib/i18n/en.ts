@@ -90,6 +90,12 @@ export const en: Dictionary = {
   "error.session_expired": "Session expired — please enter your PIN again",
   "error.not_allowed": "You do not have permission to do that",
   "error.bad_pin": "Incorrect staff code or PIN",
+  "error.device_not_set_up":
+    "This device isn't set up for a restaurant yet — a chain owner or manager must set it up first",
+  "error.device_setup_fields_required":
+    "Enter the chain code, restaurant code, staff code and PIN",
+  "error.device_setup_invalid":
+    "Those details are wrong, or this account can't set up devices for that restaurant",
   "error.locked_out.one": "Too many failed attempts — try again in {count} minute",
   "error.locked_out.other": "Too many failed attempts — try again in {count} minutes",
 
@@ -325,6 +331,7 @@ export const en: Dictionary = {
   "audit.action.staff_meal_set": "Flag staff meal discount",
   "audit.action.staff_meal_clear": "Clear staff meal discount",
   "audit.action.staff_login": "Sign in",
+  "audit.action.device_bind": "Device set up for a restaurant",
   "audit.action.staff_session_revoke": "Sign out device",
   "audit.action.staff_create": "Add staff member",
   "audit.action.staff_update": "Edit staff member",
@@ -423,6 +430,19 @@ export const en: Dictionary = {
   "login.devHint": "Dev staff code / PIN (4 digits)",
 
   "pin.lastUsed": "Last used on this device",
+  "device.title": "Set up this device",
+  "device.intro":
+    "This device doesn't belong to a restaurant yet. A chain owner or the restaurant's manager enters these codes once — after that, staff only need their staff code and PIN.",
+  "device.changeIntro":
+    "Move this device to another restaurant. It stays with the current restaurant until the new setup succeeds.",
+  "device.tenantSlug": "Chain code",
+  "device.branchCode": "Restaurant code",
+  "device.managerCode": "Staff code (chain owner or manager)",
+  "device.submit": "Set up device",
+  "device.keep": "Keep the current restaurant",
+  "device.branch": "This device belongs to",
+  "device.change": "Change",
+  "login.devDevice": "Dev chain · restaurant code",
   "pin.staffCode": "Staff code",
   "pin.staffCodePlaceholder": "e.g. 001",
   "pin.pin": "PIN",
@@ -729,6 +749,7 @@ export const en: Dictionary = {
   "revokeReason.revoked_all": "Signed out",
   "revokeReason.pin_reset": "PIN reset",
   "revokeReason.deactivated": "Account deactivated",
+  "revokeReason.device_rebind": "Device moved to another restaurant",
 
   "admin.brand": "Back office",
   "admin.access.full": "Full edit access",

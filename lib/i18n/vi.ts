@@ -99,6 +99,12 @@ export const vi = {
   "error.session_expired": "Phiên đã hết hạn — vui lòng nhập lại mã PIN",
   "error.not_allowed": "Bạn không có quyền thực hiện thao tác này",
   "error.bad_pin": "Sai mã nhân viên hoặc mã PIN",
+  "error.device_not_set_up":
+    "Máy này chưa được thiết lập cho nhà hàng nào — chủ chuỗi hoặc quản lý cần thiết lập trước",
+  "error.device_setup_fields_required":
+    "Vui lòng nhập đủ mã chuỗi, mã nhà hàng, mã nhân viên và PIN",
+  "error.device_setup_invalid":
+    "Thông tin không đúng, hoặc tài khoản này không được thiết lập máy cho nhà hàng đó",
   "error.locked_out.one": "Quá nhiều lần thử sai — thử lại sau {count} phút",
   "error.locked_out.other": "Quá nhiều lần thử sai — thử lại sau {count} phút",
 
@@ -334,6 +340,7 @@ export const vi = {
   "audit.action.staff_meal_set": "Gắn cờ suất ăn nhân viên",
   "audit.action.staff_meal_clear": "Bỏ cờ suất ăn nhân viên",
   "audit.action.staff_login": "Đăng nhập",
+  "audit.action.device_bind": "Thiết lập máy cho nhà hàng",
   "audit.action.staff_session_revoke": "Đăng xuất thiết bị",
   "audit.action.staff_create": "Thêm nhân viên",
   "audit.action.staff_update": "Sửa nhân viên",
@@ -437,6 +444,19 @@ export const vi = {
 
   // ── แป้น PIN (components/pin-form.tsx · ใช้ร่วมทั้งสามจอ) ────────────────
   "pin.lastUsed": "Người dùng gần nhất trên máy này",
+  "device.title": "Thiết lập máy",
+  "device.intro":
+    "Máy này chưa thuộc nhà hàng nào. Chủ chuỗi hoặc quản lý của nhà hàng nhập mã một lần — sau đó nhân viên chỉ cần mã nhân viên và PIN.",
+  "device.changeIntro":
+    "Đổi nhà hàng cho máy này. Máy vẫn thuộc nhà hàng hiện tại cho đến khi thiết lập mới thành công.",
+  "device.tenantSlug": "Mã chuỗi nhà hàng",
+  "device.branchCode": "Mã nhà hàng",
+  "device.managerCode": "Mã nhân viên (chủ chuỗi hoặc quản lý)",
+  "device.submit": "Thiết lập máy",
+  "device.keep": "Giữ nhà hàng hiện tại",
+  "device.branch": "Máy của nhà hàng",
+  "device.change": "Đổi nhà hàng",
+  "login.devDevice": "Mã chuỗi · nhà hàng dùng thử",
   "pin.staffCode": "Mã nhân viên",
   "pin.staffCodePlaceholder": "VD: 001",
   "pin.pin": "Mã PIN",
@@ -753,6 +773,7 @@ export const vi = {
   "revokeReason.revoked_all": "Bị đăng xuất",
   "revokeReason.pin_reset": "Đặt lại PIN",
   "revokeReason.deactivated": "Tài khoản bị vô hiệu hóa",
+  "revokeReason.device_rebind": "Máy được chuyển sang nhà hàng khác",
 
   // ── หลังร้าน (app/(admin)) ─────────────────────────────────────────────
   "admin.brand": "Quản trị",

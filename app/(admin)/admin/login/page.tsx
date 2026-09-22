@@ -1,10 +1,10 @@
 import { redirect } from "next/navigation";
 
 import { LocaleSwitcher } from "@/components/locale-switcher";
-import { PinForm } from "@/components/pin-form";
+import { StaffLoginPanel } from "@/components/staff-login-panel";
 import { canAccessScreen, staffRoleKey } from "@/lib/rbac";
 import { getT } from "@/lib/server/locale";
-import { getCurrentStaff, readLastStaffOnDevice } from "@/lib/server/staff-session";
+import { getCurrentStaff } from "@/lib/server/staff-session";
 
 import { adminLoginAction } from "../actions";
 
@@ -17,11 +17,17 @@ import { adminLoginAction } from "../actions";
  *
  * ต่างจากอีกสองจอตรงที่ **ทุกตำแหน่งล็อกอินผ่าน** เพราะทุกคนต้องกดของหมดได้
  * — สิ่งที่ต่างกันคือกดปุ่มไหนได้บ้างหลังเข้ามาแล้ว ไม่ใช่เข้าได้หรือไม่ได้
+ *
+ * ก้อนเชน: แผงขวาเป็น StaffLoginPanel — เครื่องที่ยังไม่ได้ตั้งจะเห็นฟอร์มตั้งเครื่องแทนแป้น PIN
  */
-export default async function AdminLoginPage() {
+export default async function AdminLoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ setup?: string }>;
+}) {
   const { t } = await getT();
   const staff = await getCurrentStaff("admin");
-  const lastStaff = await readLastStaffOnDevice("admin");
+  const { setup } = await searchParams;
 
   if (staff && canAccessScreen(staff.role, "admin")) {
     redirect("/admin/menu");
@@ -54,12 +60,21 @@ export default async function AdminLoginPage() {
             <span>001 · 1234 {t(staffRoleKey("OWNER"))}</span>
             <span>002 · 2345 {t(staffRoleKey("CASHIER"))}</span>
           </div>
+          <div className="kicker flex flex-wrap justify-between gap-3">
+            <span>{t("login.devDevice")}</span>
+            <span>sen-vang · HQ · Q7</span>
+          </div>
         </div>
       </div>
 
       <div className="flex items-center justify-center bg-[var(--color-neutral-100)] p-5 sm:p-10 xl:p-14">
         <div className="w-full max-w-[440px]">
-          <PinForm action={adminLoginAction} submitLabel={t("admin.login.submit")} lastStaff={lastStaff} />
+          <StaffLoginPanel
+            screen="admin"
+            action={adminLoginAction}
+            submitLabel={t("admin.login.submit")}
+            setup={setup === "1"}
+          />
         </div>
       </div>
     </main>

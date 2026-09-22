@@ -36,6 +36,8 @@ export const SESSION_REVOKE_REASONS = {
   pinReset: "pin_reset",
   /** บัญชีถูกปิดใช้งาน */
   deactivated: "deactivated",
+  /** เครื่องถูกตั้งให้สาขาอื่น — session ที่ค้างในเบราว์เซอร์เป็นของสาขาเดิม (ก้อนเชน) */
+  deviceRebind: "device_rebind",
 } as const;
 
 export type SessionRevokeReason =

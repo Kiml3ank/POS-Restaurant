@@ -1,10 +1,10 @@
 import { redirect } from "next/navigation";
 
 import { LocaleSwitcher } from "@/components/locale-switcher";
-import { PinForm } from "@/components/pin-form";
+import { StaffLoginPanel } from "@/components/staff-login-panel";
 import { canAccessScreen, staffRoleKey } from "@/lib/rbac";
 import { getT } from "@/lib/server/locale";
-import { getCurrentStaff, readLastStaffOnDevice } from "@/lib/server/staff-session";
+import { getCurrentStaff } from "@/lib/server/staff-session";
 
 import { kdsLoginAction } from "../actions";
 
@@ -18,11 +18,17 @@ import { kdsLoginAction } from "../actions";
  * แป้น PIN เป็น component ตัวเดียวกับ POS เป๊ะ ๆ (components/pin-form.tsx)
  * ต่างกันแค่ action ที่ส่งเข้าไป — กฎความยาว PIN, การไม่โชว์ตัวเลขจริง,
  * และการนับครั้งที่กรอกผิด จึงเป็นชุดเดียวกันทั้งระบบโดยอัตโนมัติ
+ *
+ * ก้อนเชน: แผงขวาเป็น StaffLoginPanel — เครื่องที่ยังไม่ได้ตั้งจะเห็นฟอร์มตั้งเครื่องแทนแป้น PIN
  */
-export default async function KdsLoginPage() {
+export default async function KdsLoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ setup?: string }>;
+}) {
   const { t } = await getT();
   const staff = await getCurrentStaff("kds");
-  const lastStaff = await readLastStaffOnDevice("kds");
+  const { setup } = await searchParams;
 
   if (staff && canAccessScreen(staff.role, "kds")) {
     redirect("/kds");
@@ -54,12 +60,21 @@ export default async function KdsLoginPage() {
             <span>004 · 4567 {t(staffRoleKey("KITCHEN"))}</span>
             <span>001 · 1234 {t(staffRoleKey("OWNER"))}</span>
           </div>
+          <div className="kicker flex flex-wrap justify-between gap-3">
+            <span>{t("login.devDevice")}</span>
+            <span>sen-vang · HQ · Q7</span>
+          </div>
         </div>
       </div>
 
       <div className="flex items-center justify-center bg-[var(--color-neutral-100)] p-5 sm:p-10 xl:p-14">
         <div className="w-full max-w-[440px]">
-          <PinForm action={kdsLoginAction} submitLabel={t("kds.login.submit")} lastStaff={lastStaff} />
+          <StaffLoginPanel
+            screen="kds"
+            action={kdsLoginAction}
+            submitLabel={t("kds.login.submit")}
+            setup={setup === "1"}
+          />
         </div>
       </div>
     </main>

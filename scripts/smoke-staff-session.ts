@@ -1,6 +1,8 @@
 import "dotenv/config";
 
 import { prisma } from "@/lib/server/db";
+import { createDeviceToken, resolveDeviceToken } from "@/lib/server/device-binding";
+import { authenticateStaff } from "@/lib/server/staff-login";
 import {
   LOCKOUT_MINUTES,
   MAX_FAILED_ATTEMPTS,
@@ -8,7 +10,6 @@ import {
   clearLoginThrottle,
   recordFailedLogin,
 } from "@/lib/server/staff-login-throttle";
-import { loginStaff } from "@/lib/server/staff-session";
 import {
   SESSION_REVOKE_REASONS,
   createStaffSession,
@@ -31,10 +32,8 @@ import {
  *   2. **ตัวนับ PIN ผิดอยู่ใน DB** ไม่ใช่ memory ของ process — ไม่งั้น deploy
  *      หลาย instance เมื่อไหร่ คนไล่สุ่ม PIN ได้โควตาใหม่ทุกครั้งที่สลับเครื่อง
  *
- * ทดสอบ `loginStaff()` ได้เฉพาะ **เส้นทางที่ผิด** เพราะเส้นทางสำเร็จจบด้วยการ
- * เขียน cookie ผ่าน `cookies()` ของ next/headers ซึ่งเรียกนอก request ของ Next ไม่ได้
- * — ฝั่งสำเร็จจึงทดสอบผ่าน `createStaffSession()` ตรง ๆ ซึ่งเป็นฟังก์ชันเดียวกับที่
- * `loginStaff()` เรียกจริง
+ * ทดสอบผ่าน `authenticateStaff()` ซึ่งเป็นตรรกะล็อกอินทั้งหมดที่ไม่แตะ cookie (ก้อนเชน)
+ * — `loginStaff()` เหลือแค่อ่าน/เขียน cookie ซึ่งเรียกนอก request ของ Next ไม่ได้
  */
 
 const CASHIER_CODE = "002";
@@ -71,6 +70,7 @@ async function main() {
   const server = await prisma.staff.findFirstOrThrow({ where: { code: SERVER_CODE } });
   const branchId = cashier.branchId;
   const tenantId = cashier.tenantId;
+  const device = (await resolveDeviceToken(createDeviceToken(cashier.branch)))!;
 
   await cleanup([cashier.id, server.id], tenantId);
 
@@ -107,14 +107,14 @@ async function main() {
   );
 
   /**
-   * เส้นทางจริงที่ผู้ใช้เจอ: กรอกผิดจนโดนล็อก แล้ว `loginStaff()` ต้องปฏิเสธ
+   * เส้นทางจริงที่ผู้ใช้เจอ: กรอกผิดจนโดนล็อก แล้ว `authenticateStaff()` ต้องปฏิเสธ
    * **ก่อนถึงขั้นตรวจ PIN** — ถ้าตรวจ PIN ก่อนแล้วค่อยดูล็อก คนที่เดา PIN ถูก
    * ในครั้งที่ 6 จะเข้าได้ทั้งที่ควรถูกล็อกอยู่
    */
-  const blocked = await loginStaff(CASHIER_CODE, "1234", "pos");
+  const blocked = await authenticateStaff(device, CASHIER_CODE, "1234", "pos");
   const blockedParams = !blocked.ok && "params" in blocked ? blocked.params : undefined;
   check(
-    "loginStaff() ปฏิเสธตอนถูกล็อก แม้จะกรอก PIN มาถูกก็ตาม",
+    "authenticateStaff() ปฏิเสธตอนถูกล็อก แม้จะกรอก PIN มาถูกก็ตาม",
     // คีย์นับจำนวน (.one/.other ตามจำนวนนาทีที่เหลือ) + นาทีที่เหลือต้องมากกว่า 0
     blocked.ok === false &&
       blocked.errorKey.startsWith("error.locked_out.") &&
@@ -145,13 +145,13 @@ async function main() {
     String(afterWindow),
   );
 
-  const wrongPin = await loginStaff(SERVER_CODE, "0000", "pos");
+  const wrongPin = await authenticateStaff(device, SERVER_CODE, "0000", "pos");
   check(
     "PIN ผิด = ข้อความกลาง ๆ ไม่บอกว่ารหัสพนักงานมีอยู่จริงไหม",
     wrongPin.ok === false && wrongPin.errorKey === "error.bad_pin",
     wrongPin.ok ? "" : wrongPin.errorKey,
   );
-  const unknownCode = await loginStaff("ไม่มีรหัสนี้", "0000", "pos");
+  const unknownCode = await authenticateStaff(device, "ไม่มีรหัสนี้", "0000", "pos");
   check(
     "รหัสที่ไม่มีอยู่จริง = ข้อความเดียวกันเป๊ะ",
     unknownCode.ok === false && unknownCode.errorKey === wrongPin.errorKey,
