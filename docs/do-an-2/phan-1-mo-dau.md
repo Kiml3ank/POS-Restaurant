@@ -25,7 +25,7 @@ Hệ thống được thiết kế với tiêu chí dễ sử dụng, đảm b�
 
 **Phạm vi nghiên cứu:**
 
-- Đề tài tập trung phân tích, thiết kế và xây dựng hệ thống POS dạng web áp dụng cho một nhà hàng/chi nhánh phục vụ tại bàn.
+- Đề tài tập trung phân tích, thiết kế và xây dựng hệ thống POS dạng web **đa chi nhánh** cho cơ sở kinh doanh ăn uống (phục vụ tại bàn và bán mang đi): một chủ chuỗi dùng một tài khoản để quản lý nhiều chi nhánh (điểm bán), mỗi chi nhánh có thiết bị, nhân viên, bàn/quầy và dữ liệu bán hàng riêng.
 - Nội dung bao gồm các chức năng: quản lý thực đơn, quản lý bàn, gọi món, theo dõi trạng thái bếp theo thời gian thực, tính tiền, thanh toán, xuất hóa đơn và phân quyền nhân viên.
 - Chưa đi sâu vào quản lý kho nguyên liệu phức tạp và chưa kết nối cổng thanh toán thật của ngân hàng.
 
