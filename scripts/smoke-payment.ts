@@ -2,7 +2,7 @@ import "dotenv/config";
 
 import { calculateBill, distributeByWeight } from "@/lib/bill";
 import type { Currency } from "@/lib/generated/prisma/enums";
-import { formatMoney, parseMoneyInput } from "@/lib/money";
+import { formatAmount, formatMoney, parseMoneyInput } from "@/lib/money";
 import { canTakePayment } from "@/lib/rbac";
 import type { RealtimeEvent } from "@/lib/realtime-events";
 import { addToCart, placeOrder } from "@/lib/server/cart";
@@ -148,6 +148,81 @@ async function main() {
   check("LAK '50,000' = 50000 กีบ", parseMoneyInput("50,000", "LAK") === 50_000);
   check("ช่องว่าง = null", parseMoneyInput("   ", "THB") === null);
   check("ตัวอักษรปนมา = null", parseMoneyInput("1000บาท", "THB") === null);
+
+  // สกุลที่ไม่มีหน่วยย่อย (VND/LAK) ไม่มีเศษ ตัวคั่นทั้งสองแบบจึงเป็นหลักพันเสมอ
+  // — เคยอ่าน '500,000' เป็น 500 ₫ เงียบ ๆ เพราะจับ ',' เป็นจุดทศนิยมของ VND
+  check(
+    "VND '500,000' = 500000 ดอง (จุลภาคแบบอังกฤษก็เป็นหลักพัน)",
+    parseMoneyInput("500,000", "VND") === 500_000,
+    String(parseMoneyInput("500,000", "VND")),
+  );
+  check(
+    "VND '1,234,567' = 1234567 ดอง (ตัวคั่นหลายตัวไม่หาย)",
+    parseMoneyInput("1,234,567", "VND") === 1_234_567,
+    String(parseMoneyInput("1,234,567", "VND")),
+  );
+  check(
+    "LAK '50.000' = 50000 กีบ (จุดแบบเวียดนามก็เป็นหลักพัน)",
+    parseMoneyInput("50.000", "LAK") === 50_000,
+    String(parseMoneyInput("50.000", "LAK")),
+  );
+
+  // อ่านไม่ออกต้องคืน null ให้จอฟ้อง ไม่ใช่เดาเป็นเลขที่เล็กกว่าที่คนตั้งใจ
+  check(
+    "VND '500,5' = null (ไม่ใช่กลุ่มหลักพัน)",
+    parseMoneyInput("500,5", "VND") === null,
+    String(parseMoneyInput("500,5", "VND")),
+  );
+  check(
+    "VND '1.234,567' = null (ปนตัวคั่นสองแบบ)",
+    parseMoneyInput("1.234,567", "VND") === null,
+    String(parseMoneyInput("1.234,567", "VND")),
+  );
+  check(
+    "THB '1.234.567' = null (จุดทศนิยมเกินหนึ่งตัว)",
+    parseMoneyInput("1.234.567", "THB") === null,
+    String(parseMoneyInput("1.234.567", "THB")),
+  );
+  check(
+    "THB '1,2,3' = null (กลุ่มหลักพันไม่ครบสามหลัก)",
+    parseMoneyInput("1,2,3", "THB") === null,
+    String(parseMoneyInput("1,2,3", "THB")),
+  );
+  check(
+    "THB '500,' = null (ตัวคั่นค้างท้าย)",
+    parseMoneyInput("500,", "THB") === null,
+    String(parseMoneyInput("500,", "THB")),
+  );
+  check(
+    "THB ',500' = null (ตัวคั่นนำหน้า)",
+    parseMoneyInput(",500", "THB") === null,
+    String(parseMoneyInput(",500", "THB")),
+  );
+
+  /**
+   * ทุกช่องกรอกเงินบนจอเติมค่าตั้งต้น/ปุ่มลัดด้วย `formatAmount()` (ฟอร์มเมนูในหลังร้าน
+   * และปุ่มจำนวนเงินบนแผงรับเงิน) แล้วส่งสตริงนั้นกลับเข้า `parseMoneyInput()`
+   * ถ้าสองตัวนี้ไม่ผกผันกันเป๊ะ ๆ **การกดปุ่มเฉย ๆ โดยไม่พิมพ์อะไรก็ได้ยอดผิดแล้ว**
+   * — ตรึงไว้เป็น invariant เพราะตอนนี้ตัวอ่านตรวจตำแหน่งตัวคั่นเข้มขึ้นแล้ว
+   */
+  let roundTripHolds = true;
+  const roundTripBroken: string[] = [];
+
+  for (const currency of ["THB", "VND", "LAK"] as const) {
+    for (const amount of [0, 5, 50, 100, 999, 1_000, 12_050, 500_000, 1_234_567, -50, -1_000]) {
+      const text = formatAmount(amount, currency);
+      if (parseMoneyInput(text, currency) !== amount) {
+        roundTripHolds = false;
+        roundTripBroken.push(`${currency} ${amount} → "${text}" → ${parseMoneyInput(text, currency)}`);
+      }
+    }
+  }
+
+  check(
+    "invariant: parseMoneyInput(formatAmount(x)) === x ทุกสกุล (ปุ่มลัด/ค่าตั้งต้นในฟอร์มพึ่งข้อนี้)",
+    roundTripHolds,
+    roundTripBroken.join(" · "),
+  );
 
   // ── 3. RBAC ──────────────────────────────────────────────────────────
   check("เจ้าของรับเงินได้", canTakePayment("OWNER"));

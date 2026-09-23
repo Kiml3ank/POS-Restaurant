@@ -1,6 +1,6 @@
 import "dotenv/config";
 
-import { parseMoneyInput } from "@/lib/money";
+import { CURRENCIES, parseMoneyInput } from "@/lib/money";
 import { canEditMenu, canToggleMenuAvailability, canAccessScreen } from "@/lib/rbac";
 import { CUSTOMER_BROADCAST_EVENTS } from "@/lib/realtime-events";
 import { addToCart, placeOrder } from "@/lib/server/cart";
@@ -208,6 +208,11 @@ async function main() {
   });
   check("หมวดที่ไม่ได้อยู่ในสาขา => error", !foreignCategory.ok);
 
+  // ข้อความราคาต้องเป็นรูปแบบที่ถูกต้องของสกุลเงินสาขาจริง ๆ — สาขา VND/LAK ไม่มีเศษ
+  // ให้พิมพ์ ("120.50" ในสาขา VND คืออ่านไม่ออก ไม่ใช่ 120 ₫) เคสทศนิยมของ THB
+  // ทดสอบตรง ๆ อยู่แล้วในข้อ 2
+  const priceText = CURRENCIES[branch.currency].decimals === 2 ? "120.50" : "120500";
+
   const item1 = await upsertMenuItem(owner, {
     id: null,
     name: `${PREFIX} เมนู 1`,
@@ -215,7 +220,7 @@ async function main() {
     categoryId: categoryA.id,
     stationId: null,
     imageUrl: null,
-    basePriceText: "120.50",
+    basePriceText: priceText,
   });
   const item2 = await upsertMenuItem(owner, {
     id: null,
@@ -237,7 +242,7 @@ async function main() {
   // ข้อความเดียวกันแปลเป็นหน่วยย่อยต่างกันตามสกุลเงินของสาขา (THB "120.50" = 12050 สตางค์)
   // จึงเทียบกับตัวแปลงที่ทดสอบแยกไว้ในข้อ 2 แทนการฮาร์ดโค้ดเลขของสกุลใดสกุลหนึ่ง
   const unitsOf = (text: string) => parseMoneyInput(text, branch.currency);
-  check("ราคาถูกแปลงเป็นจำนวนเต็มหน่วยย่อย", created.basePrice === unitsOf("120.50"), String(created.basePrice));
+  check("ราคาถูกแปลงเป็นจำนวนเต็มหน่วยย่อย", created.basePrice === unitsOf(priceText), String(created.basePrice));
   check("ของใหม่ต่อท้ายลิสต์เสมอ", created.sortOrder >= 1);
 
   // ── 4. ของหมด / มีของ ────────────────────────────────────────────────

@@ -158,16 +158,20 @@ export function formatMoney(amount: number, currency: Currency): string {
  * ทศนิยมแล้วประกอบเป็นจำนวนเต็มตรง ๆ ไม่มีการคูณ/หารทศนิยมเลย
  *
  * รับตัวคั่นหลักพันของสกุลนั้นได้ด้วย (พนักงานที่ก๊อปยอดมาวางจะติดตัวคั่นมา)
- * และสำหรับสกุลที่ไม่มีทศนิยม (LAK/VND) ส่วนที่พิมพ์หลังจุดจะถูกทิ้ง
+ *
+ * ── อ่านไม่ออกต้องคืน null ไม่ใช่เดาเป็นเลขที่เล็กกว่า ──────────────────
+ * สกุลที่ไม่มีหน่วยย่อย (VND/LAK) **ไม่มีเศษให้พิมพ์เลย** ตัวคั่นที่เจอจึงเป็น
+ * ตัวคั่นหลักพันเสมอ ไม่ว่าจะเป็นจุดหรือจุลภาค — คนเวียดนามพิมพ์ "500.000"
+ * ส่วนคนที่ชินแบบอังกฤษพิมพ์ "500,000" ทั้งคู่หมายถึงห้าแสนดองเหมือนกัน
+ * (เคยอ่านอันหลังเป็น 500 ₫ เงียบ ๆ เพราะจับ "," เป็นจุดทศนิยมของ VND)
+ *
+ * และตำแหน่งของตัวคั่นถูกตรวจจริง ตัวคั่นที่วางมั่ว ๆ คืน null ให้หน้าจอฟ้อง
+ * เพราะความผิดพลาดแบบ "ได้เลขที่เล็กกว่าที่คนตั้งใจโดยไม่มีใครรู้" คือสิ่งที่
+ * แพงที่สุดเมื่อของที่อ่านอยู่คือเงิน
  */
 export function parseMoneyInput(text: string, currency: Currency): number | null {
   const config = CURRENCIES[currency];
-  // ลบตัวคั่นหลักพันของสกุลนั้นและช่องว่างทิ้งก่อน ที่เหลือต้องเป็นตัวเลขล้วน
-  const cleaned = text
-    .trim()
-    .split(config.group)
-    .join("")
-    .replace(/\s/g, "");
+  const cleaned = text.trim().replace(/\s/g, "");
 
   if (cleaned === "") {
     return null;
@@ -182,9 +186,39 @@ export function parseMoneyInput(text: string, currency: Currency): number | null
     return null;
   }
 
-  const [majorText, minorText = ""] = unsigned.split(config.decimal);
+  const sign = negative ? -1 : 1;
 
-  if (!/^\d+$/.test(majorText) || (minorText !== "" && !/^\d+$/.test(minorText))) {
+  if (config.decimals === 0) {
+    const usesGroup = unsigned.includes(config.group);
+    const usesDecimal = unsigned.includes(config.decimal);
+
+    // ปนสองแบบในเลขเดียว ("1.234,567") = อ่านไม่ออก ไม่ใช่หน้าที่เราเดาว่าอันไหนคือหลักพัน
+    if (usesGroup && usesDecimal) {
+      return null;
+    }
+
+    const digits = stripGroupSeparator(unsigned, usesDecimal ? config.decimal : config.group);
+
+    if (digits === null || !/^\d+$/.test(digits)) {
+      return null;
+    }
+
+    const whole = Number.parseInt(digits, 10);
+
+    return Number.isSafeInteger(whole) ? sign * whole : null;
+  }
+
+  // สกุลที่มีหน่วยย่อย: จุดทศนิยมมีได้ตัวเดียว ที่เกินมาแปลว่าพิมพ์ผิด ไม่ใช่ให้ทิ้งท้าย
+  const parts = unsigned.split(config.decimal);
+
+  if (parts.length > 2) {
+    return null;
+  }
+
+  const [groupedMajor, minorText = ""] = parts;
+  const majorText = stripGroupSeparator(groupedMajor, config.group);
+
+  if (majorText === null || !/^\d+$/.test(majorText) || (minorText !== "" && !/^\d+$/.test(minorText))) {
     return null;
   }
 
@@ -194,18 +228,35 @@ export function parseMoneyInput(text: string, currency: Currency): number | null
     return null;
   }
 
-  const sign = negative ? -1 : 1;
-
-  if (config.decimals === 0) {
-    return sign * major;
-  }
-
   // เติม/ตัดให้เหลือจำนวนหลักของหน่วยย่อยพอดี ("1.5" → 50 สตางค์ · "1.005" → 0 สตางค์)
   const minor = Number.parseInt(minorText.padEnd(config.decimals, "0").slice(0, config.decimals) || "0", 10);
 
   // คูณเครื่องหมายที่ "ยอดรวมหน่วยย่อย" ครั้งเดียว ไม่ใช่คูณแยกส่วนใหญ่กับส่วนย่อย
   // — ไม่งั้น "-0.50" จะได้ (-0 × 100) + 50 = 50 ซึ่งกลับเครื่องหมายหายไปเงียบ ๆ
   return sign * (major * minorUnitsPerMajor(currency) + minor);
+}
+
+/**
+ * ลบตัวคั่นหลักพันออกจากสตริงตัวเลข — คืน null ถ้า **ตำแหน่งของตัวคั่นไม่ถูก**
+ *
+ * ตรวจตำแหน่งด้วยโดยตั้งใจ: ตัวคั่นที่วางผิดที่แปลว่าเราอ่านค่านั้นไม่ออกจริง ๆ
+ * ถ้าปล่อยผ่านแล้วลบทิ้งเฉย ๆ "1,2,3" จะกลายเป็น 123 และ "500," จะกลายเป็น 500
+ * โดยที่คนกรอกไม่มีทางรู้ว่าระบบอ่านได้ไม่ตรงกับที่ตั้งใจ
+ */
+function stripGroupSeparator(digits: string, separator: string): string | null {
+  if (!digits.includes(separator)) {
+    return digits;
+  }
+
+  const groups = digits.split(separator);
+  const [first, ...rest] = groups;
+
+  // กลุ่มแรกมีได้ 1-3 หลัก ที่เหลือต้องสามหลักเป๊ะ ("1,234,567" ผ่าน · "1,23,4" ไม่ผ่าน)
+  if (first.length < 1 || first.length > 3 || rest.some((group) => group.length !== 3)) {
+    return null;
+  }
+
+  return groups.join("");
 }
 
 /** ส่วนต่างราคาของตัวเลือก แสดงเครื่องหมายเสมอ เช่น "+฿15.00" · "-5.000 ₫" */
