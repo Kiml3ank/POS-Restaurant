@@ -398,8 +398,16 @@ async function main() {
    */
   const originalCurrency: Currency = branch.currency;
   const flippedCurrency: Currency = originalCurrency === "THB" ? "VND" : "THB";
+  /**
+   * สลับสกุลของเมนูเชนตามไปด้วย — ไม่งั้นราคาเชน (ดอง) ใช้ไม่ได้ในร้านที่เป็นบาท
+   * เมนูจะขายไม่ได้ (`no_price`) และเคสนี้จะไม่ได้ทดสอบเรื่องชนิดใบเสร็จเลย (เมนูกลางของเชน §3.4)
+   */
+  const originalMenuCurrency = (
+    await prisma.tenant.findUniqueOrThrow({ where: { id: branch.tenantId }, select: { menuCurrency: true } })
+  ).menuCurrency;
   try {
     await prisma.branch.update({ where: { id: branch.id }, data: { currency: flippedCurrency } });
+    await prisma.tenant.update({ where: { id: branch.tenantId }, data: { menuCurrency: flippedCurrency } });
     const flippedBranch = await prisma.branch.findUniqueOrThrow({ where: { id: branch.id } });
     const flippedCashier = await loadStaff("seed-staff-cashier");
 
@@ -443,6 +451,7 @@ async function main() {
     }
   } finally {
     await prisma.branch.update({ where: { id: branch.id }, data: { currency: originalCurrency } });
+    await prisma.tenant.update({ where: { id: branch.tenantId }, data: { menuCurrency: originalMenuCurrency } });
   }
 
   /**

@@ -39,7 +39,7 @@ export default async function MenuItemPage({
     redirect(`/t/${tableCode}`);
   }
 
-  const item = await getCustomerMenuItem(context.branch.id, itemId);
+  const item = await getCustomerMenuItem(context.branch, itemId);
 
   if (!item) {
     notFound();

@@ -66,7 +66,7 @@ export default async function CustomerMenuPage({
     );
   }
 
-  const [menu, cart] = await Promise.all([getCustomerMenu(branch.id), getCart(session.id)]);
+  const [menu, cart] = await Promise.all([getCustomerMenu(branch), getCart(session.id)]);
   const cartItemCount = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
 
   return (

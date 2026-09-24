@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
-import { canAccessScreen, canEditMenu } from "@/lib/rbac";
+import { canAccessScreen, canEditChainMenu, canEditMenu } from "@/lib/rbac";
 import { prisma } from "@/lib/server/db";
 import { getT } from "@/lib/server/locale";
+import { menuScopeFor } from "@/lib/server/menu-scope";
 import { getCurrentStaff } from "@/lib/server/staff-session";
 
 import { CategoryForm, DeleteButton } from "../../../_components/menu-forms";
@@ -17,8 +18,10 @@ import { CategoryForm, DeleteButton } from "../../../_components/menu-forms";
  */
 export default async function AdminCategoryPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ owner?: string }>;
 }) {
   const { t, tc } = await getT();
   const staff = await getCurrentStaff("admin");
@@ -35,16 +38,23 @@ export default async function AdminCategoryPage({
 
   const { id } = await params;
   const isNew = id === "new";
+  // หมวดใหม่ของเชนสร้างได้เฉพาะเจ้าของเชน — ผู้จัดการที่พิมพ์ ?owner=chain เองได้หมวดของร้าน
+  const newOwner = (await searchParams).owner === "chain" && canEditChainMenu(staff.role) ? "chain" : "branch";
 
   const category = isNew
     ? null
     : await prisma.menuCategory.findFirst({
-        where: { id, branchId: staff.branchId },
+        where: { id, ...menuScopeFor(staff.branch) },
         include: { _count: { select: { items: true } } },
       });
 
   if (!isNew && !category) {
     notFound();
+  }
+
+  // หมวดของเชนแก้ได้เฉพาะเจ้าของเชน (ด่านจริงอยู่ใน upsertCategory อีกชั้น)
+  if (category && category.branchId === null && !canEditChainMenu(staff.role)) {
+    redirect("/admin/menu");
   }
 
   return (
@@ -60,7 +70,10 @@ export default async function AdminCategoryPage({
         </div>
 
         <div className="panel p-4 sm:p-5">
-          <CategoryForm category={category ? { id: category.id, name: category.name } : null} />
+          <CategoryForm
+            category={category ? { id: category.id, name: category.name } : null}
+            owner={newOwner}
+          />
         </div>
 
         {category ? (

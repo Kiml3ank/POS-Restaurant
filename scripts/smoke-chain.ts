@@ -178,7 +178,7 @@ async function main() {
     }
     check("รหัสพนักงานซ้ำกับสาขาอื่นในเชนเดียวกัน = ฐานปฏิเสธ", duplicateRejected);
 
-    const other = await prisma.tenant.create({ data: { slug: OTHER_SLUG, name: "Smoke chain X" } });
+    const other = await prisma.tenant.create({ data: { slug: OTHER_SLUG, name: "Smoke chain X", menuCurrency: "VND" } });
     const otherBranch = await prisma.branch.create({
       data: { tenantId: other.id, code: "X1", name: "X1", currency: "VND", timezone: "Asia/Ho_Chi_Minh" },
     });
@@ -579,9 +579,12 @@ async function main() {
     const smkTable = await prisma.restaurantTable.create({
       data: { branchId: smk.id, name: "T1", tableCode: `smk-${Date.now()}`, kind: "DINE_IN" },
     });
-    const smkCategory = await prisma.menuCategory.create({ data: { branchId: smk.id, name: "Thử" } });
+    // เมนูของร้านใหม่เอง (branchId = ร้าน) — ไม่แตะเมนูเชนของ seed
+    const smkCategory = await prisma.menuCategory.create({
+      data: { tenantId: smk.tenantId, branchId: smk.id, name: "Thử" },
+    });
     const smkItem = await prisma.menuItem.create({
-      data: { branchId: smk.id, categoryId: smkCategory.id, name: "Nước suối", basePrice: 10_000 },
+      data: { tenantId: smk.tenantId, branchId: smk.id, categoryId: smkCategory.id, name: "Nước suối", basePrice: 10_000 },
     });
 
     const smkSession = await openOrJoinTableSession({ tableId: smkTable.id, branchId: smk.id, pax: 1 });

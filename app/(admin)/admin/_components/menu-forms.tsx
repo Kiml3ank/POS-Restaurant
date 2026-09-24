@@ -8,14 +8,18 @@ import { IDLE_FORM_STATE, type FormState } from "@/lib/form-state";
 import type { Currency } from "@/lib/generated/prisma/enums";
 import { formatAmount, formatMoney } from "@/lib/money";
 import type { MenuEntity } from "@/lib/server/menu-admin";
+import type { MenuOwner } from "@/lib/server/menu-scope";
 
 import {
   deleteEntityAction,
   moveSortOrderAction,
   saveCategoryAction,
   saveMenuItemAction,
+  saveMenuItemBranchSettingAction,
   saveMenuItemGroupsAction,
+  saveModifierBranchPriceAction,
   saveModifierGroupAction,
+  setChainStoppedAction,
   toggleAvailabilityAction,
 } from "../actions";
 
@@ -192,7 +196,14 @@ export function DeleteButton({
   );
 }
 
-export function CategoryForm({ category }: { category: { id: string; name: string } | null }) {
+export function CategoryForm({
+  category,
+  owner = "branch",
+}: {
+  category: { id: string; name: string } | null;
+  /** ใช้ตอนสร้างเท่านั้น — แก้ของเดิม server อ่านเจ้าของจากแถว */
+  owner?: MenuOwner;
+}) {
   const { t } = useT();
   const [state, formAction] = useActionState<FormState, FormData>(
     saveCategoryAction,
@@ -202,7 +213,11 @@ export function CategoryForm({ category }: { category: { id: string; name: strin
 
   return (
     <form action={formAction} className="flex flex-col gap-4">
-      {category ? <input type="hidden" name="id" value={category.id} /> : null}
+      {category ? (
+        <input type="hidden" name="id" value={category.id} />
+      ) : (
+        <input type="hidden" name="owner" value={owner} />
+      )}
 
       <div className="flex flex-col gap-2">
         <label htmlFor={nameId} className="kicker">
@@ -233,19 +248,24 @@ export function MenuItemForm({
   categories,
   stations,
   currency,
+  owner = "branch",
 }: {
   item: {
     id: string;
     name: string;
     description: string | null;
     categoryId: string;
-    stationId: string | null;
+    stationCode: string | null;
     imageUrl: string | null;
     basePrice: number;
   } | null;
   categories: { id: string; name: string; isAvailable: boolean }[];
-  stations: { id: string; name: string }[];
+  /** สถานีของร้านที่กำลังทำงาน — ค่าที่ส่งคือ "รหัส" เพราะเมนูเชนหาสถานีของแต่ละร้านด้วยรหัส */
+  stations: { code: string; name: string }[];
+  /** สกุลของราคาในช่อง — เมนูเชนใช้สกุลของเชน · เมนูร้านใช้สกุลของร้าน */
   currency: Currency;
+  /** ใช้ตอนสร้างเท่านั้น */
+  owner?: MenuOwner;
 }) {
   const { t } = useT();
   const [state, formAction] = useActionState<FormState, FormData>(
@@ -257,7 +277,11 @@ export function MenuItemForm({
 
   return (
     <form action={formAction} className="flex flex-col gap-4">
-      {item ? <input type="hidden" name="id" value={item.id} /> : null}
+      {item ? (
+        <input type="hidden" name="id" value={item.id} />
+      ) : (
+        <input type="hidden" name="owner" value={owner} />
+      )}
 
       <div className="flex flex-col gap-2">
         <label htmlFor={`${fieldId}-name`} className="kicker">
@@ -324,8 +348,8 @@ export function MenuItemForm({
         </label>
         <select
           id={`${fieldId}-station`}
-          name="stationId"
-          defaultValue={item?.stationId ?? ""}
+          name="stationCode"
+          defaultValue={item?.stationCode ?? ""}
           className="input h-12 text-[15px]"
         >
           {/*
@@ -335,10 +359,14 @@ export function MenuItemForm({
           */}
           <option value="">{t("admin.item.noStation")}</option>
           {stations.map((station) => (
-            <option key={station.id} value={station.id}>
-              {station.name}
+            <option key={station.code} value={station.code}>
+              {station.name} ({station.code})
             </option>
           ))}
+          {/* รหัสที่เมนูเชนใช้แต่ร้านนี้ไม่มี — ต้องยังเลือกค้างไว้ได้ ไม่งั้นกดบันทึกแล้วรหัสหายเงียบ ๆ */}
+          {item?.stationCode && !stations.some((station) => station.code === item.stationCode) ? (
+            <option value={item.stationCode}>{item.stationCode}</option>
+          ) : null}
         </select>
       </div>
 
@@ -474,7 +502,10 @@ type ModifierRow = { key: string; id: string | null; name: string; priceText: st
 export function ModifierGroupForm({
   group,
   currency,
+  owner = "branch",
 }: {
+  /** ใช้ตอนสร้างเท่านั้น */
+  owner?: MenuOwner;
   group: {
     id: string;
     name: string;
@@ -508,7 +539,11 @@ export function ModifierGroupForm({
 
   return (
     <form action={formAction} className="flex flex-col gap-5">
-      {group ? <input type="hidden" name="id" value={group.id} /> : null}
+      {group ? (
+        <input type="hidden" name="id" value={group.id} />
+      ) : (
+        <input type="hidden" name="owner" value={owner} />
+      )}
 
       <div className="flex flex-col gap-2">
         <label htmlFor={`${fieldId}-name`} className="kicker">
@@ -654,6 +689,151 @@ export function ModifierGroupForm({
       <SubmitButton pendingLabel={t("common.saving")} className="btn btn-primary display h-12">
         {t(group ? "common.saveChanges" : "admin.mod.create")}
       </SubmitButton>
+    </form>
+  );
+}
+
+/**
+ * "ที่ร้านนี้" ของเมนูเชน — ขายไหม + ราคาของร้าน (ว่าง = ใช้ราคาเชน)
+ *
+ * แยกจากฟอร์มข้อมูลเมนูเพราะคนละสิทธิ์: ผู้จัดการร้านตั้งค่านี้ได้ แต่แก้เมนูเชนไม่ได้
+ * ของหมดไม่อยู่ที่นี่ — ใช้ปุ่มของหมดบนลิสต์ (งานกลางกะที่ต้องกดเร็ว)
+ */
+export function MenuItemBranchForm({
+  menuItemId,
+  offered,
+  price,
+  chainPrice,
+  currency,
+}: {
+  menuItemId: string;
+  offered: boolean;
+  price: number | null;
+  /** ราคาเชนในสกุลของร้าน — null เมื่อสกุลไม่ตรงกัน (ร้านต้องตั้งราคาเอง) */
+  chainPrice: number | null;
+  currency: Currency;
+}) {
+  const { t } = useT();
+  const [state, formAction] = useActionState<FormState, FormData>(
+    saveMenuItemBranchSettingAction,
+    IDLE_FORM_STATE,
+  );
+  const fieldId = useId();
+
+  return (
+    <form action={formAction} className="flex flex-col gap-4">
+      <input type="hidden" name="menuItemId" value={menuItemId} />
+
+      <label className="flex items-center gap-3">
+        <input
+          type="checkbox"
+          name="offered"
+          defaultChecked={offered}
+          className="size-5 flex-none accent-[var(--color-accent)]"
+        />
+        <span className="display text-[15px]">{t("admin.item.offered")}</span>
+      </label>
+
+      <div className="flex flex-col gap-2">
+        <label htmlFor={`${fieldId}-price`} className="kicker">
+          {t("admin.item.branchPrice")}
+        </label>
+        <input
+          id={`${fieldId}-price`}
+          name="price"
+          inputMode="decimal"
+          defaultValue={price === null ? "" : formatAmount(price, currency)}
+          autoComplete="off"
+          placeholder={chainPrice === null ? "" : formatAmount(chainPrice, currency)}
+          className="input display h-12 text-right text-[16px] tabular-nums"
+        />
+      </div>
+
+      <FormError state={state} />
+
+      {state.status === "success" ? (
+        <p role="status" className="kicker kicker-accent">
+          {t(state.messageKey, state.params)}
+        </p>
+      ) : null}
+
+      <SubmitButton pendingLabel={t("common.saving")} className="btn btn-secondary h-11">
+        {t("common.saveChanges")}
+      </SubmitButton>
+    </form>
+  );
+}
+
+/** ราคาของร้านให้ตัวเลือกของเชนหนึ่งตัว — ฟอร์มละแถว บันทึกทีละตัว */
+export function ModifierBranchPriceForm({
+  modifierId,
+  name,
+  price,
+  chainPrice,
+  currency,
+}: {
+  modifierId: string;
+  name: string;
+  price: number | null;
+  chainPrice: number | null;
+  currency: Currency;
+}) {
+  const { t } = useT();
+  const [state, formAction] = useActionState<FormState, FormData>(
+    saveModifierBranchPriceAction,
+    IDLE_FORM_STATE,
+  );
+
+  return (
+    <form action={formAction} className="flex flex-wrap items-center gap-3">
+      <input type="hidden" name="modifierId" value={modifierId} />
+      <span className="display min-w-0 flex-1 text-[15px]">{name}</span>
+      <input
+        name="price"
+        inputMode="decimal"
+        aria-label={t("admin.item.branchPrice")}
+        defaultValue={price === null ? "" : formatAmount(price, currency)}
+        autoComplete="off"
+        placeholder={chainPrice === null ? "" : formatAmount(chainPrice, currency)}
+        className="input h-10 w-32 text-right text-[15px] tabular-nums"
+      />
+      <SubmitButton pendingLabel="…" className="btn btn-secondary h-10 px-3 text-[13px]">
+        {t("common.save")}
+      </SubmitButton>
+      {state.status === "error" ? (
+        <span role="alert" className="w-full text-xs text-[var(--color-accent-700)]">
+          {t(state.messageKey, state.params)}
+        </span>
+      ) : null}
+    </form>
+  );
+}
+
+/** เจ้าของเชน: หยุดขาย/ขายต่อ ทุกร้าน — ป้ายบนปุ่มคือสิ่งที่จะเกิดเมื่อกด (ไม่ใช่ปุ่มสถานะแบบของหมด) */
+export function ChainStopButton({
+  entity,
+  id,
+  stopped,
+}: {
+  entity: "menuItem" | "modifier";
+  id: string;
+  stopped: boolean;
+}) {
+  const { t } = useT();
+  const [state, formAction] = useActionState<FormState, FormData>(
+    setChainStoppedAction,
+    IDLE_FORM_STATE,
+  );
+
+  return (
+    <form action={formAction} className="flex flex-col gap-2">
+      <input type="hidden" name="entity" value={entity} />
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="stopped" value={stopped ? "false" : "true"} />
+      <SubmitButton pendingLabel="…" className="btn btn-secondary h-11">
+        {t(stopped ? "admin.item.chainResume" : "admin.item.chainStop")}
+      </SubmitButton>
+      <FormError state={state} />
     </form>
   );
 }

@@ -7,6 +7,7 @@ import { CURRENCIES } from "@/lib/money";
 import { canEditChainInfo, canEditSettings, canEditTaxSettings } from "@/lib/rbac";
 import { clientIp } from "@/lib/server/client-ip";
 import { prisma } from "@/lib/server/db";
+import { menuScopeFor } from "@/lib/server/menu-scope";
 import type { CurrentStaff } from "@/lib/server/staff-session";
 import { countKey, type MessageParams } from "@/lib/i18n/translate";
 import type { MessageKey } from "@/lib/i18n/vi";
@@ -421,6 +422,18 @@ export async function upsertStation(
     return fail("error.station_code_duplicate", { code });
   }
 
+  /**
+   * เมนูผูกสถานีด้วย "รหัส" ไม่ใช่ id (เมนูกลางของเชน §3.3) — เปลี่ยนรหัสที่มีเมนูใช้อยู่
+   * = เมนูพวกนั้นกลายเป็น "ไม่มีสถานีครัว" ที่ร้านนี้แล้วขายไม่ได้ทันทีแบบเงียบ ๆ
+   */
+  if (existing && existing.code !== code) {
+    const inUse = await countItemsUsingStationCode(actor, existing.code);
+
+    if (inUse > 0) {
+      return fail(countKey("error.station_code_in_use", inUse), { code: existing.code, count: inUse });
+    }
+  }
+
   const saved = existing
     ? await prisma.station.update({
         where: { id: existing.id },
@@ -481,7 +494,7 @@ export async function deleteStation(
 
   const [orderItems, menuItems] = await Promise.all([
     prisma.orderItem.count({ where: { stationId: station.id } }),
-    prisma.menuItem.count({ where: { stationId: station.id } }),
+    countItemsUsingStationCode(actor, station.code),
   ]);
 
   if (orderItems > 0) {
@@ -504,6 +517,16 @@ export async function deleteStation(
   });
 
   return { ok: true, changed: true };
+}
+
+/**
+ * เมนูที่ร้านนี้มองเห็น (ของเชน + ของร้าน) ที่ส่งเข้าสถานีรหัสนี้
+ *
+ * นับเมนูเชนด้วยแม้คนแก้จะเป็นผู้จัดการร้าน — สถานีเป็นของร้าน แต่เมนูเชนที่ใช้รหัสนี้
+ * จะหยุดขายที่ร้านนี้ทันทีถ้าสถานีหายไป
+ */
+function countItemsUsingStationCode(actor: CurrentStaff, code: string): Promise<number> {
+  return prisma.menuItem.count({ where: { stationCode: code, ...menuScopeFor(actor.branch) } });
 }
 
 /**

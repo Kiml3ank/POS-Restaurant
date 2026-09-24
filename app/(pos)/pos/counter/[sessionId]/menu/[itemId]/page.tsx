@@ -41,7 +41,7 @@ export default async function PosCounterMenuItemPage({
     notFound();
   }
 
-  const item = await getCustomerMenuItem(staff.branchId, itemId);
+  const item = await getCustomerMenuItem(staff.branch, itemId);
 
   if (!item) {
     notFound();

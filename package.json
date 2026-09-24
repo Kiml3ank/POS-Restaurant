@@ -41,7 +41,8 @@
     "smoke:reports": "tsx --conditions=react-server scripts/smoke-reports.ts",
     "smoke:tables": "tsx --conditions=react-server scripts/smoke-tables.ts",
     "smoke:i18n": "tsx --conditions=react-server scripts/smoke-i18n.ts",
-    "smoke:chain": "tsx --conditions=react-server scripts/smoke-chain.ts"
+    "smoke:chain": "tsx --conditions=react-server scripts/smoke-chain.ts",
+    "smoke:chain-menu": "tsx --conditions=react-server scripts/smoke-chain-menu.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.9.1",

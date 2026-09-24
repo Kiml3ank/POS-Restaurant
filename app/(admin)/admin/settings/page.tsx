@@ -5,6 +5,7 @@ import { canAccessScreen, canEditChainInfo, canEditSettings, canEditTaxSettings 
 import { salePointKey } from "@/lib/sale-point";
 import { prisma } from "@/lib/server/db";
 import { getT } from "@/lib/server/locale";
+import { menuScopeFor } from "@/lib/server/menu-scope";
 import { getSettings } from "@/lib/server/settings";
 import { getCurrentStaff } from "@/lib/server/staff-session";
 
@@ -72,14 +73,20 @@ export default async function SettingsPage() {
     where: { stationId: { in: stations.map((station) => station.id) } },
     _count: { _all: true },
   });
+  // เมนูผูกสถานีด้วยรหัส (รวมเมนูเชนที่ร้านนี้มองเห็น) — ตรงกับด่านใน deleteStation()
   const menuUsage = await prisma.menuItem.groupBy({
-    by: ["stationId"],
-    where: { stationId: { in: stations.map((station) => station.id) } },
+    by: ["stationCode"],
+    where: {
+      stationCode: { in: stations.map((station) => station.code) },
+      ...menuScopeFor(staff.branch),
+    },
     _count: { _all: true },
   });
-  const usedStationIds = new Set(
-    [...usage, ...menuUsage].map((row) => row.stationId).filter((id): id is string => id !== null),
-  );
+  const usedCodes = new Set(menuUsage.map((row) => row.stationCode));
+  const usedStationIds = new Set([
+    ...usage.map((row) => row.stationId).filter((id): id is string => id !== null),
+    ...stations.filter((station) => usedCodes.has(station.code)).map((station) => station.id),
+  ]);
 
   return (
     <main className="flex min-h-0 flex-1 flex-col">

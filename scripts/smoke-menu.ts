@@ -169,7 +169,7 @@ async function main() {
     name: `${PREFIX} ราคาพัง`,
     description: null,
     categoryId: categoryA.id,
-    stationId: null,
+    stationCode: null,
     imageUrl: null,
     basePriceText: "หนึ่งร้อย",
   });
@@ -180,7 +180,7 @@ async function main() {
     name: `${PREFIX} ราคาติดลบ`,
     description: null,
     categoryId: categoryA.id,
-    stationId: null,
+    stationCode: null,
     imageUrl: null,
     basePriceText: "-50",
   });
@@ -191,7 +191,7 @@ async function main() {
     name: `${PREFIX} รูปพัง`,
     description: null,
     categoryId: categoryA.id,
-    stationId: null,
+    stationCode: null,
     imageUrl: "javascript:alert(1)",
     basePriceText: "50",
   });
@@ -202,7 +202,7 @@ async function main() {
     name: `${PREFIX} ข้ามสาขา`,
     description: null,
     categoryId: "ไม่มีหมวดนี้",
-    stationId: null,
+    stationCode: null,
     imageUrl: null,
     basePriceText: "50",
   });
@@ -218,7 +218,7 @@ async function main() {
     name: `${PREFIX} เมนู 1`,
     description: "ทดสอบ",
     categoryId: categoryA.id,
-    stationId: null,
+    stationCode: null,
     imageUrl: null,
     basePriceText: priceText,
   });
@@ -227,7 +227,7 @@ async function main() {
     name: `${PREFIX} เมนู 2`,
     description: null,
     categoryId: categoryA.id,
-    stationId: null,
+    stationCode: null,
     imageUrl: null,
     basePriceText: "80",
   });
@@ -252,14 +252,14 @@ async function main() {
   const afterOff = await prisma.menuItem.findUniqueOrThrow({ where: { id: item1.id } });
   check("เมนูถูกปิดขายจริง", afterOff.isAvailable === false);
 
-  const customerMenu = await getCustomerMenu(branch.id);
+  const customerMenu = await getCustomerMenu(branch);
   const visibleNames = customerMenu.flatMap((category) => category.items.map((i) => i.name));
   check(
     "เมนูที่ปิดขายหายจากหน้าลูกค้าทันที",
     !visibleNames.includes(`${PREFIX} เมนู 1`),
   );
 
-  const adminTree = await getMenuTree(branch.id);
+  const adminTree = await getMenuTree(branch);
   const adminNames = adminTree.flatMap((category) => category.items.map((i) => i.name));
   check(
     "แต่หลังร้านยังเห็นอยู่ (ไม่งั้นเปิดกลับไม่ได้)",
@@ -391,7 +391,7 @@ async function main() {
     throw new Error("สร้างกลุ่มไม่สำเร็จ");
   }
 
-  const savedGroup = await getModifierGroup(branch.id, group.id);
+  const savedGroup = await getModifierGroup(branch, group.id);
   check("ตัวเลือกถูกบันทึกครบ 3 อย่าง", savedGroup?.modifiers.length === 3);
   check(
     "ส่วนต่างราคาติดลบถูกเก็บเป็นค่าติดลบจริง",
@@ -410,7 +410,7 @@ async function main() {
     modifiers: keep.map((m) => ({ id: m.id, name: m.name, priceDeltaText: "0" })),
   });
 
-  const afterRemove = await getModifierGroup(branch.id, group.id);
+  const afterRemove = await getModifierGroup(branch, group.id);
   const removed = afterRemove?.modifiers.find((m) => m.name === "ไม่เอาเนื้อ");
   check("ตัวเลือกที่เอาออกถูกปิดขาย ไม่ได้ถูกลบ", removed !== undefined && removed.isAvailable === false);
 
@@ -418,13 +418,13 @@ async function main() {
   const linked = await setMenuItemModifierGroups(owner, item1.id, [group.id]);
   check("ผูกกลุ่มเข้ากับเมนูได้", linked.ok, linked.ok ? "" : linked.errorKey);
 
-  const forEdit = await getMenuItemForEdit(branch.id, item1.id);
+  const forEdit = await getMenuItemForEdit(branch, item1.id);
   check("อ่านกลับมาแล้วเห็นกลุ่มที่ผูกไว้", forEdit?.item?.modifierGroups.length === 1);
 
   const linkForeign = await setMenuItemModifierGroups(owner, item1.id, ["ไม่มีกลุ่มนี้"]);
   check("ผูกกลุ่มที่ไม่ได้อยู่ในสาขา => error", !linkForeign.ok);
 
-  const groupsList = await getModifierGroups(branch.id);
+  const groupsList = await getModifierGroups(branch);
   const listed = groupsList.find((g) => g.id === group.id);
   check("ลิสต์บอกว่ากลุ่มนี้ถูกใช้อยู่กี่เมนู", listed?._count.menuItems === 1);
 
@@ -460,7 +460,7 @@ async function main() {
     name: `${PREFIX} เมนู 2`,
     description: null,
     categoryId: categoryA.id,
-    stationId: null,
+    stationCode: null,
     imageUrl: null,
     basePriceText: "160",
   });
@@ -530,7 +530,12 @@ async function main() {
   check("เขียน AuditLog ตอนลบ (เก็บชื่อไว้ก่อนลบ)", auditDelete !== null);
 
   // ── 9. ข้ามสาขาไม่ได้ ────────────────────────────────────────────────
-  const otherBranchStaff: CurrentStaff = { ...owner, branchId: "ไม่มีสาขานี้" };
+  // เปลี่ยนทั้ง branchId และ branch — ขอบเขตเมนูอ่านจาก staff.branch (toActingStaff() ตั้งทั้งคู่เป็นร้านเดียวกันเสมอ)
+  const otherBranchStaff: CurrentStaff = {
+    ...owner,
+    branchId: "ไม่มีสาขานี้",
+    branch: { ...owner.branch, id: "ไม่มีสาขานี้" },
+  };
   const crossBranch = await setAvailability(otherBranchStaff, "category", categoryA.id, false);
   check("แก้ของสาขาอื่นไม่ได้", !crossBranch.ok, crossBranch.ok ? "" : crossBranch.errorKey);
 

@@ -109,7 +109,7 @@ export async function SalePointScreen({
 
   // ดึงเมนูเฉพาะตอนที่โต๊ะเปิดอยู่จริง — โต๊ะว่างแสดงแค่ฟอร์มเปิดโต๊ะ ไม่ต้อง query
   const menu = session
-    ? (await getCustomerMenu(staff.branchId)).filter((category) => category.items.length > 0)
+    ? (await getCustomerMenu(staff.branch)).filter((category) => category.items.length > 0)
     : [];
   const activeCategory = menu.find((category) => category.id === cat) ?? menu[0] ?? null;
 

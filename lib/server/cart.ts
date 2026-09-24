@@ -7,6 +7,7 @@ import type { OrderChannel } from "@/lib/generated/prisma/enums";
 import { REALTIME_EVENT_VERSION, type RealtimeEventType } from "@/lib/realtime-events";
 import { ORDER_TYPE_FOR_SALE_POINT } from "@/lib/sale-point";
 import { prisma } from "@/lib/server/db";
+import { resolveBranchMenuItem, type SellReason } from "@/lib/server/menu-resolve";
 import { syncOrderStatusFromItems } from "@/lib/server/order-progress";
 import { publishRealtimeEvent } from "@/lib/server/realtime";
 import type { MessageParams } from "@/lib/i18n/translate";
@@ -95,6 +96,20 @@ function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 }
 
+/**
+ * เหตุผลที่ขายไม่ได้ → ข้อความที่คนสั่งเข้าใจได้
+ *
+ * ของหมด/ร้านไม่ขาย/เชนหยุดขาย คือ "ตอนนี้ไม่มี" แบบเดียวกันในสายตาลูกค้า ·
+ * ร้านไม่มีราคา/ไม่มีครัวเป็นเรื่องที่ร้านตั้งค่าไม่ครบ จึงบอกให้เรียกพนักงาน
+ */
+const SELL_REASON_ERROR = {
+  chain_stopped: "error.item_unavailable",
+  not_offered: "error.item_unavailable",
+  sold_out: "error.item_unavailable",
+  no_price: "error.item_no_price",
+  no_station: "error.item_no_station",
+} as const satisfies Record<SellReason, MessageKey>;
+
 type AddToCartInput = {
   tableSessionId: string;
   branchId: string;
@@ -126,35 +141,32 @@ export async function addToCart(input: AddToCartInput): Promise<CartResult<undef
     return { ok: false, errorKey: "error.quantity_range_1_99" as const };
   }
 
-  const menuItem = await prisma.menuItem.findFirst({
-    where: {
-      id: input.menuItemId,
-      branchId: input.branchId,
-      isAvailable: true,
-      category: { isAvailable: true },
-    },
-    include: {
-      modifierGroups: {
-        where: { modifierGroup: { isActive: true } },
-        include: {
-          modifierGroup: {
-            include: { modifiers: { where: { isAvailable: true } } },
-          },
-        },
-      },
-    },
+  const branch = await prisma.branch.findUniqueOrThrow({
+    where: { id: input.branchId },
+    select: { id: true, tenantId: true, currency: true },
   });
+
+  // ราคา/สถานี/ขายได้ไหม ตัดสินที่ menu-resolve.ts ที่เดียว (เมนูกลางของเชน) — ไม่มีตัวเลขจาก client
+  const menuItem = await resolveBranchMenuItem(branch, input.menuItemId);
 
   if (!menuItem) {
     return { ok: false, errorKey: "error.item_unavailable" as const };
   }
 
+  if (!menuItem.sellable) {
+    return { ok: false, errorKey: SELL_REASON_ERROR[menuItem.reasons[0]] };
+  }
+
+  // ขายได้ ⇒ มีราคา (ไม่มีราคา = เหตุผล no_price ซึ่งถูกปฏิเสธไปแล้วข้างบน)
+  const unitPrice = menuItem.price!;
   const remaining = new Set(input.modifierIds);
   const chosen: { id: string; name: string; priceDelta: number }[] = [];
 
-  for (const link of menuItem.modifierGroups) {
-    const group = link.modifierGroup;
-    const picked = group.modifiers.filter((modifier) => remaining.has(modifier.id));
+  for (const group of menuItem.groups) {
+    // ตัวเลือกที่ร้านนี้ขายไม่ได้ (หมด/ไม่มีราคา) ถือเหมือนไม่มีอยู่ — ส่งมาก็ตกเป็น modifiers_mismatch
+    const picked = group.modifiers
+      .filter((modifier) => modifier.sellable && remaining.has(modifier.id))
+      .map((modifier) => ({ id: modifier.id, name: modifier.name, priceDelta: modifier.price! }));
 
     if (group.required && picked.length < Math.max(group.minSelect, 1)) {
       return { ok: false, errorKey: "error.modifier_group_required" as const, params: { group: group.name } };
@@ -231,10 +243,10 @@ export async function addToCart(input: AddToCartInput): Promise<CartResult<undef
             menuItemId: menuItem.id,
             stationId: menuItem.stationId,
             nameSnapshot: menuItem.name,
-            unitPriceSnapshot: menuItem.basePrice,
+            unitPriceSnapshot: unitPrice,
             modifierTotal,
             quantity,
-            lineTotal: lineTotalOf(menuItem.basePrice, modifierTotal, quantity),
+            lineTotal: lineTotalOf(unitPrice, modifierTotal, quantity),
             status: "DRAFT",
             note,
             modifiers: {

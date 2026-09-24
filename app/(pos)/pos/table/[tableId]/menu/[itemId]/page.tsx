@@ -47,7 +47,7 @@ export default async function PosMenuItemPage({
     redirect(`/pos/table/${tableId}`);
   }
 
-  const item = await getCustomerMenuItem(staff.branchId, itemId);
+  const item = await getCustomerMenuItem(staff.branch, itemId);
 
   if (!item) {
     notFound();

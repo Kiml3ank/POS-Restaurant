@@ -7,7 +7,7 @@ import { hashPin } from "../lib/server/pin";
 import { DOCUMENT_SERIES } from "../lib/receipt";
 
 /**
- * Seed สำหรับ dev — 1 เชน 2 สาขา (HQ มีเมนูครบ · Q7 ยังไม่มีเมนูจนถึงขั้นที่ 2 ของงานเชน)
+ * Seed สำหรับ dev — 1 เชน 2 สาขา (เมนูเป็นของเชน ทั้งสองร้านใช้ร่วมกัน · Q7 ไม่มีสถานี DESSERT จึงขายของหวานไม่ได้)
  * ให้บทที่ 6-9 มีข้อมูลจริงให้เรนเดอร์ตั้งแต่บรรทัดแรก
  *
  * ใช้ upsert ด้วย id คงที่ทุกจุด สั่ง `npm run db:seed` ซ้ำกี่รอบก็ได้ผลเหมือนเดิม
@@ -127,7 +127,7 @@ const MENU_ITEMS = [
   {
     id: "seed-item-krapao",
     categoryId: "seed-cat-rice",
-    stationId: "seed-station-hot",
+    stationCode: "HOT",
     name: "Cơm tấm sườn nướng",
     description: "Sườn heo nướng than, ăn kèm cơm tấm, đồ chua và nước mắm pha.",
     basePrice: 65_000,
@@ -137,7 +137,7 @@ const MENU_ITEMS = [
   {
     id: "seed-item-fried-rice",
     categoryId: "seed-cat-rice",
-    stationId: "seed-station-hot",
+    stationCode: "HOT",
     name: "Cơm chiên hải sản",
     description: "Cơm chiên với tôm, mực và trứng, thơm mùi hành phi.",
     basePrice: 85_000,
@@ -147,7 +147,7 @@ const MENU_ITEMS = [
   {
     id: "seed-item-chicken-fried-rice",
     categoryId: "seed-cat-rice",
-    stationId: "seed-station-hot",
+    stationCode: "HOT",
     name: "Cơm gà Hội An",
     description: "Cơm nấu nước luộc gà, gà xé trộn rau răm và hành tây.",
     basePrice: 65_000,
@@ -157,7 +157,7 @@ const MENU_ITEMS = [
   {
     id: "seed-item-garlic-pork-rice",
     categoryId: "seed-cat-rice",
-    stationId: "seed-station-hot",
+    stationCode: "HOT",
     name: "Cơm thịt kho trứng",
     description: "Thịt ba chỉ kho nước dừa với trứng vịt, ăn kèm dưa cải.",
     basePrice: 60_000,
@@ -167,7 +167,7 @@ const MENU_ITEMS = [
   {
     id: "seed-item-thai-omelette-rice",
     categoryId: "seed-cat-rice",
-    stationId: "seed-station-hot",
+    stationCode: "HOT",
     name: "Cơm chiên trứng",
     description: "Cơm chiên trứng đơn giản, hạt cơm tơi và thơm.",
     basePrice: 45_000,
@@ -177,7 +177,7 @@ const MENU_ITEMS = [
   {
     id: "seed-item-chicken-cashew",
     categoryId: "seed-cat-rice",
-    stationId: "seed-station-hot",
+    stationCode: "HOT",
     name: "Gà xào sả ớt",
     description: "Gà xào lửa lớn với sả và ớt, ăn kèm cơm trắng.",
     basePrice: 75_000,
@@ -187,7 +187,7 @@ const MENU_ITEMS = [
   {
     id: "seed-item-pad-thai-shrimp",
     categoryId: "seed-cat-rice",
-    stationId: "seed-station-hot",
+    stationCode: "HOT",
     name: "Mì xào hải sản",
     description: "Mì trứng xào giòn với tôm, mực và rau cải.",
     basePrice: 80_000,
@@ -197,7 +197,7 @@ const MENU_ITEMS = [
   {
     id: "seed-item-chicken-basil-fried-rice",
     categoryId: "seed-cat-rice",
-    stationId: "seed-station-hot",
+    stationCode: "HOT",
     name: "Cơm chiên Dương Châu",
     description: "Cơm chiên lạp xưởng, tôm, đậu Hà Lan và trứng.",
     basePrice: 60_000,
@@ -209,7 +209,7 @@ const MENU_ITEMS = [
   {
     id: "seed-item-tomyum",
     categoryId: "seed-cat-soup",
-    stationId: "seed-station-hot",
+    stationCode: "HOT",
     name: "Phở bò tái",
     description: "Bánh phở mềm, thịt bò tái chín trong nước dùng xương hầm tám tiếng.",
     basePrice: 65_000,
@@ -219,7 +219,7 @@ const MENU_ITEMS = [
   {
     id: "seed-item-clear-tomyum",
     categoryId: "seed-cat-soup",
-    stationId: "seed-station-hot",
+    stationCode: "HOT",
     name: "Phở gà",
     description: "Phở gà ta xé, nước dùng trong và thanh.",
     basePrice: 60_000,
@@ -229,7 +229,7 @@ const MENU_ITEMS = [
   {
     id: "seed-item-tom-kha-gai",
     categoryId: "seed-cat-soup",
-    stationId: "seed-station-hot",
+    stationCode: "HOT",
     name: "Bún bò Huế",
     description: "Bún sợi to, giò heo và bò trong nước dùng sả ớt đậm vị.",
     basePrice: 70_000,
@@ -239,7 +239,7 @@ const MENU_ITEMS = [
   {
     id: "seed-item-green-curry-chicken",
     categoryId: "seed-cat-soup",
-    stationId: "seed-station-hot",
+    stationCode: "HOT",
     name: "Bún chả Hà Nội",
     description: "Chả nướng than hoa, bún tươi, rau sống và nước chấm chua ngọt.",
     basePrice: 65_000,
@@ -249,7 +249,7 @@ const MENU_ITEMS = [
   {
     id: "seed-item-red-curry-chicken",
     categoryId: "seed-cat-soup",
-    stationId: "seed-station-hot",
+    stationCode: "HOT",
     name: "Cà ri gà",
     description: "Cà ri gà nước cốt dừa với khoai lang, ăn kèm bánh mì.",
     basePrice: 75_000,
@@ -261,7 +261,7 @@ const MENU_ITEMS = [
   {
     id: "seed-item-fried-spring-rolls",
     categoryId: "seed-cat-appetizer",
-    stationId: "seed-station-hot",
+    stationCode: "HOT",
     name: "Chả giò",
     description: "Chả giò chiên giòn nhân thịt, miến và mộc nhĩ.",
     basePrice: 45_000,
@@ -271,7 +271,7 @@ const MENU_ITEMS = [
   {
     id: "seed-item-chicken-wings",
     categoryId: "seed-cat-appetizer",
-    stationId: "seed-station-hot",
+    stationCode: "HOT",
     name: "Cánh gà chiên nước mắm",
     description: "Cánh gà chiên giòn áo nước mắm tỏi.",
     basePrice: 65_000,
@@ -281,7 +281,7 @@ const MENU_ITEMS = [
   {
     id: "seed-item-fried-tofu",
     categoryId: "seed-cat-appetizer",
-    stationId: "seed-station-hot",
+    stationCode: "HOT",
     name: "Gỏi cuốn tôm thịt",
     description: "Bánh tráng cuốn tôm, thịt, bún và rau thơm, chấm tương đậu phộng.",
     basePrice: 45_000,
@@ -291,7 +291,7 @@ const MENU_ITEMS = [
   {
     id: "seed-item-shrimp-cakes",
     categoryId: "seed-cat-appetizer",
-    stationId: "seed-station-hot",
+    stationCode: "HOT",
     name: "Chạo tôm",
     description: "Chả tôm quấn mía nướng thơm.",
     basePrice: 55_000,
@@ -301,7 +301,7 @@ const MENU_ITEMS = [
   {
     id: "seed-item-french-fries",
     categoryId: "seed-cat-appetizer",
-    stationId: "seed-station-hot",
+    stationCode: "HOT",
     name: "Khoai tây chiên",
     description: "Khoai tây chiên giòn, rắc muối.",
     basePrice: 35_000,
@@ -313,7 +313,7 @@ const MENU_ITEMS = [
   {
     id: "seed-item-thai-tea",
     categoryId: "seed-cat-drink",
-    stationId: "seed-station-bar",
+    stationCode: "BAR",
     name: "Cà phê sữa đá",
     description: "Cà phê phin pha với sữa đặc, rót trên đá.",
     basePrice: 29_000,
@@ -326,7 +326,7 @@ const MENU_ITEMS = [
     // ไม่ผูกสถานี = หยิบจากตู้เย็นหน้าร้านได้เลย ไม่ต้องขึ้นจอครัว
     // (นี่คือ "No Kitchen Station" ของสเปก — เป็น stationId: null ไม่ใช่แถวใน Station
     //  สร้างเป็นสถานีจริงเมื่อไหร่ น้ำขวดจะไปโผล่บนจอครัวแล้วค้างอยู่ตรงนั้น)
-    stationId: null,
+    stationCode: null,
     name: "Nước suối",
     description: null,
     basePrice: 15_000,
@@ -336,7 +336,7 @@ const MENU_ITEMS = [
   {
     id: "seed-item-thai-green-tea",
     categoryId: "seed-cat-drink",
-    stationId: "seed-station-bar",
+    stationCode: "BAR",
     name: "Trà đào cam sả",
     description: "Trà đen ủ lạnh với đào miếng, cam tươi và sả.",
     basePrice: 45_000,
@@ -346,7 +346,7 @@ const MENU_ITEMS = [
   {
     id: "seed-item-iced-coffee",
     categoryId: "seed-cat-drink",
-    stationId: "seed-station-bar",
+    stationCode: "BAR",
     name: "Cà phê đen đá",
     description: "Cà phê phin nguyên chất, đậm và thơm.",
     basePrice: 25_000,
@@ -356,7 +356,7 @@ const MENU_ITEMS = [
   {
     id: "seed-item-lemon-tea",
     categoryId: "seed-cat-drink",
-    stationId: "seed-station-bar",
+    stationCode: "BAR",
     name: "Trà chanh",
     description: "Trà xanh pha chanh tươi, mát lạnh.",
     basePrice: 25_000,
@@ -366,7 +366,7 @@ const MENU_ITEMS = [
   {
     id: "seed-item-lime-soda",
     categoryId: "seed-cat-drink",
-    stationId: "seed-station-bar",
+    stationCode: "BAR",
     name: "Soda chanh",
     description: "Soda chanh tươi với lá bạc hà.",
     basePrice: 35_000,
@@ -376,7 +376,7 @@ const MENU_ITEMS = [
   {
     id: "seed-item-coke",
     categoryId: "seed-cat-drink",
-    stationId: "seed-station-bar",
+    stationCode: "BAR",
     name: "Coca-Cola",
     description: null,
     basePrice: 25_000,
@@ -386,7 +386,7 @@ const MENU_ITEMS = [
   {
     id: "seed-item-orange-juice",
     categoryId: "seed-cat-drink",
-    stationId: "seed-station-bar",
+    stationCode: "BAR",
     name: "Nước cam ép",
     description: "Cam sành ép tươi mỗi ngày.",
     basePrice: 40_000,
@@ -398,7 +398,7 @@ const MENU_ITEMS = [
   {
     id: "seed-item-bingsu",
     categoryId: "seed-cat-dessert",
-    stationId: "seed-station-dessert",
+    stationCode: "DESSERT",
     name: "Chè ba màu",
     description: "Đậu xanh, đậu đỏ, thạch lá dứa và nước cốt dừa trên đá bào.",
     basePrice: 35_000,
@@ -408,7 +408,7 @@ const MENU_ITEMS = [
   {
     id: "seed-item-mango-sticky-rice",
     categoryId: "seed-cat-dessert",
-    stationId: "seed-station-dessert",
+    stationCode: "DESSERT",
     name: "Chè khúc bạch",
     description: "Khúc bạch sữa hạnh nhân với nhãn và vải, nước đường thanh.",
     basePrice: 40_000,
@@ -418,7 +418,7 @@ const MENU_ITEMS = [
   {
     id: "seed-item-coconut-ice-cream",
     categoryId: "seed-cat-dessert",
-    stationId: "seed-station-dessert",
+    stationCode: "DESSERT",
     name: "Kem dừa",
     description: "Kem dừa mát lạnh phục vụ trong trái dừa.",
     basePrice: 35_000,
@@ -428,7 +428,7 @@ const MENU_ITEMS = [
   {
     id: "seed-item-thai-tea-toast",
     categoryId: "seed-cat-dessert",
-    stationId: "seed-station-dessert",
+    stationCode: "DESSERT",
     name: "Bánh flan",
     description: "Bánh flan trứng sữa với lớp caramel và cà phê.",
     basePrice: 25_000,
@@ -438,7 +438,7 @@ const MENU_ITEMS = [
   {
     id: "seed-item-banana-roti",
     categoryId: "seed-cat-dessert",
-    stationId: "seed-station-dessert",
+    stationCode: "DESSERT",
     name: "Chuối nướng nước cốt dừa",
     description: "Chuối nếp nướng, rưới nước cốt dừa và đậu phộng rang.",
     basePrice: 35_000,
@@ -513,7 +513,7 @@ const TENANT_SLUG = "sen-vang";
  * มีไว้ให้ทุกเส้นทางที่ "ต้องแยกสาขา" ถูกทดสอบจริง — ก่อนก้อนนี้เคส `otherBranch`
  * ใน smoke สามชุดข้ามไปเงียบ ๆ ตลอด เพราะฐาน dev มีสาขาเดียว
  *
- * **ยังไม่มีเมนู** โดยตั้งใจ — ขั้นที่ 2 (เมนูกลางของเชน) จะเป็นคนเติม
+ * ใช้เมนูกลางของเชน · **ไม่มีสถานี DESSERT โดยตั้งใจ** — ของหวานจึงขายไม่ได้ที่ Q7 (โชว์กฎ no_station ของ menu-resolve.ts)
  * ชื่อโต๊ะ C1-C3 ไม่ชนกับ A1-B2 ของ HQ และรหัสพนักงาน 1xx ไม่ชนกับ 00x (ไม่ซ้ำทั้งเชน)
  */
 const SECOND_BRANCH = {
@@ -543,6 +543,8 @@ async function main() {
     create: {
       id: "seed-tenant",
       slug: TENANT_SLUG,
+      // ราคาเมนูเชนเป็นดอง (ร้านแรก HQ เป็น VND) — ไม่อยู่ใน update: ห้ามเปลี่ยนสกุลของราคาที่มีอยู่แล้ว
+      menuCurrency: "VND",
       name: SELLER.tenantName,
       taxId: SELLER.taxId,
     },
@@ -602,8 +604,9 @@ async function main() {
   for (const category of CATEGORIES) {
     await prisma.menuCategory.upsert({
       where: { id: category.id },
-      update: { name: category.name, sortOrder: category.sortOrder },
-      create: { ...category, branchId: branch.id },
+      update: { name: category.name, sortOrder: category.sortOrder, branchId: null },
+      // เมนูทั้งหมดเป็นของเชน (branchId: null) — ทุกร้านในเชนใช้ร่วมกัน (spec เมนูกลางของเชน)
+      create: { ...category, tenantId: tenant.id, branchId: null },
     });
   }
 
@@ -612,18 +615,19 @@ async function main() {
 
     await prisma.modifierGroup.upsert({
       where: { id: groupData.id },
-      update: groupData,
-      create: { ...groupData, branchId: branch.id },
+      update: { ...groupData, branchId: null },
+      create: { ...groupData, tenantId: tenant.id, branchId: null },
     });
 
     for (const [index, modifier] of modifiers.entries()) {
       await prisma.modifier.upsert({
         where: { id: modifier.id },
-        update: { name: modifier.name, priceDelta: modifier.priceDelta, sortOrder: index },
+        update: { name: modifier.name, priceDelta: modifier.priceDelta, sortOrder: index, branchId: null },
         create: {
           ...modifier,
           sortOrder: index,
-          branchId: branch.id,
+          tenantId: tenant.id,
+          branchId: null,
           modifierGroupId: groupData.id,
         },
       });
@@ -641,9 +645,10 @@ async function main() {
         basePrice: itemData.basePrice,
         sortOrder: itemData.sortOrder,
         categoryId: itemData.categoryId,
-        stationId: itemData.stationId,
+        stationCode: itemData.stationCode,
+        branchId: null,
       },
-      create: { ...itemData, branchId: branch.id },
+      create: { ...itemData, tenantId: tenant.id, branchId: null },
     });
 
     for (const [index, modifierGroupId] of groupIds.entries()) {
@@ -760,7 +765,7 @@ async function main() {
       `  ลองเปิดหน้าลูกค้าที่ /t/${TABLES[0].tableCode}`,
       `  PIN พนักงาน dev: ${STAFF.map((s) => `${s.code}=${s.pin}`).join(" ")}`,
       `  เชน ${TENANT_SLUG} · สาขาที่สอง ${second.code} (${second.id}) tables=${SECOND_BRANCH.tables.length} ` +
-        `staff=${SECOND_BRANCH.staff.map((s) => `${s.code}=${s.pin}`).join(" ")} · ยังไม่มีเมนู`,
+        `staff=${SECOND_BRANCH.staff.map((s) => `${s.code}=${s.pin}`).join(" ")} · ใช้เมนูกลางของเชน (ไม่มีของหวาน — ไม่มีสถานี DESSERT)`,
     ].join("\n"),
   );
 

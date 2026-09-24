@@ -10,6 +10,8 @@ import { branchTodayRangeUtc } from "@/lib/server/branch-time";
 import { clientIp } from "@/lib/server/client-ip";
 import { paidTodayWhere } from "@/lib/server/dashboard";
 import { prisma } from "@/lib/server/db";
+import { resolveBranchMenu } from "@/lib/server/menu-resolve";
+import type { MenuBranch } from "@/lib/server/menu-scope";
 import { invalidTimezone } from "@/lib/server/settings";
 import type { CurrentStaff } from "@/lib/server/staff-session";
 import { SESSION_REVOKE_REASONS, createStaffSession } from "@/lib/server/staff-session-store";
@@ -66,7 +68,9 @@ export async function getChainOverview(actor: CurrentStaff) {
         prisma.tableSession.count({ where: { branchId: branch.id, status: "OPEN" } }),
         prisma.shift.count({ where: { branchId: branch.id, status: "OPEN" } }),
         prisma.restaurantTable.count({ where: { branchId: branch.id, isActive: true } }),
-        prisma.menuItem.count({ where: { branchId: branch.id } }),
+        // นับเมนูที่ "ขายได้จริง" ในร้านนั้น (เมนูเชน + ของร้าน · ไม่นับของหมด/ไม่มีครัว/ไม่มีราคา)
+        // ไม่ใช่จำนวนแถว — เมนูเชนแถวเดียวถูกใช้ทุกร้าน (เมนูกลางของเชน §6)
+        countSellableItems({ id: branch.id, tenantId: actor.tenantId, currency: branch.currency }),
         prisma.staff.count({ where: { branchId: branch.id, isActive: true } }),
       ]);
 
@@ -263,4 +267,14 @@ export async function switchActingBranch(
   });
 
   return { ok: true as const, session, branch: target };
+}
+
+/** จำนวนเมนูที่ร้านนี้ขายได้จริงตอนนี้ — ตัดสินด้วย menu-resolve.ts ตัวเดียวกับหน้าลูกค้า */
+async function countSellableItems(branch: MenuBranch): Promise<number> {
+  const categories = await resolveBranchMenu(branch);
+
+  return categories.reduce(
+    (sum, category) => sum + category.items.filter((item) => item.sellable).length,
+    0,
+  );
 }

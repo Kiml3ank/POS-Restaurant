@@ -28,11 +28,14 @@
 - `Staff.tenantId` ซ้ำกับ `branch.tenantId` โดยตั้งใจ (unique ข้ามตารางไม่ได้) — ตัวสร้างพนักงานต้องตั้งจากสาขาเดียวกันเสมอ
 - **นโยบาย `onDelete`:** Cascade เฉพาะสายเจ้าของที่ไม่มีเงินผูก · Restrict ทุกจุดที่ชนประวัติบิล (เมนูที่เคยถูกสั่งใช้
   `isAvailable=false` แทนการลบ) · SetNull เฉพาะ attribution · **⚠ `TableSession.tableId` เป็น Cascade** — ลบโต๊ะต้องนับรอบเอง
+- **ตารางเมนูสี่ตาราง: `branchId = null` = ของเชน** · `MenuItem.stationCode` (รหัส ไม่ใช่ FK — สถานีเป็นของร้าน) ·
+  `Tenant.menuCurrency` = สกุลของราคาเชน · ค่าตั้งต่อร้านอยู่ใน `menu_item_branch_settings` / `modifier_branch_settings` (Cascade ได้ ไม่มีเงินผูก)
 - `AuditLog` เขียนอย่างเดียว · `StaffSession` คือตัวตัดสินว่า session ใช้ได้ (cookie เก็บแค่ `jti`)
 
 ## seed (`prisma/seed.ts`)
 
 - upsert ตาม id ตายตัว สั่งซ้ำได้ · hash PIN ด้วย `hashPin()` จาก `lib/server/pin.ts` (รันผ่าน tsx react-server)
 - เชน `sen-vang` · สาขา `HQ` + `Q7` · แถว `DocumentCounter` ทุกชุดใน `DOCUMENT_SERIES` (ขาดแล้วรับเงินครั้งแรกล้ม)
-- `sortOrder` ของตัวเลือกมาจากลำดับในอาร์เรย์ — **ตัวเลือกใหม่ต่อท้ายเสมอ** · "ไม่มีสถานีครัว" = `stationId = null` ไม่ใช่แถว
+- `sortOrder` ของตัวเลือกมาจากลำดับในอาร์เรย์ — **ตัวเลือกใหม่ต่อท้ายเสมอ** · "ไม่มีสถานีครัว" = `stationCode = null` ไม่ใช่แถว
+- **เมนูใน seed เป็นของเชน** (`branchId: null` · `tenantId`) · `Tenant.menuCurrency = VND` · Q7 ไม่มีสถานี DESSERT โดยตั้งใจ (ของหวานขายไม่ได้ที่ Q7)
 - ข้อมูลเมนูเป็นภาษาเวียดนาม · บิลเก่าไม่กระทบเพราะเก็บ `nameSnapshot`

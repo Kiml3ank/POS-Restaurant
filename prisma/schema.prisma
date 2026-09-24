@@ -193,9 +193,18 @@ model Tenant {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  /// สกุลของราคาเมนูเชน (basePrice/priceDelta ของแถวที่ branchId = null) — spec เมนูกลางของเชน §3.4
+  ///
+  /// ร้านที่สกุลไม่ตรงกับค่านี้ใช้ราคาเชนไม่ได้ ต้องตั้งราคาของร้านเอง (ไม่แปลงอัตราแลกเปลี่ยน)
+  menuCurrency Currency
+
   branches       Branch[]
   staff          Staff[]
   loginThrottles StaffLoginThrottle[]
+  menuCategories MenuCategory[]
+  menuItems      MenuItem[]
+  modifierGroups ModifierGroup[]
+  modifiers      Modifier[]
 
   @@map("tenants")
 }
@@ -252,6 +261,8 @@ model Branch {
   menuItems        MenuItem[]
   modifierGroups   ModifierGroup[]
   modifiers        Modifier[]
+  menuItemSettings MenuItemBranchSetting[]
+  modifierSettings ModifierBranchSetting[]
   tables           RestaurantTable[]
   tableSessions    TableSession[]
   orders           Order[]
@@ -288,7 +299,6 @@ model Station {
   updatedAt DateTime @updatedAt
 
   branch     Branch      @relation(fields: [branchId], references: [id], onDelete: Cascade)
-  menuItems  MenuItem[]
   orderItems OrderItem[]
 
   @@unique([branchId, code])
@@ -297,9 +307,13 @@ model Station {
 }
 
 /// หมวดเมนู เช่น "ต้ม" "ผัด" "เครื่องดื่ม"
+///
+/// **เจ้าของแถว** (ใช้กับสี่ตารางเมนู): `branchId = null` = ของเชน ทุกร้านในเชนเห็น ·
+/// มีค่า = ของร้านนั้นร้านเดียว — อ่านผ่าน `menuScopeFor()` ใน lib/server/menu-scope.ts เท่านั้น
 model MenuCategory {
-  id       String @id @default(cuid())
-  branchId String
+  id       String  @id @default(cuid())
+  tenantId String
+  branchId String?
   name     String
 
   sortOrder   Int      @default(0)
@@ -309,20 +323,25 @@ model MenuCategory {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  branch Branch     @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  tenant Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch Branch?    @relation(fields: [branchId], references: [id], onDelete: Cascade)
   items  MenuItem[]
 
-  @@index([branchId, sortOrder])
+  @@index([tenantId, branchId, sortOrder])
   @@map("menu_categories")
 }
 
 /// สินค้าที่สั่งได้เป็นชิ้นเดียว — ราคาเริ่มต้นก่อนบวกส่วนต่างจาก Modifier
 model MenuItem {
-  id         String  @id @default(cuid())
-  branchId   String
-  categoryId String
-  /// สถานีที่ต้องทำเมนูนี้ — null = ไม่ต้องผ่านครัว (เช่น น้ำเปล่าขวดที่หยิบเอง)
-  stationId  String?
+  id          String  @id @default(cuid())
+  tenantId    String
+  branchId    String?
+  categoryId  String
+  /// รหัสสถานีที่ต้องทำเมนูนี้ ("HOT"/"BAR") — null = ไม่ต้องผ่านครัว (เช่น น้ำเปล่าขวดที่หยิบเอง)
+  ///
+  /// เป็นรหัสไม่ใช่ FK เพราะสถานีเป็นของร้าน แต่เมนูเป็นของเชน — ตอนสั่งหาสถานีของร้านนั้นด้วยรหัส
+  /// แล้ว snapshot ลง OrderItem.stationId · ร้านที่ไม่มีสถานีรหัสนี้ขายเมนูนี้ไม่ได้ (menu-resolve.ts)
+  stationCode String?
 
   name        String
   description String?
@@ -336,23 +355,24 @@ model MenuItem {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  branch         Branch                  @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  tenant         Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch         Branch?                 @relation(fields: [branchId], references: [id], onDelete: Cascade)
   category       MenuCategory            @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  station        Station?                @relation(fields: [stationId], references: [id], onDelete: SetNull)
   modifierGroups MenuItemModifierGroup[]
   orderItems     OrderItem[]
+  branchSettings MenuItemBranchSetting[]
 
-  @@index([branchId, categoryId, sortOrder])
-  @@index([categoryId])
-  @@index([stationId])
+  @@index([tenantId, branchId])
+  @@index([categoryId, sortOrder])
   @@map("menu_items")
 }
 
 /// กลุ่มตัวเลือก เช่น "ขนาด" "ระดับความเผ็ด" "ท็อปปิ้ง"
 /// กฎการเลือกอยู่ที่นี่ ไม่ได้ hardcode ไว้ในโค้ดหน้าเมนู
 model ModifierGroup {
-  id       String @id @default(cuid())
-  branchId String
+  id       String  @id @default(cuid())
+  tenantId String
+  branchId String?
   name     String
 
   /// true = ลูกค้าต้องเลือกก่อนใส่ตะกร้าได้ (เช่น ขนาดแก้ว)
@@ -366,18 +386,21 @@ model ModifierGroup {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  branch    Branch                  @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  tenant    Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch    Branch?                 @relation(fields: [branchId], references: [id], onDelete: Cascade)
   modifiers Modifier[]
   menuItems MenuItemModifierGroup[]
 
-  @@index([branchId])
+  @@index([tenantId, branchId])
   @@map("modifier_groups")
 }
 
 /// ตัวเลือกย่อยในกลุ่ม เช่น "แก้วใหญ่ +10 บาท", "เผ็ดน้อย +0"
 model Modifier {
-  id              String @id @default(cuid())
-  branchId        String
+  id              String  @id @default(cuid())
+  tenantId        String
+  /// เจ้าของเดียวกับ ModifierGroup ของมันเสมอ
+  branchId        String?
   modifierGroupId String
   name            String
 
@@ -389,17 +412,59 @@ model Modifier {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  branch     Branch              @relation(fields: [branchId], references: [id], onDelete: Cascade)
-  group      ModifierGroup       @relation(fields: [modifierGroupId], references: [id], onDelete: Cascade)
-  orderItems OrderItemModifier[]
+  tenant         Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch         Branch?                 @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  group          ModifierGroup           @relation(fields: [modifierGroupId], references: [id], onDelete: Cascade)
+  orderItems     OrderItemModifier[]
+  branchSettings ModifierBranchSetting[]
 
-  @@index([branchId])
+  @@index([tenantId, branchId])
   @@index([modifierGroupId, sortOrder])
   @@map("modifiers")
 }
 
 /// ตาราง join ระหว่างเมนูกับกลุ่มตัวเลือก — many-to-many เพื่อให้กลุ่มเดียวกัน
 /// (เช่น "ระดับความหวาน") ผูกกับหลายเมนูได้โดยไม่ต้องสร้างซ้ำทุกเมนู
+/// ค่าตั้งของเมนูเชน "ต่อร้าน" — ไม่มีแถว = เปิดขาย · ไม่หมด · ใช้ราคาเชน (spec เมนูกลางของเชน §3.2)
+///
+/// ใช้กับเมนูของเชนเท่านั้น (เมนูของร้านใช้คอลัมน์ของตัวเอง) · Cascade ได้เพราะไม่มีเงินผูก —
+/// ราคาที่เคยขายอยู่ใน OrderItem.unitPriceSnapshot แล้ว
+model MenuItemBranchSetting {
+  menuItemId String
+  branchId   String
+  /// ร้านนี้ขายเมนูนี้ไหม
+  offered    Boolean  @default(true)
+  /// ของหมดที่ร้านนี้ — ของหมดที่ร้านหนึ่งต้องไม่หายจากทุกร้าน
+  soldOut    Boolean  @default(false)
+  /// ราคาของร้าน หน่วยย่อยของสกุลร้าน · null = ใช้ราคาเชน
+  price      Int?
+  updatedAt  DateTime @updatedAt
+
+  menuItem MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  branch   Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@id([menuItemId, branchId])
+  @@index([branchId])
+  @@map("menu_item_branch_settings")
+}
+
+/// ค่าตั้งของตัวเลือกเชน "ต่อร้าน" — กติกาเดียวกับ MenuItemBranchSetting
+model ModifierBranchSetting {
+  modifierId String
+  branchId   String
+  soldOut    Boolean  @default(false)
+  /// ส่วนต่างราคาของร้าน (ติดลบได้เหมือน priceDelta) · null = ใช้ของเชน
+  price      Int?
+  updatedAt  DateTime @updatedAt
+
+  modifier Modifier @relation(fields: [modifierId], references: [id], onDelete: Cascade)
+  branch   Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@id([modifierId, branchId])
+  @@index([branchId])
+  @@map("modifier_branch_settings")
+}
+
 model MenuItemModifierGroup {
   menuItemId      String
   modifierGroupId String

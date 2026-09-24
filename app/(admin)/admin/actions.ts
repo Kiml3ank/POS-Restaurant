@@ -11,7 +11,10 @@ import {
   deleteMenuEntity,
   moveSortOrder,
   setAvailability,
+  setChainStopped,
+  setMenuItemBranchSetting,
   setMenuItemModifierGroups,
+  setModifierBranchPrice,
   upsertCategory,
   upsertMenuItem,
   upsertModifierGroup,
@@ -164,6 +167,7 @@ export async function saveCategoryAction(
   const result = await upsertCategory(staff, {
     id: optionalText(formData.get("id")),
     name: String(formData.get("name") ?? ""),
+    owner: ownerFromForm(formData),
   });
 
   if (!result.ok) {
@@ -188,7 +192,8 @@ export async function saveMenuItemAction(
     name: String(formData.get("name") ?? ""),
     description: optionalText(formData.get("description")),
     categoryId: String(formData.get("categoryId") ?? ""),
-    stationId: optionalText(formData.get("stationId")),
+    stationCode: optionalText(formData.get("stationCode")),
+    owner: ownerFromForm(formData),
     imageUrl: optionalText(formData.get("imageUrl")),
     /**
      * ส่งมาเป็นข้อความที่พนักงานพิมพ์ ("120" หรือ "120.50") ไม่ใช่จำนวนเต็มหน่วยย่อย
@@ -259,6 +264,7 @@ export async function saveModifierGroupAction(
       name: String(name),
       priceDeltaText: String(formData.getAll("modifierPrice")[index] ?? "0"),
     })),
+    owner: ownerFromForm(formData),
   });
 
   if (!result.ok) {
@@ -266,6 +272,86 @@ export async function saveModifierGroupAction(
   }
 
   redirect("/admin/modifiers");
+}
+
+/** ค่าตั้ง "ของร้านนี้" ของเมนูเชน — ขายไหม · ราคาของร้าน (ว่าง = ใช้ราคาเชน) */
+export async function saveMenuItemBranchSettingAction(
+  _prevState: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const staff = await requireAdminStaff();
+
+  if (!staff) {
+    return NOT_SIGNED_IN;
+  }
+
+  const result = await setMenuItemBranchSetting(staff, String(formData.get("menuItemId") ?? ""), {
+    offered: formData.get("offered") === "on",
+    // ข้อความที่คนพิมพ์ — server แปลงเป็นจำนวนเต็มด้วยสกุลของร้านเอง
+    priceText: String(formData.get("price") ?? ""),
+  });
+
+  if (!result.ok) {
+    return formError(result);
+  }
+
+  refresh();
+
+  return { status: "success", messageKey: "msg.saved" };
+}
+
+/** ราคาของร้านให้ตัวเลือกของเชนหนึ่งตัว (ว่าง = ใช้ของเชน) */
+export async function saveModifierBranchPriceAction(
+  _prevState: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const staff = await requireAdminStaff();
+
+  if (!staff) {
+    return NOT_SIGNED_IN;
+  }
+
+  const result = await setModifierBranchPrice(
+    staff,
+    String(formData.get("modifierId") ?? ""),
+    String(formData.get("price") ?? ""),
+  );
+
+  if (!result.ok) {
+    return formError(result);
+  }
+
+  refresh();
+
+  return { status: "success", messageKey: "msg.saved" };
+}
+
+/** เจ้าของเชนหยุดขาย/ขายต่อ เมนูของเชน "ทุกร้าน" (คนละเรื่องกับของหมดของร้าน) */
+export async function setChainStoppedAction(
+  _prevState: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const staff = await requireAdminStaff();
+
+  if (!staff) {
+    return NOT_SIGNED_IN;
+  }
+
+  const entity = formData.get("entity") === "modifier" ? "modifier" : "menuItem";
+  const result = await setChainStopped(
+    staff,
+    entity,
+    String(formData.get("id") ?? ""),
+    formData.get("stopped") === "true",
+  );
+
+  if (!result.ok) {
+    return formError(result);
+  }
+
+  refresh();
+
+  return { status: "success", messageKey: "msg.saved" };
 }
 
 /** ลบจริง — ทำได้เฉพาะของที่ยังไม่เคยถูกสั่ง/ยังไม่ถูกใช้ (ดูกฎใน menu-admin.ts) */
@@ -290,6 +376,14 @@ export async function deleteEntityAction(
 }
 
 /** ช่องที่เว้นว่างไว้ต้องเป็น null ไม่ใช่สตริงว่าง — คอลัมน์พวกนี้เป็น nullable ใน DB */
+/**
+ * เจ้าของของแถวที่กำลังสร้าง (เมนูกลางของเชน) — รับจากฟอร์มได้เพราะฟังก์ชันใน menu-admin.ts
+ * ตรวจสิทธิ์ตามเจ้าของเอง (ของเชน = เจ้าของเชนเท่านั้น) และใช้แค่ตอนสร้าง · แก้ของเดิมอ่านจากแถว
+ */
+function ownerFromForm(formData: FormData): "chain" | "branch" {
+  return formData.get("owner") === "chain" ? "chain" : "branch";
+}
+
 function optionalText(value: FormDataEntryValue | null | undefined): string | null {
   const text = value === null || value === undefined ? "" : String(value).trim();
   return text === "" ? null : text;

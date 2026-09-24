@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
-import { canAccessScreen, canEditMenu } from "@/lib/rbac";
+import { canAccessScreen, canEditChainMenu, canEditMenu } from "@/lib/rbac";
+import { prisma } from "@/lib/server/db";
 import { getT } from "@/lib/server/locale";
 import { getModifierGroup } from "@/lib/server/menu-admin";
 import { getCurrentStaff } from "@/lib/server/staff-session";
 
-import { DeleteButton, ModifierGroupForm } from "../../_components/menu-forms";
+import { DeleteButton, ModifierBranchPriceForm, ModifierGroupForm } from "../../_components/menu-forms";
 
 /**
  * ฟอร์มกลุ่มตัวเลือก — route เดียวทั้งสร้างใหม่และแก้ของเดิม (`[id] === "new"`)
@@ -18,8 +19,10 @@ import { DeleteButton, ModifierGroupForm } from "../../_components/menu-forms";
  */
 export default async function AdminModifierGroupPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ owner?: string }>;
 }) {
   const { t } = await getT();
   const staff = await getCurrentStaff("admin");
@@ -34,11 +37,23 @@ export default async function AdminModifierGroupPage({
 
   const { id } = await params;
   const isNew = id === "new";
-  const group = isNew ? null : await getModifierGroup(staff.branchId, id);
+  const group = isNew ? null : await getModifierGroup(staff.branch, id);
 
   if (!isNew && !group) {
     notFound();
   }
+
+  const newOwner = (await searchParams).owner === "chain" && canEditChainMenu(staff.role) ? "chain" : "branch";
+  const owner = group?.owner ?? newOwner;
+  // กลุ่มของเชน: เจ้าของเชนแก้ได้ · คนอื่นเห็นอ่านอย่างเดียว + ตั้งราคาของร้านได้
+  const canEditGroup = owner === "branch" || canEditChainMenu(staff.role);
+  const tenant = await prisma.tenant.findUniqueOrThrow({
+    where: { id: staff.branch.tenantId },
+    select: { menuCurrency: true },
+  });
+  // ราคาในฟอร์มกลุ่มอยู่ในสกุลของเจ้าของแถว (ของเชน = สกุลเชน)
+  const formCurrency = owner === "chain" ? tenant.menuCurrency : staff.branch.currency;
+  const sameCurrency = tenant.menuCurrency === staff.branch.currency;
 
   return (
     <main className="min-h-0 flex-1 overflow-auto p-4 lg:p-6">
@@ -52,11 +67,38 @@ export default async function AdminModifierGroupPage({
           </Link>
         </div>
 
-        <div className="panel p-4 sm:p-5">
-          <ModifierGroupForm group={group} currency={staff.branch.currency} />
-        </div>
+        {canEditGroup ? (
+          <div className="panel p-4 sm:p-5">
+            <ModifierGroupForm group={group} currency={formCurrency} owner={newOwner} />
+          </div>
+        ) : (
+          <div className="panel flex flex-col gap-2 p-4 sm:p-5">
+            <span className="tag tag-neutral self-start">{t("admin.menu.ownerChain")}</span>
+            <span className="display text-[17px]">{group?.name}</span>
+            <p className="kicker">{t("admin.item.chainReadOnly")}</p>
+          </div>
+        )}
 
-        {group ? (
+        {/* ราคาของร้านนี้ — มีเฉพาะกลุ่มของเชน (ของร้านแก้ราคาในฟอร์มข้างบนได้เลย) */}
+        {group && group.owner === "chain" ? (
+          <div className="panel flex flex-col gap-3 p-4 sm:p-5">
+            <span className="kicker">{t("admin.modifier.branchPrices")}</span>
+            {group.modifiers
+              .filter((modifier) => modifier.isAvailable)
+              .map((modifier) => (
+                <ModifierBranchPriceForm
+                  key={modifier.id}
+                  modifierId={modifier.id}
+                  name={modifier.name}
+                  price={modifier.branchSettings[0]?.price ?? null}
+                  chainPrice={sameCurrency || modifier.priceDelta === 0 ? modifier.priceDelta : null}
+                  currency={staff.branch.currency}
+                />
+              ))}
+          </div>
+        ) : null}
+
+        {group && canEditGroup ? (
           <div className="panel flex flex-col gap-3 p-4 sm:p-5">
             <span className="kicker">{t("admin.mod.deleteTitle")}</span>
             <p className="text-[14px] text-[var(--color-neutral-700)]">{t("admin.mod.deleteHint")}</p>
