@@ -234,6 +234,15 @@ async function main() {
     .map(([key]) => key);
   check("ไม่มีเลขบทของ e-book เหลือในข้อความ", chapterWord.length === 0, chapterWord.join(", "));
 
+  /**
+   * สถานี/จอทำอาหารเรียกให้กว้างกว่า "ครัว" (feedback อาจารย์ ขั้นที่ 3) — ร้านชานม/เบเกอรี่ไม่มี "bếp"
+   * ชื่อสถานีที่ร้านตั้งเอง ("Bếp nóng") เป็นข้อมูล ไม่อยู่ในพจนานุกรม จึงไม่โดนกฎนี้
+   */
+  const kitchenVi = viKeys.filter((key) => /bếp/i.test(viRecord[key]));
+  check("vi: ไม่มีคำว่า bếp (ใช้ chế biến)", kitchenVi.length === 0, `${kitchenVi.length} คีย์`);
+  const kitchenEn = enKeys.filter((key) => /kitchen/i.test(enRecord[key]));
+  check("en: ไม่มีคำว่า kitchen (ใช้ prep)", kitchenEn.length === 0, `${kitchenEn.length} คีย์`);
+
   console.log(`\nรวม ${passed + failed} เคส — PASS ${passed} · FAIL ${failed}\n`);
 }
 

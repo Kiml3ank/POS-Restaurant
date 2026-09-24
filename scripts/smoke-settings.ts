@@ -130,26 +130,26 @@ async function main() {
 
     console.log("\n── 4. บิลที่ปิดไปแล้วต้องไม่ขยับตามอัตราใหม่ ────────────────────\n");
 
-    const table = await prisma.restaurantTable.findFirstOrThrow({
+    const table = await prisma.salePoint.findFirstOrThrow({
       where: { tableCode: TABLE_CODE },
       include: { branch: true },
     });
 
     // ล้างของค้างจากรอบก่อน ตามลำดับ ออร์เดอร์ → ใบเสร็จ → การรับเงิน → รอบโต๊ะ
-    const stale = await prisma.tableSession.findMany({ where: { tableId: table.id } });
+    const stale = await prisma.serviceSession.findMany({ where: { salePointId: table.id } });
     for (const session of stale) {
-      await prisma.order.deleteMany({ where: { tableSessionId: session.id } });
-      const payments = await prisma.payment.findMany({ where: { tableSessionId: session.id } });
+      await prisma.order.deleteMany({ where: { serviceSessionId: session.id } });
+      const payments = await prisma.payment.findMany({ where: { serviceSessionId: session.id } });
       await prisma.receipt.deleteMany({ where: { paymentId: { in: payments.map((p) => p.id) } } });
-      await prisma.payment.deleteMany({ where: { tableSessionId: session.id } });
+      await prisma.payment.deleteMany({ where: { serviceSessionId: session.id } });
     }
-    await prisma.tableSession.deleteMany({ where: { tableId: table.id } });
+    await prisma.serviceSession.deleteMany({ where: { salePointId: table.id } });
 
     const opened = await openTableByStaff(owner, table.id, 2);
     if (!opened.ok) throw new Error(opened.errorKey);
 
     const added = await addToCart({
-      tableSessionId: opened.session.id,
+      serviceSessionId: opened.session.id,
       branchId,
       tableId: table.id,
       timezone: table.branch.timezone,
@@ -206,7 +206,7 @@ async function main() {
     const opened2 = await openTableByStaff(owner, table.id, 2);
     if (!opened2.ok) throw new Error(opened2.errorKey);
     await addToCart({
-      tableSessionId: opened2.session.id,
+      serviceSessionId: opened2.session.id,
       branchId,
       tableId: table.id,
       timezone: table.branch.timezone,
@@ -423,17 +423,17 @@ async function main() {
     await prisma.station.deleteMany({ where: { branchId, code: { startsWith: "T9" } } });
     await prisma.auditLog.deleteMany({ where: { branchId, entityType: "settings" } });
 
-    const table = await prisma.restaurantTable.findFirst({ where: { tableCode: TABLE_CODE } });
+    const table = await prisma.salePoint.findFirst({ where: { tableCode: TABLE_CODE } });
     if (table) {
-      const sessions = await prisma.tableSession.findMany({ where: { tableId: table.id } });
+      const sessions = await prisma.serviceSession.findMany({ where: { salePointId: table.id } });
       for (const session of sessions) {
-        await prisma.order.deleteMany({ where: { tableSessionId: session.id } });
-        const payments = await prisma.payment.findMany({ where: { tableSessionId: session.id } });
+        await prisma.order.deleteMany({ where: { serviceSessionId: session.id } });
+        const payments = await prisma.payment.findMany({ where: { serviceSessionId: session.id } });
         await prisma.receipt.deleteMany({ where: { paymentId: { in: payments.map((p) => p.id) } } });
-        await prisma.payment.deleteMany({ where: { tableSessionId: session.id } });
+        await prisma.payment.deleteMany({ where: { serviceSessionId: session.id } });
       }
-      await prisma.tableSession.deleteMany({ where: { tableId: table.id } });
-      await prisma.restaurantTable.update({
+      await prisma.serviceSession.deleteMany({ where: { salePointId: table.id } });
+      await prisma.salePoint.update({
         where: { id: table.id },
         data: { status: "AVAILABLE" },
       });

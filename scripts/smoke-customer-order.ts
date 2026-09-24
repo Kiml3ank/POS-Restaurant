@@ -13,15 +13,15 @@ function check(label: string, ok: boolean, detail = "") {
 }
 
 async function main() {
-  const table = await prisma.restaurantTable.findUniqueOrThrow({
+  const table = await prisma.salePoint.findUniqueOrThrow({
     where: { tableCode: "a1x7qk" },
     include: { branch: true },
   });
 
-  const session = await prisma.tableSession.create({
+  const session = await prisma.serviceSession.create({
     data: {
       branchId: table.branchId,
-      tableId: table.id,
+      salePointId: table.id,
       token: `smoke-${randomBytes(8).toString("hex")}`,
       pax: 2,
       expiresAt: new Date(Date.now() + 60 * 60 * 1000),
@@ -29,7 +29,7 @@ async function main() {
   });
 
   const base = {
-    tableSessionId: session.id,
+    serviceSessionId: session.id,
     branchId: table.branchId,
     tableId: table.id,
     timezone: table.branch.timezone,
@@ -221,9 +221,9 @@ async function main() {
   );
 
   // ล้างข้อมูลที่สร้างระหว่างทดสอบ
-  await prisma.order.deleteMany({ where: { tableSessionId: session.id } });
-  await prisma.tableSession.delete({ where: { id: session.id } });
-  await prisma.restaurantTable.update({ where: { id: table.id }, data: { status: "AVAILABLE" } });
+  await prisma.order.deleteMany({ where: { serviceSessionId: session.id } });
+  await prisma.serviceSession.delete({ where: { id: session.id } });
+  await prisma.salePoint.update({ where: { id: table.id }, data: { status: "AVAILABLE" } });
   console.log("cleanup done");
 }
 

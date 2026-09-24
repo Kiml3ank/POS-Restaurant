@@ -17,7 +17,7 @@ import type { Prisma } from "@/lib/generated/prisma/client";
  *
  * tableCode อย่างเดียวกันไม่ได้เพราะมันไม่มีวันหมดอายุ ของจริงต้องมีสองชั้น:
  *   1. tableCode  — บอกว่า QR ใบนี้คือโต๊ะไหน (หมุนเปลี่ยนได้ตอนพิมพ์ QR ใหม่)
- *   2. TableSession — บอกว่า "รอบนี้" ยังเปิดอยู่ไหม มี expiresAt กำกับ
+ *   2. ServiceSession — บอกว่า "รอบนี้" ยังเปิดอยู่ไหม มี expiresAt กำกับ
  *      token ของ session เก็บใน cookie httpOnly ฝั่งลูกค้า
  */
 
@@ -37,7 +37,7 @@ export const TABLE_SESSION_TTL_HOURS = 3;
 export type CustomerContext = Awaited<ReturnType<typeof resolveCustomerContext>>;
 
 /** อ่าน token จาก cookie — คืน null เมื่อยังไม่เคยเปิดโต๊ะจากเครื่องนี้ */
-export async function readTableSessionToken(): Promise<string | null> {
+export async function readServiceSessionToken(): Promise<string | null> {
   const store = await cookies();
   return store.get(TABLE_SESSION_COOKIE)?.value ?? null;
 }
@@ -51,7 +51,7 @@ export async function readTableSessionToken(): Promise<string | null> {
  *   - cookie ชี้ไป session ของ "โต๊ะอื่น" (ย้ายโต๊ะแล้วสแกน QR ใบใหม่)
  */
 export async function resolveCustomerContext(tableCode: string) {
-  const table = await prisma.restaurantTable.findUnique({
+  const table = await prisma.salePoint.findUnique({
     where: { tableCode },
     include: { branch: true },
   });
@@ -74,7 +74,7 @@ export async function resolveCustomerContext(tableCode: string) {
     return null;
   }
 
-  const token = await readTableSessionToken();
+  const token = await readServiceSessionToken();
   const session = token ? await resolveSessionByToken(table.branchId, token) : null;
 
   return {
@@ -87,7 +87,7 @@ export async function resolveCustomerContext(tableCode: string) {
      * null = ยังอยู่โต๊ะเดิม · ไม่ใช่ null = หน้าจอ **ต้องบอกลูกค้าตรง ๆ** ว่า
      * ของที่สั่งต่อจากนี้เข้าบิลของโต๊ะไหน ห้ามเปลี่ยนชื่อโต๊ะบนจอเงียบ ๆ
      */
-    mergedFromTableName: session && session.tableId !== table.id ? table.name : null,
+    mergedFromTableName: session && session.salePointId !== table.id ? table.name : null,
   };
 }
 
@@ -113,7 +113,7 @@ const MAX_MERGE_HOPS = 5;
  * (ท่าเดียวกับที่บทที่ 13b แยก `staff-session-store.ts` ออกมา)
  */
 export async function resolveSessionByToken(branchId: string, token: string) {
-  let current = await prisma.tableSession.findFirst({
+  let current = await prisma.serviceSession.findFirst({
     where: { token, branchId },
     include: SESSION_TABLE_INCLUDE,
   });
@@ -129,7 +129,7 @@ export async function resolveSessionByToken(branchId: string, token: string) {
       return null;
     }
 
-    current = await prisma.tableSession.findUnique({
+    current = await prisma.serviceSession.findUnique({
       where: { id: current.mergedIntoSessionId },
       include: SESSION_TABLE_INCLUDE,
     });
@@ -140,21 +140,21 @@ export async function resolveSessionByToken(branchId: string, token: string) {
 
 /** หน้าจอลูกค้าต้องบอกชื่อโต๊ะปลายทางได้เมื่อรอบถูกย้าย/รวม */
 const SESSION_TABLE_INCLUDE = {
-  table: { select: { id: true, name: true } },
-} satisfies Prisma.TableSessionInclude;
+  salePoint: { select: { id: true, name: true } },
+} satisfies Prisma.ServiceSessionInclude;
 
 /**
  * เปิดรอบโต๊ะ (หรือเข้าร่วมรอบที่เปิดค้างอยู่)
  *
  * ถ้าโต๊ะนี้มีรอบที่ยังเปิดอยู่แล้ว จะ "เข้าร่วมรอบเดิม" ไม่ใช่สร้างรอบใหม่
  * เพราะหนึ่งโต๊ะที่นั่งกันสี่คน สแกน QR สี่เครื่อง ต้องได้บิลใบเดียวกัน
- * ไม่ใช่แยกกันสี่บิล — ตะกร้าจึงผูกกับ TableSession ไม่ใช่ผูกกับเครื่อง
+ * ไม่ใช่แยกกันสี่บิล — ตะกร้าจึงผูกกับ ServiceSession ไม่ใช่ผูกกับเครื่อง
  *
  * ทั้งการสร้าง session และการเปลี่ยนสถานะโต๊ะเป็น OCCUPIED อยู่ใน
  * transaction เดียวกัน (CLAUDE.md หัวข้อ 4: แก้หลายตารางพร้อมกัน = ต้อง transaction)
  */
-export async function openTableSession(tableCode: string, pax: number) {
-  const table = await prisma.restaurantTable.findUnique({
+export async function openServiceSession(tableCode: string, pax: number) {
+  const table = await prisma.salePoint.findUnique({
     where: { tableCode },
     include: { branch: true },
   });
@@ -169,7 +169,7 @@ export async function openTableSession(tableCode: string, pax: number) {
     return null;
   }
 
-  const session = await openOrJoinTableSession({
+  const session = await openOrJoinServiceSession({
     tableId: table.id,
     branchId: table.branchId,
     pax,
@@ -178,7 +178,7 @@ export async function openTableSession(tableCode: string, pax: number) {
   await writeTableSessionCookie(session.token, session.expiresAt);
 
   // ผังโต๊ะของพนักงานต้องเห็นโต๊ะเปลี่ยนเป็น "เปิดอยู่" ทันทีที่ลูกค้าสแกน QR
-  // โดยไม่ต้องกดโหลดใหม่ (บทที่ 8) — เรียกหลัง transaction ใน openOrJoinTableSession
+  // โดยไม่ต้องกดโหลดใหม่ (บทที่ 8) — เรียกหลัง transaction ใน openOrJoinServiceSession
   // commit ไปแล้วเท่านั้น
   await publishRealtimeEvent({
     v: REALTIME_EVENT_VERSION,
@@ -199,7 +199,7 @@ export async function openTableSession(tableCode: string, pax: number) {
  * cookie (เครื่อง POS ไม่ได้เป็นลูกค้าของโต๊ะนั้น) ตรรกะที่เหลือต้องเหมือนกันเป๊ะ
  * จึงต้องอยู่ฟังก์ชันเดียวกัน ไม่ใช่ก๊อปไปเขียนซ้ำสองที่แล้วค่อย ๆ เพี้ยนออกจากกัน
  */
-export async function openOrJoinTableSession(input: {
+export async function openOrJoinServiceSession(input: {
   tableId: string;
   branchId: string;
   pax: number;
@@ -213,13 +213,13 @@ export async function openOrJoinTableSession(input: {
      * ส่วนเคาน์เตอร์/ช่องไรเดอร์เปิดบิลใหม่ทุกครั้ง (ดู lib/sale-point.ts)
      * อ่านใน transaction เดียวกันเพื่อไม่ให้ค่าที่ใช้ตัดสินใจเก่ากว่าที่เขียนจริง
      */
-    const salePoint = await tx.restaurantTable.findUniqueOrThrow({
+    const salePoint = await tx.salePoint.findUniqueOrThrow({
       where: { id: input.tableId },
       select: { kind: true, branch: { select: { timezone: true } } },
     });
 
     if (joinsExistingSession(salePoint.kind)) {
-      const existing = await tx.tableSession.findFirst({
+      const existing = await tx.serviceSession.findFirst({
         /**
          * ⚠ ห้ามกรอง `expiresAt` ตรงนี้ — ไม่งั้นจะได้ **สองรอบที่ OPEN พร้อมกัน
          * บนโต๊ะนั่งตัวเดียว** ซึ่งพังทั้งระบบ: ทุกที่ที่หารอบของโต๊ะใช้
@@ -231,7 +231,7 @@ export async function openOrJoinTableSession(input: {
          * ด่านกันลูกค้าสั่งข้ามวันอยู่ที่ `resolveSessionByToken()` ซึ่งยังกรอง
          * `expiresAt` เหมือนเดิม — ตรงนั้นคือที่ที่ถูกต้องของด่านนั้น
          */
-        where: { tableId: input.tableId, status: "OPEN" },
+        where: { salePointId: input.tableId, status: "OPEN" },
         orderBy: { openedAt: "desc" },
       });
 
@@ -239,7 +239,7 @@ export async function openOrJoinTableSession(input: {
         // เข้าร่วมรอบเดิม — อัปเดตจำนวนลูกค้าเฉพาะตอนที่กรอกมามากกว่าเดิม
         // (คนที่สองที่สแกนเข้ามาไม่ควรลดจำนวนที่คนแรกกรอกไว้)
         if (input.pax > existing.pax) {
-          return tx.tableSession.update({ where: { id: existing.id }, data: { pax: input.pax } });
+          return tx.serviceSession.update({ where: { id: existing.id }, data: { pax: input.pax } });
         }
         return existing;
       }
@@ -249,10 +249,10 @@ export async function openOrJoinTableSession(input: {
       ? await nextQueueNumber(tx, input.branchId, salePoint.branch.timezone)
       : null;
 
-    const created = await tx.tableSession.create({
+    const created = await tx.serviceSession.create({
       data: {
         branchId: input.branchId,
-        tableId: input.tableId,
+        salePointId: input.tableId,
         token: randomBytes(32).toString("base64url"),
         pax: input.pax,
         openedByStaffId: input.openedByStaffId,
@@ -270,7 +270,7 @@ export async function openOrJoinTableSession(input: {
      * แล้วมันจะค้างเป็น "ไม่ว่าง" ตลอดกาล — ปล่อยไว้เฉย ๆ ถูกกว่า
      */
     if (showsInTableMap(salePoint.kind)) {
-      await tx.restaurantTable.update({
+      await tx.salePoint.update({
         where: { id: input.tableId },
         data: { status: "OCCUPIED" },
       });
@@ -303,7 +303,7 @@ async function nextQueueNumber(
 ): Promise<{ day: string; number: number }> {
   const day = branchDayKey(timezone);
 
-  const last = await tx.tableSession.findFirst({
+  const last = await tx.serviceSession.findFirst({
     where: { branchId, queueDay: day },
     orderBy: { queueNumber: "desc" },
     select: { queueNumber: true },

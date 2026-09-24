@@ -663,6 +663,16 @@ QL --> UC3
 
 ### 2.9. Mô hình quan hệ thực thể
 
+**Điểm bán và phiên phục vụ.** Mỗi lượt bán là một **phiên phục vụ** (`SERVICE_SESSION`) thuộc về một **điểm bán**
+(`SALE_POINT`): bàn ăn tại chỗ, quầy mang đi hoặc khung giao cho tài xế. Chỉ điểm bán loại `DINE_IN` mới là bàn —
+quy tắc riêng của từng kênh (phí phục vụ, số thứ tự, chuyển/gộp bàn) nằm ở một chỗ duy nhất trong mã nguồn. Một hóa đơn
+tương ứng một phiên phục vụ, không phải một đơn hàng.
+
+*Phương án đã cân nhắc nhưng không chọn:* cho phép phiên phục vụ không gắn với điểm bán nào (khóa ngoại được phép rỗng).
+Hệ thống hiện không có tình huống bán hàng nào nằm ngoài một điểm bán, nên việc cho phép rỗng chỉ làm mọi nơi đọc dữ liệu
+phải xử lý thêm trường hợp thiếu mà không mang lại chức năng mới. Tên bảng vật lý trong cơ sở dữ liệu vẫn giữ nguyên
+(`restaurant_tables`, `table_sessions`) để không phải di chuyển dữ liệu; tên trong mô hình và mã nguồn là tên mới.
+
 **Hình 13. Biểu đồ quan hệ thực thể**
 
 ```plantuml
@@ -685,7 +695,7 @@ entity "BRANCH" as BRANCH {
   currency : enum
 }
 
-entity "RESTAURANT_TABLE" as TABLE {
+entity "SALE_POINT" as TABLE {
   * id : string <<PK>>
   --
   * branchId : string <<FK>>
@@ -735,11 +745,11 @@ entity "MENU_ITEM_MODIFIER_GROUP" as MIMG {
   sortOrder : int
 }
 
-entity "TABLE_SESSION" as SESSION {
+entity "SERVICE_SESSION" as SESSION {
   * id : string <<PK>>
   --
   * branchId : string <<FK>>
-  * tableId : string <<FK>>
+  * salePointId : string <<FK>>
   token : string
   status : enum
   expiresAt : datetime
@@ -749,8 +759,8 @@ entity "ORDER" as ORDER_ {
   * id : string <<PK>>
   --
   * branchId : string <<FK>>
-  tableSessionId : string <<FK>>
-  tableId : string <<FK>>
+  serviceSessionId : string <<FK>>
+  salePointId : string <<FK>>
   placedByStaffId : string <<FK>>
   paymentId : string <<FK>>
   orderNumber : string
@@ -799,7 +809,7 @@ entity "PAYMENT" as PAYMENT {
   * id : string <<PK>>
   --
   * branchId : string <<FK>>
-  * tableSessionId : string <<FK>>
+  * serviceSessionId : string <<FK>>
   paidByStaffId : string <<FK>>
   method : enum
   grandTotal : int
@@ -865,17 +875,17 @@ Kiểu quan hệ: Nhiều-nhiều (N:N)
 Ý nghĩa: Một món ăn có thể áp dụng nhiều nhóm tùy chọn (kích cỡ, độ cay...), và một nhóm tùy chọn có thể dùng chung cho nhiều món ăn khác nhau.
 Thể hiện: Bảng trung gian `MENU_ITEM_MODIFIER_GROUP` chứa hai khóa ngoại `menuItemId` và `modifierGroupId` tham chiếu đến `MENU_ITEM` và `MODIFIER_GROUP`.
 
-#### 2.9.4. Mối quan hệ RESTAURANT_TABLE – TABLE_SESSION
+#### 2.9.4. Mối quan hệ SALE_POINT – SERVICE_SESSION
 
 Kiểu quan hệ: Một-nhiều (1:N)
 Ý nghĩa: Một bàn/điểm bán hàng có thể có nhiều phiên gọi món theo thời gian (mỗi lượt khách là một phiên), nhưng một bàn ngồi tại chỗ chỉ có tối đa một phiên đang mở tại một thời điểm.
-Thể hiện: Khóa ngoại `tableId` (FK) trong bảng `TABLE_SESSION` tham chiếu đến khóa chính `id` trong bảng `RESTAURANT_TABLE`.
+Thể hiện: Khóa ngoại `salePointId` (FK) trong bảng `SERVICE_SESSION` tham chiếu đến khóa chính `id` trong bảng `SALE_POINT`.
 
-#### 2.9.5. Mối quan hệ TABLE_SESSION – ORDER
+#### 2.9.5. Mối quan hệ SERVICE_SESSION – ORDER
 
 Kiểu quan hệ: Một-nhiều (1:N)
 Ý nghĩa: Một phiên gọi món có thể có nhiều đơn hàng (mỗi lần khách gửi order là một đơn), tổng hợp lại thành một hóa đơn duy nhất khi thanh toán.
-Thể hiện: Khóa ngoại `tableSessionId` (FK) trong bảng `ORDER` tham chiếu đến khóa chính `id` trong bảng `TABLE_SESSION`.
+Thể hiện: Khóa ngoại `serviceSessionId` (FK) trong bảng `ORDER` tham chiếu đến khóa chính `id` trong bảng `SERVICE_SESSION`.
 
 #### 2.9.6. Mối quan hệ ORDER – ORDER_ITEM
 
@@ -889,11 +899,11 @@ Kiểu quan hệ: Một-nhiều (1:N)
 Ý nghĩa: Một dòng món có thể đi kèm nhiều tùy chọn đã chọn (ví dụ vừa chọn "size lớn" vừa chọn "thêm trứng"), mỗi tùy chọn cũng được lưu snapshot tên và mức cộng/trừ giá tại thời điểm đặt.
 Thể hiện: Khóa ngoại `orderItemId` và `modifierId` (FK) trong bảng `ORDER_ITEM_MODIFIER` tham chiếu lần lượt đến `ORDER_ITEM` và `MODIFIER`.
 
-#### 2.9.8. Mối quan hệ TABLE_SESSION – PAYMENT – RECEIPT
+#### 2.9.8. Mối quan hệ SERVICE_SESSION – PAYMENT – RECEIPT
 
-Kiểu quan hệ: Một-nhiều (1:N) giữa `TABLE_SESSION` và `PAYMENT`; Một-một (1:1) giữa `PAYMENT` và `RECEIPT`.
+Kiểu quan hệ: Một-nhiều (1:N) giữa `SERVICE_SESSION` và `PAYMENT`; Một-một (1:1) giữa `PAYMENT` và `RECEIPT`.
 Ý nghĩa: Một phiên gọi món được thanh toán tạo ra một khoản thu (Payment); khoản thu đó phát hành đúng một hóa đơn (Receipt) mang số thứ tự liên tục theo chi nhánh. `PAYMENT` cũng liên kết ngược tới các `ORDER` mà nó đã chi trả, phục vụ báo cáo doanh thu theo từng đơn.
-Thể hiện: Khóa ngoại `tableSessionId` (FK) trong `PAYMENT` tham chiếu đến `TABLE_SESSION`; khóa ngoại `paymentId` (FK, unique) trong `RECEIPT` tham chiếu đến `PAYMENT`.
+Thể hiện: Khóa ngoại `serviceSessionId` (FK) trong `PAYMENT` tham chiếu đến `SERVICE_SESSION`; khóa ngoại `paymentId` (FK, unique) trong `RECEIPT` tham chiếu đến `PAYMENT`.
 
 ### 2.10. Biểu đồ tuần tự
 
@@ -911,7 +921,7 @@ actor "Nhân viên thu ngân" as NV
 
 KH -> CustomerUI: Quét mã QR tại bàn
 CustomerUI -> SV: Mở/tham gia phiên gọi món
-SV -> DB: Tạo hoặc lấy TableSession đang mở
+SV -> DB: Tạo hoặc lấy ServiceSession đang mở
 DB --> SV: Trả về phiên gọi món
 KH -> CustomerUI: Chọn món + tùy chọn, gửi đơn
 CustomerUI -> SV: Gửi đơn hàng (vô hiệu hóa nút gửi ngay khi bấm)

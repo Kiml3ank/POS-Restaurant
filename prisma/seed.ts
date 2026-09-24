@@ -450,7 +450,7 @@ const MENU_ITEMS = [
 /**
  * จุดขายของสาขา — โต๊ะนั่งกินและ "เคาน์เตอร์ซื้อกลับ"
  *
- * เคาน์เตอร์เป็นแถวใน RestaurantTable เหมือนโต๊ะ แต่ `kind = COUNTER` ซึ่ง
+ * เคาน์เตอร์เป็นแถวใน SalePoint เหมือนโต๊ะ แต่ `kind = COUNTER` ซึ่ง
  * เปลี่ยนพฤติกรรมสามอย่าง: ไม่ขึ้นผังโต๊ะ · เปิดบิลใหม่ทุกครั้งไม่เข้าร่วมบิลเดิม ·
  * ไม่คิดเซอร์วิสชาร์จ (ดู lib/sale-point.ts)
  *
@@ -663,7 +663,7 @@ async function main() {
   }
 
   for (const table of TABLES) {
-    await prisma.restaurantTable.upsert({
+    await prisma.salePoint.upsert({
       where: { id: table.id },
       update: {
         name: table.name,
@@ -732,7 +732,7 @@ async function main() {
   }
 
   for (const table of SECOND_BRANCH.tables) {
-    await prisma.restaurantTable.upsert({
+    await prisma.salePoint.upsert({
       where: { id: table.id },
       update: { name: table.name, seats: table.seats, sortOrder: table.sortOrder, kind: table.kind },
       create: { ...table, branchId: second.id },

@@ -562,7 +562,7 @@ export function RotateQrForm({ tableId, tableName }: { tableId: string; tableNam
 
 /**
  * ปุ่มลบ — ขึ้นเฉพาะจุดขายที่ไม่เคยถูกใช้เลย
- * ตัวที่กันจริงคือ `deleteTable()` ที่นับ `Order` **และ** `TableSession` ก่อนเสมอ
+ * ตัวที่กันจริงคือ `deleteTable()` ที่นับ `Order` **และ** `ServiceSession` ก่อนเสมอ
  */
 export function DeleteTableForm({ tableId }: { tableId: string }) {
   const { t } = useT();

@@ -19,18 +19,18 @@ async function main() {
     throw new Error("ต้องระบุ tableCode เช่น: npm run dev:reset-table a1x7qk");
   }
 
-  const table = await prisma.restaurantTable.findUniqueOrThrow({ where: { tableCode } });
+  const table = await prisma.salePoint.findUniqueOrThrow({ where: { tableCode } });
 
-  const sessions = await prisma.tableSession.findMany({ where: { tableId: table.id } });
+  const sessions = await prisma.serviceSession.findMany({ where: { salePointId: table.id } });
   const sessionIds = sessions.map((session) => session.id);
 
-  // ลบออร์เดอร์ก่อนเสมอ เพราะ TableSession → Order ตั้ง onDelete: Restrict ไว้
-  const orders = await prisma.order.deleteMany({ where: { tableSessionId: { in: sessionIds } } });
+  // ลบออร์เดอร์ก่อนเสมอ เพราะ ServiceSession → Order ตั้ง onDelete: Restrict ไว้
+  const orders = await prisma.order.deleteMany({ where: { serviceSessionId: { in: sessionIds } } });
   // ใบเสร็จต้องลบก่อนการรับเงิน — Receipt.paymentId เป็น Restrict (บทที่ 12)
   // ลำดับทั้งสายจึงเป็น ออร์เดอร์ → ใบเสร็จ → การรับเงิน → รอบโต๊ะ
   const paymentIds = (
     await prisma.payment.findMany({
-      where: { tableSessionId: { in: sessionIds } },
+      where: { serviceSessionId: { in: sessionIds } },
       select: { id: true },
     })
   ).map((payment) => payment.id);
@@ -38,11 +38,11 @@ async function main() {
   // การรับเงินต้องลบหลังออร์เดอร์ (Order → Payment ก็ Restrict) และก่อนรอบโต๊ะ
   // — โต๊ะที่เคยปิดบิลแล้วจะรีเซ็ตไม่ได้เลยถ้าไม่มีบรรทัดนี้ (บทที่ 11)
   const payments = await prisma.payment.deleteMany({
-    where: { tableSessionId: { in: sessionIds } },
+    where: { serviceSessionId: { in: sessionIds } },
   });
-  const removed = await prisma.tableSession.deleteMany({ where: { id: { in: sessionIds } } });
+  const removed = await prisma.serviceSession.deleteMany({ where: { id: { in: sessionIds } } });
 
-  await prisma.restaurantTable.update({
+  await prisma.salePoint.update({
     where: { id: table.id },
     data: { status: "AVAILABLE" },
   });

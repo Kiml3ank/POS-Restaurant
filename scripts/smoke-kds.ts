@@ -21,7 +21,7 @@ import {
   subscribeToBranch,
 } from "@/lib/server/realtime";
 import type { CurrentStaff } from "@/lib/server/staff-session";
-import { openOrJoinTableSession } from "@/lib/server/table-session";
+import { openOrJoinServiceSession } from "@/lib/server/service-session";
 
 /**
  * Smoke test ของจอครัว + ท่อ realtime (บทที่ 8)
@@ -64,8 +64,8 @@ async function loadStaff(id: string): Promise<CurrentStaff> {
 }
 
 async function resetTables(tableIds: string[]) {
-  const sessions = await prisma.tableSession.findMany({
-    where: { tableId: { in: tableIds } },
+  const sessions = await prisma.serviceSession.findMany({
+    where: { salePointId: { in: tableIds } },
     select: { id: true, orders: { select: { id: true } } },
   });
 
@@ -81,20 +81,20 @@ async function resetTables(tableIds: string[]) {
     : [];
 
   await prisma.auditLog.deleteMany({ where: { entityId: { in: [...sessionIds, ...itemIds] } } });
-  await prisma.order.deleteMany({ where: { tableSessionId: { in: sessionIds } } });
-  // ต้องลบหลัง Order (Order → Payment เป็น Restrict) และก่อน TableSession
-  // (Payment → TableSession เป็น Restrict) — บทที่ 11
+  await prisma.order.deleteMany({ where: { serviceSessionId: { in: sessionIds } } });
+  // ต้องลบหลัง Order (Order → Payment เป็น Restrict) และก่อน ServiceSession
+  // (Payment → ServiceSession เป็น Restrict) — บทที่ 11
   // ใบเสร็จต้องถูกลบก่อนการรับเงิน — Receipt.paymentId เป็น Restrict (บทที่ 12)
   const paymentIds = (
     await prisma.payment.findMany({
-      where: { tableSessionId: { in: sessionIds } },
+      where: { serviceSessionId: { in: sessionIds } },
       select: { id: true },
     })
   ).map((payment) => payment.id);
   await prisma.receipt.deleteMany({ where: { paymentId: { in: paymentIds } } });
-  await prisma.payment.deleteMany({ where: { tableSessionId: { in: sessionIds } } });
-  await prisma.tableSession.deleteMany({ where: { id: { in: sessionIds } } });
-  await prisma.restaurantTable.updateMany({
+  await prisma.payment.deleteMany({ where: { serviceSessionId: { in: sessionIds } } });
+  await prisma.serviceSession.deleteMany({ where: { id: { in: sessionIds } } });
+  await prisma.salePoint.updateMany({
     where: { id: { in: tableIds } },
     data: { status: "AVAILABLE" },
   });
@@ -107,11 +107,11 @@ async function placeTestOrder(
   timezone: string,
   items: { menuItemId: string; quantity: number; modifierIds?: string[] }[],
 ) {
-  const session = await openOrJoinTableSession({ tableId, branchId, pax: 2 });
+  const session = await openOrJoinServiceSession({ tableId, branchId, pax: 2 });
 
   for (const item of items) {
     const added = await addToCart({
-      tableSessionId: session.id,
+      serviceSessionId: session.id,
       branchId,
       tableId,
       timezone,
@@ -133,7 +133,7 @@ async function placeTestOrder(
   }
 
   const order = await prisma.order.findFirstOrThrow({
-    where: { tableSessionId: session.id, status: { not: "DRAFT" } },
+    where: { serviceSessionId: session.id, status: { not: "DRAFT" } },
     include: { items: true },
   });
 

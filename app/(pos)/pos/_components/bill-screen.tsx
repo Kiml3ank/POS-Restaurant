@@ -329,7 +329,7 @@ export async function PaidSummary({ receipt, base }: { receipt: PaymentReceipt; 
    * หัวเรื่องของหน้าสรุปต้องพูดภาษาของช่องทางที่ขาย ไม่ใช่ "โต๊ะ" เสมอ
    * — บิลซื้อกลับที่ขึ้นว่า "โต๊ะ เคาน์เตอร์ซื้อกลับ" อ่านแล้วสะดุดทุกครั้ง
    */
-  const tableName = salePointDisplayName(payment.tableSession.table, payment.tableSession, t);
+  const tableName = salePointDisplayName(payment.serviceSession.salePoint, payment.serviceSession, t);
 
   /**
    * เลขบิลอยู่ "หัวเอกสารครั้งเดียว" ไม่ใช่ต่อท้ายทุกบรรทัด
@@ -368,7 +368,7 @@ export async function PaidSummary({ receipt, base }: { receipt: PaymentReceipt; 
           <header className="flex flex-col gap-1 border-b-2 border-[var(--color-text)] px-5 py-4 sm:px-6">
             <div className="flex items-baseline justify-between gap-3">
               <span className="display text-[20px]">{t("bill.billHeading", { name: tableName })}</span>
-              <span className="kicker tabular-nums">{tc("common.guests", payment.tableSession.pax)}</span>
+              <span className="kicker tabular-nums">{tc("common.guests", payment.serviceSession.pax)}</span>
             </div>
             <span className="kicker tabular-nums">
               {orderNumbers.map((number) => `#${dailyOrderNumber(number)}`).join(" · ")}
@@ -503,7 +503,7 @@ export async function PaidSummary({ receipt, base }: { receipt: PaymentReceipt; 
           </Link>
           {/* ซื้อกลับกลับไปที่แถบคิว (base = /pos/counter) — ป้าย "เปิดโต๊ะนี้อีกครั้ง" ผิดช่องทาง */}
           <Link href={base} className="btn btn-secondary h-12 flex-1">
-            {showsInTableMap(payment.tableSession.table.kind)
+            {showsInTableMap(payment.serviceSession.salePoint.kind)
               ? t("bill.reopenTable")
               : t("pos.receipt.takeawayQueue")}
           </Link>

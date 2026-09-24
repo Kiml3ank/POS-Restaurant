@@ -21,13 +21,16 @@
 ## เหตุผลของ schema ที่อ่านจากโค้ดไม่ออก
 
 - เงินทุกคอลัมน์เป็น `Int` หน่วยย่อยของสกุลสาขา · อัตราเป็น basis points (`…Bp`)
-- ชื่อ `RestaurantTable` เลี่ยงคำสงวน SQL · `tableCode` unique **ทั้งระบบ** (resolve จาก URL ก่อนรู้สาขา) และหมุนได้
+- **ชื่อในโค้ด ≠ ชื่อในฐาน (ขั้นที่ 3 · `@@map`/`@map`)** — `ServiceSession` = ตาราง `table_sessions` · `SalePoint` = `restaurant_tables` ·
+  `ServiceSessionStatus` = enum `TableSessionStatus` · `SalePointStatus` = `TableStatus` · `salePointId` = คอลัมน์ `tableId` ·
+  `serviceSessionId` = `tableSessionId` — **ห้ามลบ `@map`** (ฐานจะถูกสั่ง rename/drop) · raw SQL ต้องใช้ชื่อฐาน
+- `tableCode` unique **ทั้งระบบ** (resolve จาก URL ก่อนรู้สาขา) และหมุนได้
   · `Tenant.slug` unique ทั้งระบบด้วยเหตุผลเดียวกัน และไม่ใช่ความลับ
 - `Station` เป็นตารางไม่ใช่ enum (แต่ละสาขาจัดครัวต่างกัน)
 - คอลัมน์ `…Snapshot` = ค่า ณ เวลาสั่ง ห้าม join อ่านเมนูสด · `Order`/`Payment`/`Receipt` snapshot อัตราและผู้ขายไว้
 - `Staff.tenantId` ซ้ำกับ `branch.tenantId` โดยตั้งใจ (unique ข้ามตารางไม่ได้) — ตัวสร้างพนักงานต้องตั้งจากสาขาเดียวกันเสมอ
 - **นโยบาย `onDelete`:** Cascade เฉพาะสายเจ้าของที่ไม่มีเงินผูก · Restrict ทุกจุดที่ชนประวัติบิล (เมนูที่เคยถูกสั่งใช้
-  `isAvailable=false` แทนการลบ) · SetNull เฉพาะ attribution · **⚠ `TableSession.tableId` เป็น Cascade** — ลบโต๊ะต้องนับรอบเอง
+  `isAvailable=false` แทนการลบ) · SetNull เฉพาะ attribution · **⚠ `ServiceSession.salePointId` เป็น Cascade** — ลบโต๊ะต้องนับรอบเอง
 - **ตารางเมนูสี่ตาราง: `branchId = null` = ของเชน** · `MenuItem.stationCode` (รหัส ไม่ใช่ FK — สถานีเป็นของร้าน) ·
   `Tenant.menuCurrency` = สกุลของราคาเชน · ค่าตั้งต่อร้านอยู่ใน `menu_item_branch_settings` / `modifier_branch_settings` (Cascade ได้ ไม่มีเงินผูก)
 - `AuditLog` เขียนอย่างเดียว · `StaffSession` คือตัวตัดสินว่า session ใช้ได้ (cookie เก็บแค่ `jti`)

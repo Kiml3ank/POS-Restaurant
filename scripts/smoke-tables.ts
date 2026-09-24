@@ -11,7 +11,7 @@ import {
   upsertTable,
 } from "@/lib/server/settings";
 import type { CurrentStaff } from "@/lib/server/staff-session";
-import { openOrJoinTableSession, resolveSessionByToken } from "@/lib/server/table-session";
+import { openOrJoinServiceSession, resolveSessionByToken } from "@/lib/server/service-session";
 
 /**
  * Smoke test ของการจัดการจุดขาย — โต๊ะ / เคาน์เตอร์ / ช่องไรเดอร์
@@ -22,7 +22,7 @@ import { openOrJoinTableSession, resolveSessionByToken } from "@/lib/server/tabl
  *   1. **`tableCode` ที่ออกให้ต้องเดาไม่ได้และไม่ซ้ำ** — มันคือสิ่งเดียวที่กัน
  *      คนนอกเปิดบิลของโต๊ะที่ตัวเองไม่ได้นั่ง
  *   2. **ออก QR ใหม่แล้วใบเก่าต้องตายทันที** ไม่ใช่ค่อย ๆ หมดอายุ
- *   3. **ลบจุดขายที่มีประวัติไม่ได้** — และต้องกัน `TableSession` ด้วย ไม่ใช่แค่
+ *   3. **ลบจุดขายที่มีประวัติไม่ได้** — และต้องกัน `ServiceSession` ด้วย ไม่ใช่แค่
  *      `Order` เพราะ session เป็น Cascade ฐานข้อมูลจะไม่กันให้
  *   4. **ปิดใช้งานจุดขายที่มีบิลเปิดค้างไม่ได้** — บั๊กตระกูลเดียวกับ `expiresAt`
  *      ที่เคยทำให้บิลหายไปจากสายตาพนักงาน
@@ -48,7 +48,7 @@ function check(label: string, ok: boolean, detail = "") {
 
 /** ลบทุกอย่างที่สคริปต์นี้สร้าง ตามลำดับ ออร์เดอร์ → รอบขาย → จุดขาย */
 async function cleanup(branchId: string) {
-  const tables = await prisma.restaurantTable.findMany({
+  const tables = await prisma.salePoint.findMany({
     where: { branchId, name: { startsWith: PREFIX } },
     select: { id: true },
   });
@@ -58,20 +58,20 @@ async function cleanup(branchId: string) {
     return;
   }
 
-  const sessions = await prisma.tableSession.findMany({
-    where: { tableId: { in: tableIds } },
+  const sessions = await prisma.serviceSession.findMany({
+    where: { salePointId: { in: tableIds } },
     select: { id: true },
   });
   const sessionIds = sessions.map((session) => session.id);
 
   await prisma.orderItemModifier.deleteMany({
-    where: { orderItem: { order: { tableSessionId: { in: sessionIds } } } },
+    where: { orderItem: { order: { serviceSessionId: { in: sessionIds } } } },
   });
-  await prisma.orderItem.deleteMany({ where: { order: { tableSessionId: { in: sessionIds } } } });
-  await prisma.order.deleteMany({ where: { tableSessionId: { in: sessionIds } } });
-  await prisma.tableSession.deleteMany({ where: { id: { in: sessionIds } } });
+  await prisma.orderItem.deleteMany({ where: { order: { serviceSessionId: { in: sessionIds } } } });
+  await prisma.order.deleteMany({ where: { serviceSessionId: { in: sessionIds } } });
+  await prisma.serviceSession.deleteMany({ where: { id: { in: sessionIds } } });
   await prisma.auditLog.deleteMany({ where: { entityId: { in: tableIds } } });
-  await prisma.restaurantTable.deleteMany({ where: { id: { in: tableIds } } });
+  await prisma.salePoint.deleteMany({ where: { id: { in: tableIds } } });
 }
 
 async function main() {
@@ -103,7 +103,7 @@ async function main() {
     });
     check("cashier is refused by the server, not just the UI", denied.ok === false);
 
-    const deniedRows = await prisma.restaurantTable.count({
+    const deniedRows = await prisma.salePoint.count({
       where: { branchId, name: `${PREFIX}-DENIED` },
     });
     check("refused create wrote no row", deniedRows === 0);
@@ -129,7 +129,7 @@ async function main() {
     );
 
     const tableId = created.ok ? (created.tableId ?? "") : "";
-    const row = await prisma.restaurantTable.findUniqueOrThrow({ where: { id: tableId } });
+    const row = await prisma.salePoint.findUniqueOrThrow({ where: { id: tableId } });
     check("stored in the actor's own branch", row.branchId === branchId);
     check("seats saved", row.seats === 4);
     check("kind saved", row.kind === "DINE_IN");
@@ -200,7 +200,7 @@ async function main() {
 
     console.log("\n-- 5. Reissuing a QR code -----------------------------------\n");
 
-    const session = await openOrJoinTableSession({ tableId, branchId, pax: 2 });
+    const session = await openOrJoinServiceSession({ tableId, branchId, pax: 2 });
     const beforeToken = await resolveSessionByToken(branchId, session.token);
     check("the open round resolves before the QR is reissued", beforeToken !== null);
 
@@ -212,10 +212,10 @@ async function main() {
       rotated.ok ? rotated.tableCode : "",
     );
 
-    const afterRotate = await prisma.restaurantTable.findUniqueOrThrow({ where: { id: tableId } });
+    const afterRotate = await prisma.salePoint.findUniqueOrThrow({ where: { id: tableId } });
     check(
       "the old code no longer resolves to any table",
-      (await prisma.restaurantTable.count({ where: { tableCode: code } })) === 0,
+      (await prisma.salePoint.count({ where: { tableCode: code } })) === 0,
     );
     check(
       "the new code is the one stored",
@@ -236,7 +236,7 @@ async function main() {
 
     const branch = await prisma.branch.findUniqueOrThrow({ where: { id: branchId } });
     await addToCart({
-      tableSessionId: session.id,
+      serviceSessionId: session.id,
       branchId,
       tableId,
       timezone: branch.timezone,
@@ -256,7 +256,7 @@ async function main() {
     });
     check("cannot disable a sale point that has an open bill", disable.ok === false);
 
-    const stillActive = await prisma.restaurantTable.findUniqueOrThrow({ where: { id: tableId } });
+    const stillActive = await prisma.salePoint.findUniqueOrThrow({ where: { id: tableId } });
     check("the refused disable changed nothing", stillActive.isActive === true);
 
     const retype = await upsertTable(owner, tableId, {
@@ -268,7 +268,7 @@ async function main() {
     });
     check("cannot change the type once it has sales history", retype.ok === false);
 
-    const stillDineIn = await prisma.restaurantTable.findUniqueOrThrow({ where: { id: tableId } });
+    const stillDineIn = await prisma.salePoint.findUniqueOrThrow({ where: { id: tableId } });
     check("the refused type change changed nothing", stillDineIn.kind === "DINE_IN");
 
     const rename = await upsertTable(owner, tableId, {
@@ -286,7 +286,7 @@ async function main() {
     check("cannot delete a sale point with sales history", used.ok === false);
     check(
       "the refused delete left the row in place",
-      (await prisma.restaurantTable.count({ where: { id: tableId } })) === 1,
+      (await prisma.salePoint.count({ where: { id: tableId } })) === 1,
     );
 
     const freshId = second.ok ? (second.tableId ?? "") : "";
@@ -294,11 +294,11 @@ async function main() {
     check("a never-used sale point can be deleted", fresh.ok === true);
     check(
       "the row is gone",
-      (await prisma.restaurantTable.count({ where: { id: freshId } })) === 0,
+      (await prisma.salePoint.count({ where: { id: freshId } })) === 0,
     );
 
     /**
-     * ⚠ เคสที่ฐานข้อมูลไม่กันให้: `TableSession.tableId` เป็น Cascade
+     * ⚠ เคสที่ฐานข้อมูลไม่กันให้: `ServiceSession.tableId` เป็น Cascade
      * โต๊ะที่เปิดรอบแล้วแต่ยังไม่มีออร์เดอร์จะลบผ่านฉลุยแล้วพารอบหายไปด้วย
      */
     const sessionOnly = await upsertTable(owner, null, {
@@ -309,7 +309,7 @@ async function main() {
       isActive: true,
     });
     const sessionOnlyId = sessionOnly.ok ? (sessionOnly.tableId ?? "") : "";
-    await openOrJoinTableSession({ tableId: sessionOnlyId, branchId, pax: 1 });
+    await openOrJoinServiceSession({ tableId: sessionOnlyId, branchId, pax: 1 });
 
     const sessionOnlyDelete = await deleteTable(owner, sessionOnlyId);
     check(

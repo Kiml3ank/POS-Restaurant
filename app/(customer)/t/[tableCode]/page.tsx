@@ -8,7 +8,7 @@ import { formatMoney } from "@/lib/money";
 import { getCart } from "@/lib/server/cart";
 import { getT } from "@/lib/server/locale";
 import { getCustomerMenu } from "@/lib/server/menu";
-import { resolveCustomerContext } from "@/lib/server/table-session";
+import { resolveCustomerContext } from "@/lib/server/service-session";
 
 import { CustomerHeader } from "./_components/customer-header";
 import { OpenSessionForm } from "./_components/open-session-form";
@@ -104,7 +104,7 @@ export default async function CustomerMenuPage({
         */}
         {context.mergedFromTableName ? (
           <p className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            {t("customer.menu.moved", { from: context.mergedFromTableName, to: session.table.name })}
+            {t("customer.menu.moved", { from: context.mergedFromTableName, to: session.salePoint.name })}
           </p>
         ) : null}
 

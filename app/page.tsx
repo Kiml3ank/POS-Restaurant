@@ -31,7 +31,7 @@ async function readDbStatus() {
        * ลิงก์หน้าลูกค้าต้องชี้รหัสโต๊ะที่มีอยู่จริง — เดิมฮาร์ดโค้ด `/t/A01`
        * ซึ่งไม่ตรงกับรหัสใน seed เลย กดแล้วได้ 404 ทุกครั้ง
        */
-      prisma.restaurantTable.findFirst({
+      prisma.salePoint.findFirst({
         where: { kind: "DINE_IN", isActive: true },
         orderBy: { sortOrder: "asc" },
         select: { tableCode: true },

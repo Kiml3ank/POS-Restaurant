@@ -1,7 +1,7 @@
 import "dotenv/config";
 
 import { prisma } from "@/lib/server/db";
-import { openOrJoinTableSession } from "@/lib/server/table-session";
+import { openOrJoinServiceSession } from "@/lib/server/service-session";
 
 /**
  * เครื่องมือ dev: เปิด (หรือเข้าร่วม) รอบโต๊ะที่ระบุแล้วพิมพ์ token ออกมา
@@ -12,7 +12,7 @@ import { openOrJoinTableSession } from "@/lib/server/table-session";
  * (ต้องมี --conditions=react-server เพราะ lib/server/* มี `import "server-only"`
  * ซึ่งจะ throw ถ้ารันนอก React Server Components)
  *
- * ⚠ ต้องผ่าน `openOrJoinTableSession()` เท่านั้น — รุ่นก่อน `create` รอบใหม่ตรง ๆ
+ * ⚠ ต้องผ่าน `openOrJoinServiceSession()` เท่านั้น — รุ่นก่อน `create` รอบใหม่ตรง ๆ
  * แล้วสั่งกับโต๊ะที่มีรอบเปิดอยู่แล้ว = **สองรอบ OPEN บนโต๊ะนั่งตัวเดียว**
  * (ใบเก่ามองไม่เห็นแต่ยังบล็อกการคิดเงิน — กฎที่ CLAUDE.md บันทึกไว้) เจอจริง
  * ใน dev DB ตอนทำงาน i18n เพราะเครื่องมือตัวนี้เอง
@@ -20,11 +20,11 @@ import { openOrJoinTableSession } from "@/lib/server/table-session";
 async function main() {
   const tableCode = process.argv[2] ?? "a1x7qk";
 
-  const table = await prisma.restaurantTable.findUniqueOrThrow({
+  const table = await prisma.salePoint.findUniqueOrThrow({
     where: { tableCode },
   });
 
-  const session = await openOrJoinTableSession({
+  const session = await openOrJoinServiceSession({
     tableId: table.id,
     branchId: table.branchId,
     pax: 2,

@@ -29,10 +29,10 @@ import {
   setSessionCustomerName,
 } from "@/lib/server/pos";
 import {
-  openOrJoinTableSession,
-  openTableSession,
+  openOrJoinServiceSession,
+  openServiceSession,
   resolveCustomerContext,
-} from "@/lib/server/table-session";
+} from "@/lib/server/service-session";
 import { takePayment } from "@/lib/server/payment";
 import { listReceipts } from "@/lib/server/receipt";
 import type { SalePointKind } from "@/lib/generated/prisma/enums";
@@ -42,7 +42,7 @@ import type { SalePointKind } from "@/lib/generated/prisma/enums";
  *
  *     npm run smoke:takeaway
  *
- * ใช้จุดขาย `seed-counter-1` ซึ่งเป็นแถวใน RestaurantTable ที่ `kind = COUNTER`
+ * ใช้จุดขาย `seed-counter-1` ซึ่งเป็นแถวใน SalePoint ที่ `kind = COUNTER`
  * จึงไม่ชนกับสคริปต์อื่นที่ใช้โต๊ะ A1/A2/A3/B1/B2
  *
  * สิ่งที่ก้อนนี้ต้องพิสูจน์ และเป็นเหตุผลที่เขียนเทสต์ก่อนโค้ด:
@@ -78,28 +78,28 @@ function check(label: string, ok: boolean, detail = "") {
  * ล้างรอบขายของจุดขายหนึ่งจุด
  *
  * ลำดับการลบสำคัญ: ออร์เดอร์ → ใบเสร็จ → การรับเงิน → รอบขาย
- * (Order→Payment, Receipt→Payment, Payment→TableSession เป็น Restrict ทั้งเส้น)
+ * (Order→Payment, Receipt→Payment, Payment→ServiceSession เป็น Restrict ทั้งเส้น)
  */
 async function resetSalePoint(tableId: string) {
-  const sessions = await prisma.tableSession.findMany({
-    where: { tableId },
+  const sessions = await prisma.serviceSession.findMany({
+    where: { salePointId: tableId },
     select: { id: true },
   });
   const sessionIds = sessions.map((session) => session.id);
 
-  await prisma.order.deleteMany({ where: { tableSessionId: { in: sessionIds } } });
+  await prisma.order.deleteMany({ where: { serviceSessionId: { in: sessionIds } } });
 
   const paymentIds = (
     await prisma.payment.findMany({
-      where: { tableSessionId: { in: sessionIds } },
+      where: { serviceSessionId: { in: sessionIds } },
       select: { id: true },
     })
   ).map((payment) => payment.id);
 
   await prisma.receipt.deleteMany({ where: { paymentId: { in: paymentIds } } });
-  await prisma.payment.deleteMany({ where: { tableSessionId: { in: sessionIds } } });
-  await prisma.tableSession.deleteMany({ where: { id: { in: sessionIds } } });
-  await prisma.restaurantTable.update({
+  await prisma.payment.deleteMany({ where: { serviceSessionId: { in: sessionIds } } });
+  await prisma.serviceSession.deleteMany({ where: { id: { in: sessionIds } } });
+  await prisma.salePoint.update({
     where: { id: tableId },
     data: { status: "AVAILABLE" },
   });
@@ -181,19 +181,19 @@ async function main() {
   await resetSalePoint(COUNTER_ID);
   await resetSalePoint(DINE_IN_ID);
 
-  const counter = await prisma.restaurantTable.findUniqueOrThrow({
+  const counter = await prisma.salePoint.findUniqueOrThrow({
     where: { id: COUNTER_ID },
     include: { branch: true },
   });
 
   check("จุดขาย seed-counter-1 มี kind = COUNTER", counter.kind === "COUNTER", counter.kind);
 
-  const first = await openOrJoinTableSession({
+  const first = await openOrJoinServiceSession({
     tableId: counter.id,
     branchId: counter.branchId,
     pax: 1,
   });
-  const second = await openOrJoinTableSession({
+  const second = await openOrJoinServiceSession({
     tableId: counter.id,
     branchId: counter.branchId,
     pax: 1,
@@ -205,19 +205,19 @@ async function main() {
     `${first.id.slice(-6)} vs ${second.id.slice(-6)}`,
   );
 
-  const openAtCounter = await prisma.tableSession.count({
-    where: { tableId: counter.id, status: "OPEN" },
+  const openAtCounter = await prisma.serviceSession.count({
+    where: { salePointId: counter.id, status: "OPEN" },
   });
   check("เคาน์เตอร์มีรอบเปิดพร้อมกันได้หลายรอบ", openAtCounter === 2, `${openAtCounter} รอบ`);
 
   // regression: โต๊ะนั่งต้องยัง "เข้าร่วมรอบเดิม" เหมือนเดิมทุกประการ
-  const dineTable = await prisma.restaurantTable.findUniqueOrThrow({ where: { id: DINE_IN_ID } });
-  const dineFirst = await openOrJoinTableSession({
+  const dineTable = await prisma.salePoint.findUniqueOrThrow({ where: { id: DINE_IN_ID } });
+  const dineFirst = await openOrJoinServiceSession({
     tableId: dineTable.id,
     branchId: dineTable.branchId,
     pax: 2,
   });
-  const dineSecond = await openOrJoinTableSession({
+  const dineSecond = await openOrJoinServiceSession({
     tableId: dineTable.id,
     branchId: dineTable.branchId,
     pax: 2,
@@ -245,7 +245,7 @@ async function main() {
   console.log("\n── 5. บิลซื้อกลับไม่มีเซอร์วิสชาร์จ ──────────────────────────────\n");
 
   const added = await addToCart({
-    tableSessionId: first.id,
+    serviceSessionId: first.id,
     branchId: counter.branchId,
     tableId: counter.id,
     timezone: counter.branch.timezone,
@@ -261,7 +261,7 @@ async function main() {
   check("ส่งออร์เดอร์ซื้อกลับได้", placed.ok === true, placed.ok ? "" : placed.errorKey);
 
   const counterOrder = await prisma.order.findFirstOrThrow({
-    where: { tableSessionId: first.id },
+    where: { serviceSessionId: first.id },
   });
   check(
     "Order.type ของบิลเคาน์เตอร์ = TAKEAWAY (ไม่ใช่ค่า default ที่ไม่มีใครเขียน)",
@@ -328,7 +328,7 @@ async function main() {
   console.log("\n── 6. regression: บิลโต๊ะนั่งยังคิดเซอร์วิสชาร์จเหมือนเดิม ──────\n");
 
   await addToCart({
-    tableSessionId: dineFirst.id,
+    serviceSessionId: dineFirst.id,
     branchId: dineTable.branchId,
     tableId: dineTable.id,
     timezone: counter.branch.timezone,
@@ -355,7 +355,7 @@ async function main() {
   }
 
   const dineOrder = await prisma.order.findFirstOrThrow({
-    where: { tableSessionId: dineFirst.id },
+    where: { serviceSessionId: dineFirst.id },
   });
   check("Order.type ของบิลโต๊ะ = DINE_IN", dineOrder.type === "DINE_IN", dineOrder.type);
 
@@ -437,7 +437,7 @@ async function main() {
 
   /**
    * ชั้นที่พังได้จริงคือ query ไม่ใช่ฟังก์ชัน — ถ้า `getKitchenTickets()` ลืม
-   * select `tableSession.queueNumber` ฟังก์ชันข้างบนจะยังผ่านหมด แต่ตั๋วจริง
+   * select `serviceSession.queueNumber` ฟังก์ชันข้างบนจะยังผ่านหมด แต่ตั๋วจริง
    * บนจอครัวจะตกไปใช้ชื่อช่องทั้งวันโดยไม่มีอะไรฟ้อง
    */
   const tickets = await getKitchenTickets(counter.branchId);
@@ -448,18 +448,18 @@ async function main() {
   check("ตั๋วครัวของบิลโต๊ะนั่งขึ้นจอ", dineTicket !== undefined);
   check(
     "ตั๋วครัวดึงเลขคิวมาด้วยจริง (ไม่ใช่แค่ฟังก์ชันแปลงป้ายที่ถูก)",
-    counterTicket?.tableSession?.queueNumber === first.queueNumber,
-    String(counterTicket?.tableSession?.queueNumber),
+    counterTicket?.serviceSession?.queueNumber === first.queueNumber,
+    String(counterTicket?.serviceSession?.queueNumber),
   );
   /**
    * `ticket.table` เป็น null ได้ตาม schema (ออร์เดอร์ที่ไม่ผูกจุดขาย) จอครัวจึงมี
    * ternary คุมอยู่ — ที่นี่ต้องเดินทางเดียวกัน ไม่ใช่ใส่ ! ทับให้ tsc เงียบ
    */
-  const counterTicketLabel = counterTicket?.table
-    ? both(counterTicket.table, counterTicket.tableSession)
+  const counterTicketLabel = counterTicket?.salePoint
+    ? both(counterTicket.salePoint, counterTicket.serviceSession)
     : null;
-  const dineTicketLabel = dineTicket?.table
-    ? both(dineTicket.table, dineTicket.tableSession)
+  const dineTicketLabel = dineTicket?.salePoint
+    ? both(dineTicket.salePoint, dineTicket.serviceSession)
     : null;
 
   check(
@@ -480,7 +480,7 @@ async function main() {
     posTables.every((table) => table.id !== COUNTER_ID),
     `${posTables.length} จุด`,
   );
-  const dineInCount = await prisma.restaurantTable.count({
+  const dineInCount = await prisma.salePoint.count({
     where: { branchId: counter.branchId, isActive: true, kind: "DINE_IN" },
   });
   check(
@@ -502,8 +502,8 @@ async function main() {
   );
 
   // เส้นทางที่ "เขียนจริง" ต้องมีด่านเดียวกัน — ตัวนี้คืน null ก่อนถึง cookie เช่นกัน
-  const openedByScan = await openTableSession(COUNTER_CODE, 1);
-  check("เปิดรอบเคาน์เตอร์ผ่านเส้นทางลูกค้า (openTableSession) ไม่ได้", openedByScan === null);
+  const openedByScan = await openServiceSession(COUNTER_CODE, 1);
+  check("เปิดรอบเคาน์เตอร์ผ่านเส้นทางลูกค้า (openServiceSession) ไม่ได้", openedByScan === null);
 
   console.log("\n── 9. รับเงินต้องไม่เดาว่าเป็นบิลใบไหน ──────────────────────────\n");
 
@@ -523,8 +523,8 @@ async function main() {
     ambiguous.ok ? "ปิดบิลไปแล้ว ซึ่งไม่ควรเกิด" : ambiguous.errorKey,
   );
 
-  const stillOpen = await prisma.tableSession.count({
-    where: { tableId: counter.id, status: "OPEN" },
+  const stillOpen = await prisma.serviceSession.count({
+    where: { salePointId: counter.id, status: "OPEN" },
   });
   check("การปฏิเสธข้างบนต้องไม่ปิดรอบไหนเลย", stillOpen === 2, `${stillOpen} รอบ`);
 
@@ -540,8 +540,8 @@ async function main() {
     const payment = await prisma.payment.findUniqueOrThrow({ where: { id: paid.paymentId } });
     check(
       "รับเงินถูกใบ (รอบที่มีของ ไม่ใช่รอบที่ว่าง)",
-      payment.tableSessionId === first.id,
-      payment.tableSessionId.slice(-6),
+      payment.serviceSessionId === first.id,
+      payment.serviceSessionId.slice(-6),
     );
     check(
       "Payment snapshot เซอร์วิสชาร์จเป็น 0 ตลอดไป (ใบเสร็จซื้อกลับต้องไม่มีบรรทัดค่าบริการ)",
@@ -550,7 +550,7 @@ async function main() {
     );
     check(
       "บิลที่เหลืออีกใบยังเปิดอยู่ ไม่ถูกปิดตามไปด้วย",
-      (await prisma.tableSession.findUniqueOrThrow({ where: { id: second.id } })).status === "OPEN",
+      (await prisma.serviceSession.findUniqueOrThrow({ where: { id: second.id } })).status === "OPEN",
     );
 
     /**
@@ -639,7 +639,7 @@ async function main() {
   );
   check(
     "ชื่อถูกเขียนลงรอบขายจริง",
-    (await prisma.tableSession.findUniqueOrThrow({ where: { id: second.id } })).customerName ===
+    (await prisma.serviceSession.findUniqueOrThrow({ where: { id: second.id } })).customerName ===
       "คุณนัท",
   );
   check(
@@ -728,7 +728,7 @@ async function main() {
   await resetSalePoint(COUNTER_ID);
   await resetSalePoint(DINE_IN_ID);
 
-  const leftover = await prisma.tableSession.count({ where: { tableId: COUNTER_ID } });
+  const leftover = await prisma.serviceSession.count({ where: { salePointId: COUNTER_ID } });
   check("ล้างรอบขายของเคาน์เตอร์หมดแล้ว", leftover === 0, `${leftover} รอบ`);
 
   console.log(`\nรวม ${passed + failed} เคส — PASS ${passed} · FAIL ${failed}`);

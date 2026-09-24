@@ -192,8 +192,8 @@ function TicketCard({
             จะอ่านจบในหนึ่งวินาที (salePointDisplayName คุมกฎนี้ที่เดียวทั้งระบบ)
           */}
           <span className="display truncate text-[22px]">
-            {ticket.table
-              ? salePointDisplayName(ticket.table, ticket.tableSession, t)
+            {ticket.salePoint
+              ? salePointDisplayName(ticket.salePoint, ticket.serviceSession, t)
               : t(salePointKey("DELIVERY"))}
           </span>
           <span className="kicker truncate">#{dailyOrderNumber(ticket.orderNumber)}</span>

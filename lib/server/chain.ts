@@ -65,9 +65,9 @@ export async function getChainOverview(actor: CurrentStaff) {
           _sum: { grandTotal: true },
           _count: { _all: true },
         }),
-        prisma.tableSession.count({ where: { branchId: branch.id, status: "OPEN" } }),
+        prisma.serviceSession.count({ where: { branchId: branch.id, status: "OPEN" } }),
         prisma.shift.count({ where: { branchId: branch.id, status: "OPEN" } }),
-        prisma.restaurantTable.count({ where: { branchId: branch.id, isActive: true } }),
+        prisma.salePoint.count({ where: { branchId: branch.id, isActive: true } }),
         // นับเมนูที่ "ขายได้จริง" ในร้านนั้น (เมนูเชน + ของร้าน · ไม่นับของหมด/ไม่มีครัว/ไม่มีราคา)
         // ไม่ใช่จำนวนแถว — เมนูเชนแถวเดียวถูกใช้ทุกร้าน (เมนูกลางของเชน §6)
         countSellableItems({ id: branch.id, tenantId: actor.tenantId, currency: branch.currency }),

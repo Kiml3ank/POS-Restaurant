@@ -5,7 +5,7 @@ import type { Currency } from "@/lib/generated/prisma/enums";
 import { formatMoney } from "@/lib/money";
 import { dailyOrderNumber } from "@/lib/order-number";
 import { orderItemStatusKey, orderStatusKey } from "@/lib/order-status";
-import { canCancelOrderItem, canMoveTableSession, canServeOrderItem } from "@/lib/rbac";
+import { canCancelOrderItem, canMoveServiceSession, canServeOrderItem } from "@/lib/rbac";
 import { needsQueueNumber, showsInTableMap } from "@/lib/sale-point";
 import { getT } from "@/lib/server/locale";
 import { getCustomerMenu } from "@/lib/server/menu";
@@ -51,7 +51,7 @@ import {
  * ทันทีที่กดโดยไม่มีการเปลี่ยนหน้าคั่น และไม่ต้องกดย้อนกลับมาดูว่าสั่งอะไรไปแล้ว
  *
  * ตะกร้าที่เห็นตรงนี้คือ "ใบเดียวกัน" กับที่ลูกค้ากดจากมือถือ เพราะทั้งคู่ผูกกับ
- * TableSession เดียวกัน — พนักงานจึงเห็นของที่ลูกค้ากำลังเลือกอยู่ด้วย
+ * ServiceSession เดียวกัน — พนักงานจึงเห็นของที่ลูกค้ากำลังเลือกอยู่ด้วย
  *
  * สองมุมมองสลับกันที่ฝั่งซ้ายผ่าน `?view=` (ไม่ใช่ client state เพื่อให้ยังเป็น
  * Server Component ล้วนและกดได้ก่อน JS โหลดเสร็จ):
@@ -103,7 +103,7 @@ export async function SalePointScreen({
    * (การซ่อนปุ่มไม่ใช่การกันสิทธิ์ — `table-move.ts` ตรวจซ้ำเองอีกชั้นเสมอ)
    */
   const moveTargets =
-    session && showsInTableMap(table.kind) && canMoveTableSession(staff.role)
+    session && showsInTableMap(table.kind) && canMoveServiceSession(staff.role)
       ? await getMoveTargets(staff.branchId, table.id)
       : null;
 

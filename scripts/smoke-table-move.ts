@@ -6,8 +6,8 @@ import { prisma } from "@/lib/server/db";
 import { takePayment } from "@/lib/server/payment";
 import { openSalePointSession, openTableByStaff } from "@/lib/server/pos";
 import type { CurrentStaff } from "@/lib/server/staff-session";
-import { resolveSessionByToken } from "@/lib/server/table-session";
-import { mergeTableSessions, moveTableSession } from "@/lib/server/table-move";
+import { resolveSessionByToken } from "@/lib/server/service-session";
+import { mergeServiceSessions, moveServiceSession } from "@/lib/server/table-move";
 
 /**
  * Smoke test ของการย้ายโต๊ะ / รวมโต๊ะ (งานค้างจากบทที่ 9)
@@ -56,7 +56,7 @@ async function loadStaff(id: string): Promise<CurrentStaff> {
  * ออร์เดอร์ → ใบเสร็จ → การรับเงิน → รอบโต๊ะ → โต๊ะ
  */
 async function cleanup(branchId: string) {
-  const tables = await prisma.restaurantTable.findMany({
+  const tables = await prisma.salePoint.findMany({
     where: { branchId, name: { in: [SRC_NAME, DST_NAME, CNT_NAME] } },
     select: { id: true },
   });
@@ -67,30 +67,30 @@ async function cleanup(branchId: string) {
     return;
   }
 
-  const sessions = await prisma.tableSession.findMany({
-    where: { tableId: { in: tableIds } },
+  const sessions = await prisma.serviceSession.findMany({
+    where: { salePointId: { in: tableIds } },
     select: { id: true },
   });
 
   const sessionIds = sessions.map((session) => session.id);
 
   await prisma.orderItemModifier.deleteMany({
-    where: { orderItem: { order: { tableId: { in: tableIds } } } },
+    where: { orderItem: { order: { salePointId: { in: tableIds } } } },
   });
-  await prisma.orderItem.deleteMany({ where: { order: { tableId: { in: tableIds } } } });
-  await prisma.order.deleteMany({ where: { tableId: { in: tableIds } } });
-  await prisma.receipt.deleteMany({ where: { payment: { tableSessionId: { in: sessionIds } } } });
-  await prisma.payment.deleteMany({ where: { tableSessionId: { in: sessionIds } } });
+  await prisma.orderItem.deleteMany({ where: { order: { salePointId: { in: tableIds } } } });
+  await prisma.order.deleteMany({ where: { salePointId: { in: tableIds } } });
+  await prisma.receipt.deleteMany({ where: { payment: { serviceSessionId: { in: sessionIds } } } });
+  await prisma.payment.deleteMany({ where: { serviceSessionId: { in: sessionIds } } });
   await prisma.auditLog.deleteMany({ where: { entityId: { in: sessionIds } } });
-  await prisma.tableSession.deleteMany({ where: { id: { in: sessionIds } } });
-  await prisma.restaurantTable.deleteMany({ where: { id: { in: tableIds } } });
+  await prisma.serviceSession.deleteMany({ where: { id: { in: sessionIds } } });
+  await prisma.salePoint.deleteMany({ where: { id: { in: tableIds } } });
 }
 
 /** สร้างโต๊ะทดสอบสองตัวใหม่เอี่ยม */
 async function createTables(branchId: string) {
   const stamp = Date.now();
 
-  const src = await prisma.restaurantTable.create({
+  const src = await prisma.salePoint.create({
     data: {
       branchId,
       name: SRC_NAME,
@@ -101,7 +101,7 @@ async function createTables(branchId: string) {
     },
   });
 
-  const dst = await prisma.restaurantTable.create({
+  const dst = await prisma.salePoint.create({
     data: {
       branchId,
       name: DST_NAME,
@@ -133,13 +133,13 @@ async function openSessionWithOrders(
     throw new Error(`เปิดโต๊ะไม่สำเร็จ: ${opened.errorKey}`);
   }
 
-  const session = await prisma.tableSession.findFirstOrThrow({
-    where: { tableId, status: "OPEN" },
+  const session = await prisma.serviceSession.findFirstOrThrow({
+    where: { salePointId: tableId, status: "OPEN" },
     orderBy: { openedAt: "desc" },
   });
 
   const cartLine = {
-    tableSessionId: session.id,
+    serviceSessionId: session.id,
     branchId: staff.branchId,
     tableId,
     timezone,
@@ -168,11 +168,11 @@ async function main() {
   const session = await openSessionWithOrders(manager, src.id, 2, timezone);
 
   const before = await getSessionBill(branchId, session.id);
-  const ordersBefore = await prisma.order.count({ where: { tableSessionId: session.id } });
+  const ordersBefore = await prisma.order.count({ where: { serviceSessionId: session.id } });
 
   check("ตั้งต้นมีสองออร์เดอร์ (ส่งครัวแล้วหนึ่ง + ตะกร้าหนึ่ง)", ordersBefore === 2, `${ordersBefore} ใบ`);
 
-  const moved = await moveTableSession(manager, { sessionId: session.id, targetTableId: dst.id });
+  const moved = await moveServiceSession(manager, { sessionId: session.id, targetTableId: dst.id });
 
   check("ย้ายสำเร็จ", moved.ok === true, moved.ok ? "" : moved.errorKey);
   check(
@@ -195,21 +195,21 @@ async function main() {
   );
 
   const stillOnOldTable = await prisma.order.count({
-    where: { tableSessionId: session.id, tableId: src.id },
+    where: { serviceSessionId: session.id, salePointId: src.id },
   });
   check("ไม่มีออร์เดอร์ที่ยังชี้โต๊ะเดิมค้างอยู่", stillOnOldTable === 0, `${stillOnOldTable} ใบ`);
 
   const draftMoved = await prisma.order.count({
-    where: { tableSessionId: session.id, status: "DRAFT", tableId: dst.id },
+    where: { serviceSessionId: session.id, status: "DRAFT", salePointId: dst.id },
   });
   check("ตะกร้า DRAFT ย้ายตามไปด้วย", draftMoved === 1, `${draftMoved} ใบ`);
 
-  const movedSession = await prisma.tableSession.findUniqueOrThrow({ where: { id: session.id } });
-  check("รอบเดิมย้ายไปโต๊ะใหม่ ไม่ได้สร้างรอบใหม่", movedSession.tableId === dst.id);
+  const movedSession = await prisma.serviceSession.findUniqueOrThrow({ where: { id: session.id } });
+  check("รอบเดิมย้ายไปโต๊ะใหม่ ไม่ได้สร้างรอบใหม่", movedSession.salePointId === dst.id);
   check("การย้ายไม่แตะโซ่ merge (ต้องเป็น null)", movedSession.mergedIntoSessionId === null);
   check("รอบยังเปิดอยู่หลังย้าย", movedSession.status === "OPEN", movedSession.status);
 
-  const tablesAfter = await prisma.restaurantTable.findMany({
+  const tablesAfter = await prisma.salePoint.findMany({
     where: { id: { in: [src.id, dst.id] } },
     select: { id: true, status: true },
   });
@@ -239,14 +239,14 @@ async function main() {
   // ── ด่านที่ต้องปฏิเสธ ────────────────────────────────────────────────
   console.log("\n── ด่านที่ต้องปฏิเสธ ────────────────────────────────────────────\n");
 
-  const backToSame = await moveTableSession(manager, {
+  const backToSame = await moveServiceSession(manager, {
     sessionId: session.id,
     targetTableId: dst.id,
   });
   check("ย้ายไปโต๊ะเดิม = error", backToSame.ok === false, backToSame.ok ? "" : backToSame.errorKey);
 
   const secondSession = await openSessionWithOrders(manager, src.id, 3, timezone);
-  const intoOccupied = await moveTableSession(manager, {
+  const intoOccupied = await moveServiceSession(manager, {
     sessionId: secondSession.id,
     targetTableId: dst.id,
   });
@@ -257,18 +257,18 @@ async function main() {
   );
 
   const kitchen = await loadStaff("seed-staff-kitchen");
-  const noRight = await moveTableSession(kitchen, {
+  const noRight = await moveServiceSession(kitchen, {
     sessionId: secondSession.id,
     targetTableId: dst.id,
   });
   check("ครัวย้ายโต๊ะไม่ได้", noRight.ok === false, noRight.ok ? "" : noRight.errorKey);
 
-  const counter = await prisma.restaurantTable.findFirst({
+  const counter = await prisma.salePoint.findFirst({
     where: { branchId, kind: { not: "DINE_IN" } },
   });
 
   if (counter) {
-    const crossChannel = await moveTableSession(manager, {
+    const crossChannel = await moveServiceSession(manager, {
       sessionId: secondSession.id,
       targetTableId: counter.id,
     });
@@ -283,18 +283,18 @@ async function main() {
 
   if (otherBranch) {
     const foreignStaff: CurrentStaff = { ...manager, branchId: otherBranch.id };
-    const crossBranch = await moveTableSession(foreignStaff, {
+    const crossBranch = await moveServiceSession(foreignStaff, {
       sessionId: secondSession.id,
       targetTableId: dst.id,
     });
     check("ย้ายข้ามสาขา = error", crossBranch.ok === false, crossBranch.ok ? "" : crossBranch.errorKey);
   }
 
-  const flagged = await prisma.tableSession.update({
+  const flagged = await prisma.serviceSession.update({
     where: { id: secondSession.id },
     data: { staffCustomerId: manager.id, staffMealSetById: manager.id, staffMealSetAt: new Date() },
   });
-  const flaggedMove = await moveTableSession(manager, {
+  const flaggedMove = await moveServiceSession(manager, {
     sessionId: flagged.id,
     targetTableId: dst.id,
   });
@@ -304,7 +304,7 @@ async function main() {
     flaggedMove.ok ? "" : flaggedMove.errorKey,
   );
 
-  await prisma.tableSession.update({
+  await prisma.serviceSession.update({
     where: { id: secondSession.id },
     data: { staffCustomerId: null, staffMealSetById: null, staffMealSetAt: null },
   });
@@ -313,7 +313,7 @@ async function main() {
 
   // สถานะตอนนี้: `session` อยู่ที่โต๊ะ DST · `secondSession` อยู่ที่โต๊ะ SRC — เปิดอยู่ทั้งคู่
 
-  const mergeIntoItself = await mergeTableSessions(manager, {
+  const mergeIntoItself = await mergeServiceSessions(manager, {
     sourceSessionId: session.id,
     targetSessionId: session.id,
   });
@@ -323,7 +323,7 @@ async function main() {
     mergeIntoItself.ok ? "" : mergeIntoItself.errorKey,
   );
 
-  const kitchenMerge = await mergeTableSessions(kitchen, {
+  const kitchenMerge = await mergeServiceSessions(kitchen, {
     sourceSessionId: secondSession.id,
     targetSessionId: session.id,
   });
@@ -331,7 +331,7 @@ async function main() {
 
   if (otherBranch) {
     const foreignStaff: CurrentStaff = { ...manager, branchId: otherBranch.id };
-    const crossBranchMerge = await mergeTableSessions(foreignStaff, {
+    const crossBranchMerge = await mergeServiceSessions(foreignStaff, {
       sourceSessionId: secondSession.id,
       targetSessionId: session.id,
     });
@@ -348,12 +348,12 @@ async function main() {
    * ด่านชุดเดียวกันถูกเรียกสองครั้ง (ต้นทาง/ปลายทาง) — ถ้าวันหนึ่งมีคนก๊อป
    * เงื่อนไขไปเขียนซ้ำแล้วลืมฝั่งใดฝั่งหนึ่ง เคสคู่นี้คือตัวที่จับได้
    */
-  await prisma.tableSession.update({
+  await prisma.serviceSession.update({
     where: { id: secondSession.id },
     data: { staffCustomerId: manager.id, staffMealSetById: manager.id, staffMealSetAt: new Date() },
   });
 
-  const flaggedSource = await mergeTableSessions(manager, {
+  const flaggedSource = await mergeServiceSessions(manager, {
     sourceSessionId: secondSession.id,
     targetSessionId: session.id,
   });
@@ -363,7 +363,7 @@ async function main() {
     flaggedSource.ok ? "" : flaggedSource.errorKey,
   );
 
-  const flaggedTarget = await mergeTableSessions(manager, {
+  const flaggedTarget = await mergeServiceSessions(manager, {
     sourceSessionId: session.id,
     targetSessionId: secondSession.id,
   });
@@ -373,13 +373,13 @@ async function main() {
     flaggedTarget.ok ? "" : flaggedTarget.errorKey,
   );
 
-  await prisma.tableSession.update({
+  await prisma.serviceSession.update({
     where: { id: secondSession.id },
     data: { staffCustomerId: null, staffMealSetById: null, staffMealSetAt: null },
   });
 
   // ── ข้ามช่องทาง ──────────────────────────────────────────────────────
-  const counterTable = await prisma.restaurantTable.create({
+  const counterTable = await prisma.salePoint.create({
     data: {
       branchId,
       name: CNT_NAME,
@@ -396,7 +396,7 @@ async function main() {
     throw new Error(`เปิดบิลเคาน์เตอร์ไม่สำเร็จ: ${openedCounter.errorKey}`);
   }
 
-  const crossChannelSource = await mergeTableSessions(manager, {
+  const crossChannelSource = await mergeServiceSessions(manager, {
     sourceSessionId: openedCounter.session.id,
     targetSessionId: session.id,
   });
@@ -406,7 +406,7 @@ async function main() {
     crossChannelSource.ok ? "" : crossChannelSource.errorKey,
   );
 
-  const crossChannelTarget = await mergeTableSessions(manager, {
+  const crossChannelTarget = await mergeServiceSessions(manager, {
     sourceSessionId: secondSession.id,
     targetSessionId: openedCounter.session.id,
   });
@@ -419,23 +419,23 @@ async function main() {
   // ── รวมจริง ──────────────────────────────────────────────────────────
   const srcBill = await getSessionBill(branchId, secondSession.id);
   const dstBill = await getSessionBill(branchId, session.id);
-  const srcBefore = await prisma.tableSession.findUniqueOrThrow({
+  const srcBefore = await prisma.serviceSession.findUniqueOrThrow({
     where: { id: secondSession.id },
   });
-  const dstBefore = await prisma.tableSession.findUniqueOrThrow({ where: { id: session.id } });
-  const srcOrderCount = await prisma.order.count({ where: { tableSessionId: secondSession.id } });
+  const dstBefore = await prisma.serviceSession.findUniqueOrThrow({ where: { id: session.id } });
+  const srcOrderCount = await prisma.order.count({ where: { serviceSessionId: secondSession.id } });
 
   // ตะกร้าที่ยังไม่ได้กดส่งของทั้งสองฝั่ง — หลังรวมต้องเหลือใบเดียวและของครบ
   const srcDraftBefore = await prisma.order.findFirstOrThrow({
-    where: { tableSessionId: secondSession.id, status: "DRAFT" },
+    where: { serviceSessionId: secondSession.id, status: "DRAFT" },
     include: { items: { select: { id: true } } },
   });
   const dstDraftBefore = await prisma.order.findFirstOrThrow({
-    where: { tableSessionId: session.id, status: "DRAFT" },
+    where: { serviceSessionId: session.id, status: "DRAFT" },
     include: { items: { select: { id: true } } },
   });
 
-  const merged = await mergeTableSessions(manager, {
+  const merged = await mergeServiceSessions(manager, {
     sourceSessionId: secondSession.id,
     targetSessionId: session.id,
   });
@@ -482,7 +482,7 @@ async function main() {
    * จะมีใบหนึ่งที่ไม่มีใครเห็นทั้งจอพนักงานและมือถือลูกค้า แต่ยังบล็อกการคิดเงินอยู่
    */
   const draftsAfter = await prisma.order.findMany({
-    where: { tableSessionId: session.id, status: "DRAFT" },
+    where: { serviceSessionId: session.id, status: "DRAFT" },
   });
   check(
     "ตะกร้าเหลือใบเดียว (ไม่มีใบที่มองไม่เห็นบนหน้าจอค้างอยู่)",
@@ -502,16 +502,16 @@ async function main() {
     `${srcDraftBefore.subtotal} + ${dstDraftBefore.subtotal} = ${visibleCart?.subtotal ?? 0}`,
   );
 
-  const srcAfter = await prisma.tableSession.findUniqueOrThrow({ where: { id: secondSession.id } });
+  const srcAfter = await prisma.serviceSession.findUniqueOrThrow({ where: { id: secondSession.id } });
   check("รอบต้นทางเป็น MERGED", srcAfter.status === "MERGED", srcAfter.status);
   check("รอบต้นทางชี้ไปรอบปลายทาง", srcAfter.mergedIntoSessionId === session.id);
   check("รอบต้นทางบันทึกเวลาปิดไว้", srcAfter.closedAt !== null);
   check(
     "รอบต้นทางไม่มีออร์เดอร์เหลือ",
-    (await prisma.order.count({ where: { tableSessionId: secondSession.id } })) === 0,
+    (await prisma.order.count({ where: { serviceSessionId: secondSession.id } })) === 0,
   );
 
-  const dstAfter = await prisma.tableSession.findUniqueOrThrow({ where: { id: session.id } });
+  const dstAfter = await prisma.serviceSession.findUniqueOrThrow({ where: { id: session.id } });
   check("รอบปลายทางยังเปิดอยู่", dstAfter.status === "OPEN", dstAfter.status);
   check(
     "pax บวกกัน (รายงานยอดต่อหัวบทที่ 15 ต้องได้ตัวหารที่ถูก)",
@@ -519,7 +519,7 @@ async function main() {
     `${srcBefore.pax} + ${dstBefore.pax} = ${dstAfter.pax}`,
   );
 
-  const tablesAfterMerge = await prisma.restaurantTable.findMany({
+  const tablesAfterMerge = await prisma.salePoint.findMany({
     where: { id: { in: [src.id, dst.id] } },
     select: { id: true, status: true },
   });
@@ -602,13 +602,13 @@ async function main() {
     throw new Error(`เปิดโต๊ะใหม่ไม่สำเร็จ: ${reopened.errorKey}`);
   }
 
-  const paidMerge = await mergeTableSessions(manager, {
+  const paidMerge = await mergeServiceSessions(manager, {
     sourceSessionId: session.id,
     targetSessionId: reopened.session.id,
   });
   check("รวมรอบที่จ่ายเงินแล้ว = error", paidMerge.ok === false, paidMerge.ok ? "" : paidMerge.errorKey);
 
-  const mergedAgain = await mergeTableSessions(manager, {
+  const mergedAgain = await mergeServiceSessions(manager, {
     sourceSessionId: secondSession.id,
     targetSessionId: reopened.session.id,
   });
@@ -633,7 +633,7 @@ async function main() {
   }
 
   const hopB = openedB.session;
-  const mergeAtoB = await mergeTableSessions(manager, {
+  const mergeAtoB = await mergeServiceSessions(manager, {
     sourceSessionId: hopA.id,
     targetSessionId: hopB.id,
   });
@@ -647,8 +647,8 @@ async function main() {
   );
   check(
     "หน้าจอลูกค้าได้ชื่อโต๊ะปลายทางไปแสดง",
-    followedOneHop?.table.name === DST_NAME,
-    followedOneHop?.table.name ?? "null",
+    followedOneHop?.salePoint.name === DST_NAME,
+    followedOneHop?.salePoint.name ?? "null",
   );
 
   const openedC = await openTableByStaff(manager, src.id, 1);
@@ -658,7 +658,7 @@ async function main() {
   }
 
   const hopC = openedC.session;
-  const mergeBtoC = await mergeTableSessions(manager, {
+  const mergeBtoC = await mergeServiceSessions(manager, {
     sourceSessionId: hopB.id,
     targetSessionId: hopC.id,
   });
@@ -686,7 +686,7 @@ async function main() {
     );
   }
 
-  await prisma.tableSession.update({
+  await prisma.serviceSession.update({
     where: { id: hopC.id },
     data: { expiresAt: new Date(Date.now() - 1000) },
   });
@@ -699,7 +699,7 @@ async function main() {
    * โซ่ที่วนกลับมาที่เดิม (ข้อมูลเพี้ยน) ต้องคืน null ไม่ใช่วนจนค้างทั้ง request
    * — เขียนสถานะเองตรง ๆ เพราะเส้นทางปกติสร้างโซ่แบบนี้ไม่ได้
    */
-  await prisma.tableSession.update({
+  await prisma.serviceSession.update({
     where: { id: hopC.id },
     data: { status: "MERGED", mergedIntoSessionId: hopA.id },
   });
@@ -710,7 +710,7 @@ async function main() {
   await cleanup(branchId);
   check(
     "ล้างโต๊ะทดสอบหมดแล้ว",
-    (await prisma.restaurantTable.count({
+    (await prisma.salePoint.count({
       where: { branchId, name: { in: [SRC_NAME, DST_NAME, CNT_NAME] } },
     })) === 0,
   );

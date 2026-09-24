@@ -7,7 +7,7 @@ import { formatMoney } from "@/lib/money";
 import { orderItemStatusKey, orderStatusKey } from "@/lib/order-status";
 import { getPlacedOrders } from "@/lib/server/cart";
 import { getT } from "@/lib/server/locale";
-import { resolveCustomerContext } from "@/lib/server/table-session";
+import { resolveCustomerContext } from "@/lib/server/service-session";
 
 import { CustomerHeader } from "../_components/customer-header";
 

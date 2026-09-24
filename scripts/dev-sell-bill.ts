@@ -40,10 +40,10 @@ async function main() {
   });
 
   const table =
-    (await prisma.restaurantTable.findFirst({
+    (await prisma.salePoint.findFirst({
       where: { branchId: staff.branchId, name: TABLE_NAME },
     })) ??
-    (await prisma.restaurantTable.create({
+    (await prisma.salePoint.create({
       data: {
         branchId: staff.branchId,
         name: TABLE_NAME,
@@ -63,13 +63,13 @@ async function main() {
       throw new Error(`เปิดโต๊ะไม่สำเร็จ: ${opened.errorKey}`);
     }
 
-    const session = await prisma.tableSession.findFirstOrThrow({
-      where: { tableId: table.id, status: "OPEN" },
+    const session = await prisma.serviceSession.findFirstOrThrow({
+      where: { salePointId: table.id, status: "OPEN" },
       orderBy: { openedAt: "desc" },
     });
 
     await addToCart({
-      tableSessionId: session.id,
+      serviceSessionId: session.id,
       branchId: staff.branchId,
       tableId: table.id,
       timezone: staff.branch.timezone,

@@ -8,7 +8,7 @@ import {
 import { isStaffScreen } from "@/lib/rbac";
 import { subscribeToBranch } from "@/lib/server/realtime";
 import { getCurrentStaff } from "@/lib/server/staff-session";
-import { resolveCustomerContext } from "@/lib/server/table-session";
+import { resolveCustomerContext } from "@/lib/server/service-session";
 
 /**
  * ท่อ realtime ของทั้งระบบ — Server-Sent Events ผ่าน Route Handler (บทที่ 8)

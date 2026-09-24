@@ -37,7 +37,7 @@ export type StaffMealResult = { ok: true } | { ok: false; errorKey: MessageKey; 
 /**
  * ติดธง "พนักงานกิน" ให้รอบโต๊ะที่เปิดอยู่ของโต๊ะนี้
  *
- * รับ `tableId` ไม่ใช่ `tableSessionId` เพราะหน้าจอรู้จักโต๊ะ ไม่ได้รู้จักรอบ —
+ * รับ `tableId` ไม่ใช่ `serviceSessionId` เพราะหน้าจอรู้จักโต๊ะ ไม่ได้รู้จักรอบ —
  * แบบเดียวกับ `takePayment()` และด้วยเหตุผลเดียวกัน: รอบโต๊ะอาจถูกปิดไประหว่างที่
  * หน้าจอค้างอยู่ การหารอบสด ๆ ที่นี่จึงถูกกว่าการเชื่อ id ที่หน้าจอถือไว้
  */
@@ -52,7 +52,7 @@ export async function setStaffMeal(
     return { ok: false, errorKey: "error.cannot_set_staff_meal" as const };
   }
 
-  const table = await prisma.restaurantTable.findFirst({
+  const table = await prisma.salePoint.findFirst({
     where: { id: tableId, branchId: staff.branchId, isActive: true },
     select: { id: true },
   });
@@ -79,10 +79,10 @@ export async function setStaffMeal(
   const ipAddress = await clientIp();
 
   const outcome = await prisma.$transaction(async (tx) => {
-    const session = await tx.tableSession.findFirst({
+    const session = await tx.serviceSession.findFirst({
       where: sessionId
-        ? { id: sessionId, tableId: table.id, status: "OPEN" }
-        : { tableId: table.id, status: "OPEN" },
+        ? { id: sessionId, salePointId: table.id, status: "OPEN" }
+        : { salePointId: table.id, status: "OPEN" },
       orderBy: { openedAt: "desc" },
       select: { id: true, staffCustomerId: true },
     });
@@ -102,27 +102,27 @@ export async function setStaffMeal(
      * ต้องใช้ partial unique index ที่ Prisma ยังประกาศให้ไม่ได้ — ชั้นที่เหลือคือ
      * AuditLog ที่บันทึกทุกครั้ง ทำให้เคสนี้ตรวจเจอย้อนหลังได้แม้จะหลุดมา)
      */
-    const otherOpen = await tx.tableSession.findFirst({
+    const otherOpen = await tx.serviceSession.findFirst({
       where: {
         branchId: staff.branchId,
         status: "OPEN",
         staffCustomerId: customer.id,
         id: { not: session.id },
       },
-      select: { table: { select: { name: true } } },
+      select: { salePoint: { select: { name: true } } },
     });
 
     if (otherOpen) {
       return {
         kind: "error" as const,
         errorKey: "error.staff_meal_other_bill" as const,
-        params: { name: customer.name, table: otherOpen.table.name },
+        params: { name: customer.name, table: otherOpen.salePoint.name },
       };
     }
 
     const now = new Date();
 
-    await tx.tableSession.update({
+    await tx.serviceSession.update({
       where: { id: session.id },
       data: {
         staffCustomerId: customer.id,
@@ -182,7 +182,7 @@ export async function clearStaffMeal(
     return { ok: false, errorKey: "error.cannot_clear_staff_meal" as const };
   }
 
-  const table = await prisma.restaurantTable.findFirst({
+  const table = await prisma.salePoint.findFirst({
     where: { id: tableId, branchId: staff.branchId, isActive: true },
     select: { id: true },
   });
@@ -193,10 +193,10 @@ export async function clearStaffMeal(
 
   const ipAddress = await clientIp();
 
-  const session = await prisma.tableSession.findFirst({
+  const session = await prisma.serviceSession.findFirst({
     where: sessionId
-      ? { id: sessionId, tableId: table.id, status: "OPEN" }
-      : { tableId: table.id, status: "OPEN" },
+      ? { id: sessionId, salePointId: table.id, status: "OPEN" }
+      : { salePointId: table.id, status: "OPEN" },
     orderBy: { openedAt: "desc" },
     select: { id: true, staffCustomerId: true, staffCustomer: { select: { name: true } } },
   });
@@ -210,7 +210,7 @@ export async function clearStaffMeal(
     return { ok: true };
   }
 
-  await prisma.tableSession.update({
+  await prisma.serviceSession.update({
     where: { id: session.id },
     data: { staffCustomerId: null, staffMealSetById: null, staffMealSetAt: null },
   });
@@ -295,7 +295,7 @@ async function staffMealSnapshot(branchId: string, sessionId: string) {
     }),
     prisma.order.findMany({
       where: {
-        tableSessionId: sessionId,
+        serviceSessionId: sessionId,
         status: { in: ["PLACED", "IN_PROGRESS", "READY", "SERVED"] },
       },
       select: { items: { where: { status: { not: "CANCELLED" } }, select: { lineTotal: true } } },

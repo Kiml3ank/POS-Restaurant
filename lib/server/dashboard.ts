@@ -65,16 +65,16 @@ async function buildDashboard(staff: CurrentStaff) {
         grandTotal: true,
         discountAmount: true,
         staffCustomerId: true,
-        tableSession: { select: { table: { select: { kind: true } } } },
+        serviceSession: { select: { salePoint: { select: { kind: true } } } },
       },
     }),
 
     // รอบขายที่ยังเปิดอยู่ = ของที่ค้างอยู่หน้าร้าน "ตอนนี้" ไม่เกี่ยวกับวันนี้
-    prisma.tableSession.findMany({
+    prisma.serviceSession.findMany({
       where: { branchId, status: "OPEN" },
       select: {
         id: true,
-        table: { select: { kind: true } },
+        salePoint: { select: { kind: true } },
         orders: { select: { status: true, grandTotal: true, subtotal: true } },
       },
     }),
@@ -118,7 +118,7 @@ async function buildDashboard(staff: CurrentStaff) {
       amount: method.amount + payment.grandTotal,
     });
 
-    const kind = payment.tableSession.table.kind;
+    const kind = payment.serviceSession.salePoint.kind;
     const channel = byChannel.get(kind) ?? { count: 0, amount: 0 };
     byChannel.set(kind, { count: channel.count + 1, amount: channel.amount + payment.grandTotal });
   }
@@ -174,8 +174,8 @@ async function buildDashboard(staff: CurrentStaff) {
 
     now: {
       openBills: openSessions.length,
-      openDineIn: openSessions.filter((session) => session.table.kind === "DINE_IN").length,
-      openTakeaway: openSessions.filter((session) => session.table.kind !== "DINE_IN").length,
+      openDineIn: openSessions.filter((session) => session.salePoint.kind === "DINE_IN").length,
+      openTakeaway: openSessions.filter((session) => session.salePoint.kind !== "DINE_IN").length,
       /** ยอดที่ยังไม่ได้เก็บของบิลที่เปิดอยู่ — ค่าอาหารดิบ ยังไม่บวก VAT/ค่าบริการ */
       openSubtotal: openSessions.reduce(
         (sum, session) =>

@@ -322,7 +322,7 @@ export function canViewDashboard(role: StaffRole): boolean {
  * ตัวคุมจึงไม่ใช่การจำกัดสิทธิ์ แต่คือ **AuditLog ที่เก็บยอดเงินที่ถูกย้าย**
  * บวกกับด่าน "ห้ามแตะรอบที่รับเงินไปแล้ว" ใน `lib/server/table-move.ts`
  */
-export function canMoveTableSession(role: StaffRole): boolean {
+export function canMoveServiceSession(role: StaffRole): boolean {
   return canAccessScreen(role, "pos");
 }
 

@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { formatMoney } from "@/lib/money";
 import { getCustomerMenuItem } from "@/lib/server/menu";
-import { resolveCustomerContext } from "@/lib/server/table-session";
+import { resolveCustomerContext } from "@/lib/server/service-session";
 
 import { ItemOptionsForm, type OptionGroupView } from "@/components/item-options-form";
 import { addToCartAction } from "../../actions";

@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { addToCart, placeOrder, setCartLineQuantity } from "@/lib/server/cart";
-import { openTableSession, resolveCustomerContext } from "@/lib/server/table-session";
+import { openServiceSession, resolveCustomerContext } from "@/lib/server/service-session";
 
 import { formError, type FormState } from "@/lib/form-state";
 
@@ -13,7 +13,7 @@ import { formError, type FormState } from "@/lib/form-state";
  *
  * ข้อควรระวังที่ docs ของ Next.js เตือนไว้: Server Action ถูกยิงตรงด้วย POST
  * ได้โดยไม่ผ่าน UI ของเรา ทุกฟังก์ชันในไฟล์นี้จึงต้องตรวจสิทธิ์เองทุกครั้ง
- * ที่นี่ "สิทธิ์" ของลูกค้าคือ cookie ที่ชี้ไป TableSession ที่ยังเปิดอยู่ของโต๊ะนั้น
+ * ที่นี่ "สิทธิ์" ของลูกค้าคือ cookie ที่ชี้ไป ServiceSession ที่ยังเปิดอยู่ของโต๊ะนั้น
  * — ตรวจจาก resolveCustomerContext() ทุกฟังก์ชัน ไม่มีข้อยกเว้น
  */
 
@@ -33,7 +33,7 @@ export async function openTableSessionAction(
     return { status: "error", messageKey: "error.pax_range_20" };
   }
 
-  const session = await openTableSession(tableCode, pax);
+  const session = await openServiceSession(tableCode, pax);
 
   if (!session) {
     return { status: "error", messageKey: "error.table_not_available" };
@@ -56,7 +56,7 @@ export async function addToCartAction(
   }
 
   const result = await addToCart({
-    tableSessionId: context.session.id,
+    serviceSessionId: context.session.id,
     branchId: context.branch.id,
     /**
      * โต๊ะของ **รอบขาย** ไม่ใช่โต๊ะที่สแกน QR มา
@@ -64,7 +64,7 @@ export async function addToCartAction(
      * ต่างกันจริงหลังพนักงานย้าย/รวมโต๊ะ — ถ้าใช้โต๊ะที่สแกน ออร์เดอร์จะชี้โต๊ะเดิม
      * ทั้งที่รอบอยู่โต๊ะใหม่ แล้วตั๋วครัวกับใบเสร็จจะเรียกชื่อโต๊ะผิด
      */
-    tableId: context.session.tableId,
+    tableId: context.session.salePointId,
     timezone: context.branch.timezone,
     menuItemId: String(formData.get("menuItemId") ?? ""),
     quantity: Number.parseInt(String(formData.get("quantity") ?? "1"), 10),

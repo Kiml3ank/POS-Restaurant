@@ -119,11 +119,11 @@ export async function getSettings(branchId: string) {
      * `_count` มาด้วยเพราะหน้าจอต้องรู้ก่อนกดว่า "ลบได้ไหม" — กติกาเดียวกับ
      * สถานีครัวและเมนู: ลบจริงได้เฉพาะของที่ไม่เคยถูกใช้ ที่เหลือปิดใช้งานแทน
      * และต้องนับ `sessions` ด้วย ไม่ใช่แค่ `orders` เพราะ
-     * `TableSession.tableId` เป็น **Cascade** — ลบโต๊ะแล้วรอบขายเก่าจะหายตามไป
+     * `ServiceSession.tableId` เป็น **Cascade** — ลบโต๊ะแล้วรอบขายเก่าจะหายตามไป
      * เงียบ ๆ ทั้งที่มันคือประวัติ (ต่างจาก `Order.tableId` ที่เป็น Restrict
      * และฐานข้อมูลจะกันให้เอง)
      */
-    prisma.restaurantTable.findMany({
+    prisma.salePoint.findMany({
       where: { branchId },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       select: {
@@ -134,8 +134,8 @@ export async function getSettings(branchId: string) {
         kind: true,
         sortOrder: true,
         isActive: true,
-        _count: { select: { orders: true, sessions: true } },
-        sessions: {
+        _count: { select: { orders: true, serviceSessions: true } },
+        serviceSessions: {
           where: { status: "OPEN" },
           select: { id: true },
           take: 1,
@@ -150,13 +150,13 @@ export async function getSettings(branchId: string) {
     tenant: branch.tenant,
     stations,
     tables: tables.map((table) => {
-      const { sessions, ...rest } = table;
+      const { serviceSessions, ...rest } = table;
       return {
         ...rest,
         /** มีบิลเปิดค้างอยู่ไหม — ห้ามปิดใช้งาน/ลบขณะที่ยังมีเงินค้าง */
-        hasOpenSession: sessions.length > 0,
+        hasOpenSession: serviceSessions.length > 0,
         /** ไม่เคยถูกใช้เลย = ลบจริงได้ · เคยถูกใช้ = ปิดใช้งานได้อย่างเดียว */
-        deletable: table._count.orders === 0 && table._count.sessions === 0,
+        deletable: table._count.orders === 0 && table._count.serviceSessions === 0,
       };
     }),
     /**
@@ -562,7 +562,7 @@ async function generateTableCode(): Promise<string> {
       code += TABLE_CODE_ALPHABET[bytes[i] % TABLE_CODE_ALPHABET.length];
     }
 
-    const taken = await prisma.restaurantTable.findUnique({
+    const taken = await prisma.salePoint.findUnique({
       where: { tableCode: code },
       select: { id: true },
     });
@@ -600,11 +600,11 @@ export async function upsertTable(
   }
 
   const existing = tableId
-    ? await prisma.restaurantTable.findFirst({
+    ? await prisma.salePoint.findFirst({
         where: { id: tableId, branchId: actor.branchId },
         include: {
-          _count: { select: { sessions: true } },
-          sessions: { where: { status: "OPEN" }, select: { id: true }, take: 1 },
+          _count: { select: { serviceSessions: true } },
+          serviceSessions: { where: { status: "OPEN" }, select: { id: true }, take: 1 },
         },
       })
     : null;
@@ -615,7 +615,7 @@ export async function upsertTable(
 
   // ชื่อซ้ำในสาขาเดียวกันไม่ได้ (@@unique([branchId, name])) — ตรวจเองก่อนเพื่อคืน
   // ข้อความที่คนอ่านรู้เรื่อง แทน P2002 ดิบ ๆ จาก Prisma
-  const duplicate = await prisma.restaurantTable.findFirst({
+  const duplicate = await prisma.salePoint.findFirst({
     where: { branchId: actor.branchId, name, ...(existing ? { id: { not: existing.id } } : {}) },
     select: { id: true },
   });
@@ -634,7 +634,7 @@ export async function upsertTable(
    * (เคยคิดค่าบริการ 10% กลายเป็นช่องที่ไม่คิด) และรอบที่เปิดค้างอยู่จะหลุด
    * จากผังโต๊ะไปโผล่ในแถบคิวโดยไม่มีเลขคิว
    */
-  if (existing && existing.kind !== input.kind && existing._count.sessions > 0) {
+  if (existing && existing.kind !== input.kind && existing._count.serviceSessions > 0) {
     return fail("error.sale_point_kind_locked");
   }
 
@@ -646,12 +646,12 @@ export async function upsertTable(
    * จากสายตาพนักงาน ซึ่งเป็นบั๊กตระกูลเดียวกับที่ `expiresAt` เคยทำไว้
    * (ดู archive/report/2026-08-25-expired-session-billable.md)
    */
-  if (existing && existing.isActive && !input.isActive && existing.sessions.length > 0) {
+  if (existing && existing.isActive && !input.isActive && existing.serviceSessions.length > 0) {
     return fail("error.sale_point_has_open_bill");
   }
 
   const saved = existing
-    ? await prisma.restaurantTable.update({
+    ? await prisma.salePoint.update({
         where: { id: existing.id },
         data: {
           name,
@@ -662,7 +662,7 @@ export async function upsertTable(
         },
         select: { id: true, tableCode: true },
       })
-    : await prisma.restaurantTable.create({
+    : await prisma.salePoint.create({
         data: {
           branchId: actor.branchId,
           name,
@@ -708,7 +708,7 @@ export async function upsertTable(
  * ในบทที่ 13b: มันคือ **การเพิกถอนของเก่า** ไม่ใช่การแก้ข้อมูล คนกดต้องตั้งใจกด
  *
  * ใช้ตอน QR รั่ว (ลูกค้าถ่ายรูปไว้แล้วสั่งจากบ้าน / กระดาษหลุดไปนอกร้าน)
- * — อีกชั้นที่กันเรื่องเดียวกันคือ `TableSession.expiresAt` แต่ตัวนั้นกันได้แค่
+ * — อีกชั้นที่กันเรื่องเดียวกันคือ `ServiceSession.expiresAt` แต่ตัวนั้นกันได้แค่
  * รอบที่เปิดอยู่ ส่วนตัวนี้ตัดที่ตัว QR เลย
  */
 export async function rotateTableCode(
@@ -719,7 +719,7 @@ export async function rotateTableCode(
     return fail("error.cannot_reissue_qr");
   }
 
-  const table = await prisma.restaurantTable.findFirst({
+  const table = await prisma.salePoint.findFirst({
     where: { id: tableId, branchId: actor.branchId },
   });
 
@@ -729,7 +729,7 @@ export async function rotateTableCode(
 
   const tableCode = await generateTableCode();
 
-  await prisma.restaurantTable.update({
+  await prisma.salePoint.update({
     where: { id: table.id },
     data: { tableCode },
   });
@@ -751,7 +751,7 @@ export async function rotateTableCode(
  * ลบจุดขาย — **ได้เฉพาะตัวที่ไม่เคยถูกใช้เลย** (กติกาเดียวกับสถานีครัวและเมนู)
  *
  * ⚠ ต้องนับ `sessions` เองด้วย ห้ามพึ่งฐานข้อมูลอย่างเดียว:
- * `Order.tableId` เป็น Restrict (ฐานกันให้) แต่ `TableSession.tableId` เป็น
+ * `Order.tableId` เป็น Restrict (ฐานกันให้) แต่ `ServiceSession.tableId` เป็น
  * **Cascade** — โต๊ะที่เคยเปิดรอบแต่ลูกค้ายังไม่ได้สั่งอะไร จะลบผ่านฉลุยแล้ว
  * พารอบขายเก่าหายไปด้วยเงียบ ๆ ทั้งที่มันคือประวัติที่ AuditLog อ้างถึงอยู่
  */
@@ -760,7 +760,7 @@ export async function deleteTable(actor: CurrentStaff, tableId: string): Promise
     return fail("error.cannot_delete_tables");
   }
 
-  const table = await prisma.restaurantTable.findFirst({
+  const table = await prisma.salePoint.findFirst({
     where: { id: tableId, branchId: actor.branchId },
   });
 
@@ -769,15 +769,15 @@ export async function deleteTable(actor: CurrentStaff, tableId: string): Promise
   }
 
   const [orders, sessions] = await Promise.all([
-    prisma.order.count({ where: { tableId: table.id } }),
-    prisma.tableSession.count({ where: { tableId: table.id } }),
+    prisma.order.count({ where: { salePointId: table.id } }),
+    prisma.serviceSession.count({ where: { salePointId: table.id } }),
   ]);
 
   if (orders > 0 || sessions > 0) {
     return fail("error.sale_point_has_history", { name: table.name });
   }
 
-  await prisma.restaurantTable.delete({ where: { id: table.id } });
+  await prisma.salePoint.delete({ where: { id: table.id } });
 
   await writeSettingsAudit({
     branchId: actor.branchId,

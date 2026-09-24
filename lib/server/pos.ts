@@ -10,7 +10,7 @@ import { prisma } from "@/lib/server/db";
 import { syncOrderStatusFromItems } from "@/lib/server/order-progress";
 import { publishRealtimeEvent } from "@/lib/server/realtime";
 import type { CurrentStaff } from "@/lib/server/staff-session";
-import { openOrJoinTableSession } from "@/lib/server/table-session";
+import { openOrJoinServiceSession } from "@/lib/server/service-session";
 
 /**
  * ข้อมูลและคำสั่งฝั่งเครื่องพนักงาน (บทที่ 9)
@@ -51,12 +51,12 @@ export type PosOrder = PosTableDetail["orders"][number];
 /**
  * ⚠ กฎเรื่อง `expiresAt` ที่ใช้ทั้งไฟล์นี้ — **ฝั่งพนักงานไม่กรองอายุรอบ**
  *
- * `TableSession.expiresAt` เป็นด่านของ **ลูกค้า** อย่างเดียว: กันเคส
+ * `ServiceSession.expiresAt` เป็นด่านของ **ลูกค้า** อย่างเดียว: กันเคส
  * "ถ่ายรูป QR ไว้แล้วสั่งจากบ้านอีกสามวันถัดมา" (ดู resolveSessionByToken())
  *
  * เดิมทุก query ในไฟล์นี้กรอง `expiresAt: { gt: now }` ตามไปด้วย ซึ่งแปลว่า
  * **พอรอบโต๊ะครบ 3 ชม. บิลที่ยังไม่จ่ายจะหายไปจากสายตาพนักงานทั้งหมด**:
- * ผังโต๊ะขึ้นว่าว่าง · หน้าคิดเงินบอกว่าไม่มีบิล · closeTableSession() ก็ปิดไม่ได้
+ * ผังโต๊ะขึ้นว่าว่าง · หน้าคิดเงินบอกว่าไม่มีบิล · closeServiceSession() ก็ปิดไม่ได้
  * เพราะมีของเข้าครัวไปแล้ว → ของที่ทำเสร็จแล้วค้างบนจอครัวโดยไม่มีใครปิดได้เลย
  * (เจอจริง: รอบโต๊ะ A1 หมดอายุ 04:31 โดยมีกะเพรา READY ค้างอยู่)
  *
@@ -65,7 +65,7 @@ export type PosOrder = PosTableDetail["orders"][number];
  * มีเคสตรึงไว้ใน `npm run smoke:bill` ทั้งสองด้าน (พนักงานเห็น · ลูกค้าไม่เห็น)
  */
 export async function getPosTables(branchId: string) {
-  const tables = await prisma.restaurantTable.findMany({
+  const tables = await prisma.salePoint.findMany({
     /**
      * ผังโต๊ะแสดงเฉพาะ "โต๊ะนั่ง"
      *
@@ -78,7 +78,7 @@ export async function getPosTables(branchId: string) {
     where: { branchId, isActive: true, kind: "DINE_IN" },
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     include: {
-      sessions: {
+      serviceSessions: {
         where: { status: "OPEN" },
         orderBy: { openedAt: "desc" },
         take: 1,
@@ -93,7 +93,7 @@ export async function getPosTables(branchId: string) {
   });
 
   return tables.map((table) => {
-    const session = table.sessions[0] ?? null;
+    const session = table.serviceSessions[0] ?? null;
     const orders = session?.orders ?? [];
     const items = orders.flatMap((order) => order.items);
 
@@ -130,7 +130,7 @@ export async function getPosTables(branchId: string) {
  * พนักงานกำลังกดอยู่ ใช้ `getPosSession()` แทน
  */
 export async function getPosTable(branchId: string, tableId: string) {
-  const table = await prisma.restaurantTable.findFirst({
+  const table = await prisma.salePoint.findFirst({
     where: { id: tableId, branchId, isActive: true },
   });
 
@@ -138,8 +138,8 @@ export async function getPosTable(branchId: string, tableId: string) {
     return null;
   }
 
-  const session = await prisma.tableSession.findFirst({
-    where: { tableId: table.id, status: "OPEN" },
+  const session = await prisma.serviceSession.findFirst({
+    where: { salePointId: table.id, status: "OPEN" },
     orderBy: { openedAt: "desc" },
   });
 
@@ -156,7 +156,7 @@ export async function getPosTable(branchId: string, tableId: string) {
  * ต้องไปดูที่ใบเสร็จ (บทที่ 12) ไม่ใช่กลับมาสั่งของเพิ่มในรอบที่ปิดไปแล้ว
  */
 export async function getPosSession(branchId: string, sessionId: string) {
-  const session = await prisma.tableSession.findFirst({
+  const session = await prisma.serviceSession.findFirst({
     where: { id: sessionId, branchId, status: "OPEN" },
   });
 
@@ -164,8 +164,8 @@ export async function getPosSession(branchId: string, sessionId: string) {
     return null;
   }
 
-  const table = await prisma.restaurantTable.findFirst({
-    where: { id: session.tableId, branchId, isActive: true },
+  const table = await prisma.salePoint.findFirst({
+    where: { id: session.salePointId, branchId, isActive: true },
   });
 
   if (!table) {
@@ -187,15 +187,15 @@ export async function getPosSession(branchId: string, sessionId: string) {
  * ไม่ใช่เรียงตามเวลาที่เปิดล่าสุดแบบผังโต๊ะ
  */
 export async function getOpenSalePointSessions(branchId: string) {
-  const sessions = await prisma.tableSession.findMany({
+  const sessions = await prisma.serviceSession.findMany({
     where: {
       branchId,
       status: "OPEN",
-      table: { kind: { not: "DINE_IN" } },
+      salePoint: { kind: { not: "DINE_IN" } },
     },
     orderBy: [{ queueDay: "asc" }, { queueNumber: "asc" }],
     include: {
-      table: { select: { id: true, name: true, kind: true } },
+      salePoint: { select: { id: true, name: true, kind: true } },
       orders: {
         where: { status: { in: [...LIVE_ORDER_STATUSES] } },
         include: { items: { select: { status: true, quantity: true } } },
@@ -211,7 +211,7 @@ export async function getOpenSalePointSessions(branchId: string) {
       queueNumber: session.queueNumber,
       customerName: session.customerName,
       openedAt: session.openedAt,
-      table: session.table,
+      table: session.salePoint,
       runningTotal: session.orders
         .filter((order) => order.status !== "DRAFT")
         .reduce((sum, order) => sum + order.subtotal, 0),
@@ -239,11 +239,11 @@ export type SalePointQueueEntry = Awaited<ReturnType<typeof getOpenSalePointSess
  * เข้ากับก้อนไหน — ปุ่มที่บอกแค่ชื่อโต๊ะทำให้กดผิดโต๊ะแล้วรู้ตัวตอนคิดเงินแล้ว
  */
 export async function getMoveTargets(branchId: string, currentTableId: string) {
-  const tables = await prisma.restaurantTable.findMany({
+  const tables = await prisma.salePoint.findMany({
     where: { branchId, isActive: true, kind: "DINE_IN", id: { not: currentTableId } },
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     include: {
-      sessions: {
+      serviceSessions: {
         where: { status: "OPEN" },
         orderBy: { openedAt: "desc" },
         take: 1,
@@ -256,7 +256,7 @@ export async function getMoveTargets(branchId: string, currentTableId: string) {
   const occupied: { id: string; name: string; sessionId: string; total: number }[] = [];
 
   for (const table of tables) {
-    const open = table.sessions[0];
+    const open = table.serviceSessions[0];
 
     if (!open) {
       free.push({ id: table.id, name: table.name });
@@ -283,13 +283,13 @@ export async function getMoveTargets(branchId: string, currentTableId: string) {
  * แยกจาก `openTableByStaff()` เพราะความหมายต่างกันจริง ไม่ใช่แค่ชื่อ:
  * เปิดโต๊ะต้องกรอกจำนวนคนและ "เข้าร่วมรอบเดิมถ้ามี" · เปิดบิลซื้อกลับไม่มี
  * จำนวนคนให้กรอก (ลูกค้าไม่ได้นั่ง) และ **ต้องได้ใบใหม่เสมอ** ซึ่ง
- * `openOrJoinTableSession()` จัดการให้แล้วตาม `kind` ของจุดขาย
+ * `openOrJoinServiceSession()` จัดการให้แล้วตาม `kind` ของจุดขาย
  *
  * ปฏิเสธจุดขายที่เป็นโต๊ะนั่งโดยตั้งใจ — ถ้าปล่อยผ่าน จะเปิดบิลซ้อนบนโต๊ะที่
  * ลูกค้านั่งอยู่ได้ แล้วบิลของโต๊ะนั้นจะแตกเป็นสองใบโดยไม่มีใครตั้งใจ
  */
 export async function openSalePointSession(staff: CurrentStaff, tableId: string) {
-  const table = await prisma.restaurantTable.findFirst({
+  const table = await prisma.salePoint.findFirst({
     where: { id: tableId, branchId: staff.branchId, isActive: true },
   });
 
@@ -301,7 +301,7 @@ export async function openSalePointSession(staff: CurrentStaff, tableId: string)
     return { ok: false as const, errorKey: "error.sale_point_is_table" as const };
   }
 
-  const session = await openOrJoinTableSession({
+  const session = await openOrJoinServiceSession({
     tableId: table.id,
     branchId: staff.branchId,
     pax: 1,
@@ -342,16 +342,16 @@ export async function setSessionCustomerName(
   sessionId: string,
   rawName: string,
 ) {
-  const session = await prisma.tableSession.findFirst({
+  const session = await prisma.serviceSession.findFirst({
     where: { id: sessionId, branchId: staff.branchId, status: "OPEN" },
-    include: { table: { select: { id: true, kind: true } } },
+    include: { salePoint: { select: { id: true, kind: true } } },
   });
 
   if (!session) {
     return { ok: false as const, errorKey: "error.open_bill_not_found" as const };
   }
 
-  if (!needsQueueNumber(session.table.kind)) {
+  if (!needsQueueNumber(session.salePoint.kind)) {
     return { ok: false as const, errorKey: "error.dine_in_named_by_table" as const };
   }
 
@@ -365,19 +365,19 @@ export async function setSessionCustomerName(
     };
   }
 
-  await prisma.tableSession.update({
+  await prisma.serviceSession.update({
     where: { id: session.id },
     data: { customerName: name.length > 0 ? name : null },
   });
 
-  await announce("table_session.changed", staff.branchId, session.table.id);
+  await announce("table_session.changed", staff.branchId, session.salePoint.id);
 
   return { ok: true as const, customerName: name.length > 0 ? name : null };
 }
 
 /** จุดขายที่ไม่ใช่โต๊ะนั่งทั้งหมดของสาขา — ใช้เลือกว่าจะเปิดบิลใหม่ที่ช่องไหน */
 export async function getSalePoints(branchId: string) {
-  return prisma.restaurantTable.findMany({
+  return prisma.salePoint.findMany({
     where: { branchId, isActive: true, kind: { not: "DINE_IN" } },
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     select: { id: true, name: true, kind: true },
@@ -386,12 +386,12 @@ export async function getSalePoints(branchId: string) {
 
 /** แกนกลางที่ทั้งสองทางเข้าด้านบนใช้ร่วมกัน — รูปร่างผลลัพธ์ต้องเหมือนกันเสมอ */
 async function buildPosDetail(
-  table: Prisma.RestaurantTableGetPayload<object>,
-  session: Prisma.TableSessionGetPayload<object> | null,
+  table: Prisma.SalePointGetPayload<object>,
+  session: Prisma.ServiceSessionGetPayload<object> | null,
 ) {
   const orders = session
     ? await prisma.order.findMany({
-        where: { tableSessionId: session.id },
+        where: { serviceSessionId: session.id },
         orderBy: { createdAt: "asc" },
         include: POS_ORDER_INCLUDE,
       })
@@ -404,8 +404,8 @@ async function buildPosDetail(
    * ทำให้ผู้เรียกรู้ว่า "การเดาว่าเป็นรอบไหน" ปลอดภัยหรือเปล่า โดยไม่ต้องยิง
    * query เองอีกรอบ (`resolveOpenSession()` ใน actions.ts ใช้ตัวนี้)
    */
-  const openSessionCount = await prisma.tableSession.count({
-    where: { tableId: table.id, status: "OPEN" },
+  const openSessionCount = await prisma.serviceSession.count({
+    where: { salePointId: table.id, status: "OPEN" },
   });
 
   return {
@@ -426,7 +426,7 @@ export async function openTableByStaff(staff: CurrentStaff, tableId: string, pax
     return { ok: false as const, errorKey: "error.pax_range_50" as const };
   }
 
-  const table = await prisma.restaurantTable.findFirst({
+  const table = await prisma.salePoint.findFirst({
     where: { id: tableId, branchId: staff.branchId, isActive: true },
   });
 
@@ -434,7 +434,7 @@ export async function openTableByStaff(staff: CurrentStaff, tableId: string, pax
     return { ok: false as const, errorKey: "error.table_not_found" as const };
   }
 
-  const session = await openOrJoinTableSession({
+  const session = await openOrJoinServiceSession({
     tableId: table.id,
     branchId: staff.branchId,
     pax,
@@ -457,14 +457,14 @@ export async function openTableByStaff(staff: CurrentStaff, tableId: string, pax
  * ต่างกันที่ปลายทางด้วย: ที่นี่ปิดเป็น `ABANDONED` ส่วนการรับเงินปิดเป็น `CLOSED`
  * — รายงานบทที่ 15 ต้องแยกสองอย่างนี้ออกจากกันได้ (โต๊ะที่ลูกค้าหนีบิล ไม่ใช่โต๊ะที่ขายได้)
  */
-export async function closeTableSession(staff: CurrentStaff, sessionId: string, reason: string) {
+export async function closeServiceSession(staff: CurrentStaff, sessionId: string, reason: string) {
   const note = reason.trim();
 
   if (note.length < 3) {
     return { ok: false as const, errorKey: "error.reason_too_short" as const };
   }
 
-  const session = await prisma.tableSession.findFirst({
+  const session = await prisma.serviceSession.findFirst({
     where: { id: sessionId, branchId: staff.branchId, status: "OPEN" },
     include: { orders: { where: { status: { not: "CANCELLED" } }, select: { id: true, status: true } } },
   });
@@ -484,15 +484,15 @@ export async function closeTableSession(staff: CurrentStaff, sessionId: string, 
 
   await prisma.$transaction(async (tx) => {
     // ตะกร้าที่ยังไม่ได้ส่ง (DRAFT) ทิ้งไปพร้อมรอบได้ เพราะยังไม่มีของถูกทำจริง
-    await tx.order.deleteMany({ where: { tableSessionId: session.id, status: "DRAFT" } });
+    await tx.order.deleteMany({ where: { serviceSessionId: session.id, status: "DRAFT" } });
 
-    await tx.tableSession.update({
+    await tx.serviceSession.update({
       where: { id: session.id },
       data: { status: "ABANDONED", closedAt: new Date() },
     });
 
-    await tx.restaurantTable.update({
-      where: { id: session.tableId },
+    await tx.salePoint.update({
+      where: { id: session.salePointId },
       data: { status: "AVAILABLE" },
     });
 
@@ -503,12 +503,12 @@ export async function closeTableSession(staff: CurrentStaff, sessionId: string, 
         action: "table_session.abandon",
         entityType: "table_session",
         entityId: session.id,
-        metadata: { reason: note, tableId: session.tableId },
+        metadata: { reason: note, tableId: session.salePointId },
       },
     });
   });
 
-  await announce("table_session.changed", staff.branchId, session.tableId);
+  await announce("table_session.changed", staff.branchId, session.salePointId);
 
   return { ok: true as const };
 }
@@ -539,7 +539,7 @@ export async function cancelOrderItemByStaff(
 
   const item = await prisma.orderItem.findFirst({
     where: { id: orderItemId, branchId: staff.branchId, status: { not: "CANCELLED" } },
-    include: { order: { select: { id: true, status: true, orderNumber: true, tableId: true } } },
+    include: { order: { select: { id: true, status: true, orderNumber: true, salePointId: true } } },
   });
 
   if (!item) {
@@ -589,7 +589,7 @@ export async function cancelOrderItemByStaff(
     await syncOrderStatusFromItems(tx, item.orderId);
   });
 
-  await announce("order_item.cancelled", staff.branchId, item.order.tableId);
+  await announce("order_item.cancelled", staff.branchId, item.order.salePointId);
 
   return { ok: true as const };
 }

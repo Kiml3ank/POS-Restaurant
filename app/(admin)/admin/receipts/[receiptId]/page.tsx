@@ -62,7 +62,7 @@ export default async function AdminReceiptPage({
             {t("pos.receipt.title", { number: detail.receipt.number })}
           </span>
           <span className="kicker">
-            {salePointDisplayName(detail.payment.tableSession.table, detail.payment.tableSession, t)}{" "}
+            {salePointDisplayName(detail.payment.serviceSession.salePoint, detail.payment.serviceSession, t)}{" "}
             · {tc("pos.receipt.printed", detail.receipt.printCount)}
           </span>
         </div>

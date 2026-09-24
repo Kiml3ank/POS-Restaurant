@@ -1,6 +1,6 @@
 import "server-only";
 
-import { canMoveTableSession } from "@/lib/rbac";
+import { canMoveServiceSession } from "@/lib/rbac";
 import { REALTIME_EVENT_VERSION } from "@/lib/realtime-events";
 import { BILLABLE_ORDER_STATUSES } from "@/lib/server/billing";
 import { recalculateOrderSubtotal } from "@/lib/server/cart";
@@ -27,7 +27,7 @@ import type { MessageKey } from "@/lib/i18n/vi";
  *
  * ── สิ่งที่ทั้งสองฟังก์ชันไม่แตะเลย ─────────────────────────────────────
  * `buildBill()` · `takePayment()` · ใบเสร็จ · KDS — เพราะทั้งหมดอ่านจาก
- * `Order.tableSessionId` / `Order.tableId` ซึ่งที่นี่อัปเดตให้แล้วในทรานแซกชันเดียว
+ * `Order.serviceSessionId` / `Order.tableId` ซึ่งที่นี่อัปเดตให้แล้วในทรานแซกชันเดียว
  * ตั๋วครัวจึงเปลี่ยนไปโชว์โต๊ะใหม่เอง โดยไม่มีใครต้องไปแก้ `getKitchenTickets()`
  */
 
@@ -44,8 +44,8 @@ const MOVABLE_ORDER_STATUSES = ["DRAFT", "PLACED", "IN_PROGRESS", "READY", "SERV
 
 type MoveFailure = { ok: false; errorKey: MessageKey; params?: MessageParams };
 
-type LoadedSession = Prisma.TableSessionGetPayload<{
-  include: { table: true; payments: { select: { id: true } } };
+type LoadedSession = Prisma.ServiceSessionGetPayload<{
+  include: { salePoint: true; payments: { select: { id: true } } };
 }>;
 
 /**
@@ -70,9 +70,9 @@ async function loadMovableSession(
   sessionId: string,
   label: MoveLabel,
 ): Promise<{ ok: true; session: LoadedSession } | MoveFailure> {
-  const session = await tx.tableSession.findFirst({
+  const session = await tx.serviceSession.findFirst({
     where: { id: sessionId, branchId, status: "OPEN" },
-    include: { table: true, payments: { select: { id: true }, take: 1 } },
+    include: { salePoint: true, payments: { select: { id: true }, take: 1 } },
   });
 
   if (!session) {
@@ -106,7 +106,7 @@ async function loadMovableSession(
    * ซื้อกลับไม่คิดเซอร์วิสชาร์จ (`billRatesForSalePoint`) ถ้าย้ายบิลข้ามช่องทางได้
    * ยอดที่ลูกค้าต้องจ่ายจะเปลี่ยนทันทีโดยไม่มีใครกดอะไรที่เกี่ยวกับเงินเลย
    */
-  if (session.table.kind !== "DINE_IN") {
+  if (session.salePoint.kind !== "DINE_IN") {
     return { ok: false, errorKey: `error.move.${label}.not_dine_in` };
   }
 
@@ -120,14 +120,14 @@ async function relocateOrders(
   to: { sessionId: string; tableId: string },
 ) {
   const orders = await tx.order.findMany({
-    where: { tableSessionId: fromSessionId, status: { in: [...MOVABLE_ORDER_STATUSES] } },
+    where: { serviceSessionId: fromSessionId, status: { in: [...MOVABLE_ORDER_STATUSES] } },
     select: { id: true, subtotal: true, status: true },
   });
 
   if (orders.length > 0) {
     await tx.order.updateMany({
       where: { id: { in: orders.map((order) => order.id) } },
-      data: { tableSessionId: to.sessionId, tableId: to.tableId },
+      data: { serviceSessionId: to.sessionId, salePointId: to.tableId },
     });
   }
 
@@ -174,12 +174,12 @@ async function foldDraftCarts(
   targetSessionId: string,
 ) {
   const sourceCart = await tx.order.findFirst({
-    where: { tableSessionId: sourceSessionId, status: "DRAFT" },
+    where: { serviceSessionId: sourceSessionId, status: "DRAFT" },
     select: { id: true, subtotal: true },
   });
 
   const targetCart = await tx.order.findFirst({
-    where: { tableSessionId: targetSessionId, status: "DRAFT" },
+    where: { serviceSessionId: targetSessionId, status: "DRAFT" },
     select: { id: true },
   });
 
@@ -207,19 +207,19 @@ async function foldDraftCarts(
  */
 async function billableAmountOf(tx: Prisma.TransactionClient, sessionId: string) {
   const total = await tx.order.aggregate({
-    where: { tableSessionId: sessionId, status: { in: [...BILLABLE_ORDER_STATUSES] } },
+    where: { serviceSessionId: sessionId, status: { in: [...BILLABLE_ORDER_STATUSES] } },
     _sum: { subtotal: true },
   });
 
   return total._sum.subtotal ?? 0;
 }
 
-export async function moveTableSession(
+export async function moveServiceSession(
   staff: CurrentStaff,
   input: { sessionId: string; targetTableId: string },
 ) {
   // การซ่อนปุ่มบนหน้าจอไม่ใช่การกันสิทธิ์ — action ถูกยิงตรงด้วย POST ได้
-  if (!canMoveTableSession(staff.role)) {
+  if (!canMoveServiceSession(staff.role)) {
     return { ok: false as const, errorKey: "error.cannot_move_table" as const };
   }
 
@@ -234,7 +234,7 @@ export async function moveTableSession(
 
     const { session } = loaded;
 
-    const target = await tx.restaurantTable.findFirst({
+    const target = await tx.salePoint.findFirst({
       where: { id: input.targetTableId, branchId: staff.branchId, isActive: true },
     });
 
@@ -246,12 +246,12 @@ export async function moveTableSession(
       return { ok: false as const, errorKey: "error.move_target_not_dine_in" as const };
     }
 
-    if (target.id === session.tableId) {
+    if (target.id === session.salePointId) {
       return { ok: false as const, errorKey: "error.target_table_same" as const };
     }
 
-    const occupied = await tx.tableSession.count({
-      where: { tableId: target.id, status: "OPEN" },
+    const occupied = await tx.serviceSession.count({
+      where: { salePointId: target.id, status: "OPEN" },
     });
 
     // ปฏิเสธแทนที่จะรวมให้เอง — คนกดต้องเป็นคนตัดสินใจว่าจะรวมเงินสองก้อน
@@ -268,16 +268,16 @@ export async function moveTableSession(
       tableId: target.id,
     });
 
-    await tx.tableSession.update({
+    await tx.serviceSession.update({
       where: { id: session.id },
-      data: { tableId: target.id },
+      data: { salePointId: target.id },
     });
 
-    await tx.restaurantTable.update({
-      where: { id: session.tableId },
+    await tx.salePoint.update({
+      where: { id: session.salePointId },
       data: { status: "AVAILABLE" },
     });
-    await tx.restaurantTable.update({ where: { id: target.id }, data: { status: "OCCUPIED" } });
+    await tx.salePoint.update({ where: { id: target.id }, data: { status: "OCCUPIED" } });
 
     await tx.auditLog.create({
       data: {
@@ -287,7 +287,7 @@ export async function moveTableSession(
         entityType: "table_session",
         entityId: session.id,
         metadata: {
-          fromTable: session.table.name,
+          fromTable: session.salePoint.name,
           toTable: target.name,
           movedOrders: moved.count,
           // คำถามที่ต้องตอบย้อนหลังคือ "เงินก้อนไหนขยับ" ไม่ใช่แค่ "มีการย้ายเกิดขึ้น"
@@ -300,7 +300,7 @@ export async function moveTableSession(
     return {
       ok: true as const,
       movedOrders: moved.count,
-      fromTableId: session.tableId,
+      fromTableId: session.salePointId,
       toTableId: target.id,
     };
   });
@@ -319,7 +319,7 @@ export async function moveTableSession(
  *
  * ── ทำไมกลืนรอบต้นทางทิ้ง ไม่ใช่ผูกสองรอบเข้าด้วยกัน ─────────────────────
  * ทั้งระบบตั้งอยู่บนกติกา **หนึ่งรอบขาย = หนึ่งบิล** (`getSessionBill()` ·
- * `takePayment()` · ใบเสร็จ ทุกตัวอ่านจาก `tableSessionId` ตัวเดียว) ถ้าเลือก
+ * `takePayment()` · ใบเสร็จ ทุกตัวอ่านจาก `serviceSessionId` ตัวเดียว) ถ้าเลือก
  * แบบ "สองรอบที่จ่ายพร้อมกัน" ต้องแก้ทั้งสามชั้นนั้นให้รับรายการรอบแทนรอบเดียว
  * ซึ่งเป็นการเปลี่ยนกติกาที่ทุกอย่างวางอยู่ เพื่อฟีเจอร์เดียว
  *
@@ -327,11 +327,11 @@ export async function moveTableSession(
  * `mergedIntoSessionId`) ไม่มีออร์เดอร์ของตัวเองแล้ว จึงเป็นเหตุผลที่การรวม
  * ต้องเป็นปุ่มแยกที่คนกดตั้งใจกด ไม่ใช่ผลข้างเคียงของการย้ายไปโต๊ะที่มีคนนั่ง
  */
-export async function mergeTableSessions(
+export async function mergeServiceSessions(
   staff: CurrentStaff,
   input: { sourceSessionId: string; targetSessionId: string },
 ) {
-  if (!canMoveTableSession(staff.role)) {
+  if (!canMoveServiceSession(staff.role)) {
     return { ok: false as const, errorKey: "error.cannot_merge_table" as const };
   }
 
@@ -365,7 +365,7 @@ export async function mergeTableSessions(
 
     const moved = await relocateOrders(tx, source.session.id, {
       sessionId: target.session.id,
-      tableId: target.session.tableId,
+      tableId: target.session.salePointId,
     });
 
     /**
@@ -377,7 +377,7 @@ export async function mergeTableSessions(
      */
     const movedOrders = moved.count + (folded.folded ? 1 : 0);
 
-    await tx.tableSession.update({
+    await tx.serviceSession.update({
       where: { id: source.session.id },
       data: {
         status: "MERGED",
@@ -398,17 +398,17 @@ export async function mergeTableSessions(
      * ไม่ใช่ตัวเลขประดับ: รายงาน "ยอดขายต่อหัว" ของบทที่ 15 ใช้ค่านี้เป็นตัวหาร
      * ถ้าปล่อยไว้เท่าเดิม โต๊ะที่ผ่านการรวมจะมียอดต่อหัวสูงเกินจริงทุกใบ
      */
-    await tx.tableSession.update({
+    await tx.serviceSession.update({
       where: { id: target.session.id },
       data: { pax: source.session.pax + target.session.pax },
     });
 
-    await tx.restaurantTable.update({
-      where: { id: source.session.tableId },
+    await tx.salePoint.update({
+      where: { id: source.session.salePointId },
       data: { status: "AVAILABLE" },
     });
-    await tx.restaurantTable.update({
-      where: { id: target.session.tableId },
+    await tx.salePoint.update({
+      where: { id: target.session.salePointId },
       data: { status: "OCCUPIED" },
     });
 
@@ -421,8 +421,8 @@ export async function mergeTableSessions(
         // ตัวที่หายไปจากหน้าจอคือรอบต้นทาง — คนสืบสวนจะเริ่มค้นจากตัวนั้น
         entityId: source.session.id,
         metadata: {
-          fromTable: source.session.table.name,
-          toTable: target.session.table.name,
+          fromTable: source.session.salePoint.name,
+          toTable: target.session.salePoint.name,
           targetSessionId: target.session.id,
           movedOrders,
           movedAmount: moved.amount,
@@ -440,8 +440,8 @@ export async function mergeTableSessions(
     return {
       ok: true as const,
       movedOrders,
-      fromTableId: source.session.tableId,
-      toTableId: target.session.tableId,
+      fromTableId: source.session.salePointId,
+      toTableId: target.session.salePointId,
     };
   });
 

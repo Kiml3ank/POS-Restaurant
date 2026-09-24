@@ -42,7 +42,7 @@ async function main() {
   const branch = await seedHqBranch();
   const tableCode = process.argv[3];
   const table = tableCode
-    ? await prisma.restaurantTable.findUnique({
+    ? await prisma.salePoint.findUnique({
         where: { tableCode },
         select: { id: true, name: true },
       })

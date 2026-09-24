@@ -29,7 +29,7 @@ import {
   loadActiveStaffSession,
   toActingStaff,
 } from "@/lib/server/staff-session-store";
-import { openOrJoinTableSession } from "@/lib/server/table-session";
+import { openOrJoinServiceSession } from "@/lib/server/service-session";
 import {
   SEED_SECOND_CODE,
   SEED_TENANT_SLUG,
@@ -82,14 +82,14 @@ async function dropSmokeBranch(tenantId: string) {
   await prisma.order.deleteMany({ where: { branchId: branch.id } });
   await prisma.receipt.deleteMany({ where: { branchId: branch.id } });
   await prisma.payment.deleteMany({ where: { branchId: branch.id } });
-  await prisma.tableSession.deleteMany({ where: { branchId: branch.id } });
+  await prisma.serviceSession.deleteMany({ where: { branchId: branch.id } });
   await prisma.branch.delete({ where: { id: branch.id } });
 }
 
 /** ล้างรอบโต๊ะที่ชุดนี้เปิดที่ Q7 — ยังไม่มีออร์เดอร์/การรับเงิน จึงลบรอบได้ตรง ๆ */
 async function resetQ7Table() {
-  await prisma.tableSession.deleteMany({ where: { tableId: Q7_TABLE_ID } });
-  await prisma.restaurantTable.update({ where: { id: Q7_TABLE_ID }, data: { status: "AVAILABLE" } });
+  await prisma.serviceSession.deleteMany({ where: { salePointId: Q7_TABLE_ID } });
+  await prisma.salePoint.update({ where: { id: Q7_TABLE_ID }, data: { status: "AVAILABLE" } });
 }
 
 /**
@@ -430,7 +430,7 @@ async function main() {
     if (acting) {
       await openTableByStaff(acting, Q7_TABLE_ID, 2);
     }
-    const q7Session = await prisma.tableSession.findFirst({ where: { tableId: Q7_TABLE_ID, status: "OPEN" } });
+    const q7Session = await prisma.serviceSession.findFirst({ where: { salePointId: Q7_TABLE_ID, status: "OPEN" } });
     check(
       "เจ้าของที่ทำงานอยู่ Q7 เปิดโต๊ะ → รอบโต๊ะลงบัญชี Q7",
       q7Session?.branchId === q7.id,
@@ -576,7 +576,7 @@ async function main() {
 
     console.log("\n── 7. รับเงินเต็มเส้นทางที่สาขาใหม่ ─────────────────────────────\n");
 
-    const smkTable = await prisma.restaurantTable.create({
+    const smkTable = await prisma.salePoint.create({
       data: { branchId: smk.id, name: "T1", tableCode: `smk-${Date.now()}`, kind: "DINE_IN" },
     });
     // เมนูของร้านใหม่เอง (branchId = ร้าน) — ไม่แตะเมนูเชนของ seed
@@ -587,9 +587,9 @@ async function main() {
       data: { tenantId: smk.tenantId, branchId: smk.id, categoryId: smkCategory.id, name: "Nước suối", basePrice: 10_000 },
     });
 
-    const smkSession = await openOrJoinTableSession({ tableId: smkTable.id, branchId: smk.id, pax: 1 });
+    const smkSession = await openOrJoinServiceSession({ tableId: smkTable.id, branchId: smk.id, pax: 1 });
     await addToCart({
-      tableSessionId: smkSession.id,
+      serviceSessionId: smkSession.id,
       branchId: smk.id,
       tableId: smkTable.id,
       timezone: smk.timezone,

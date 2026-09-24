@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { formatMoney } from "@/lib/money";
 import { getCart } from "@/lib/server/cart";
 import { getT } from "@/lib/server/locale";
-import { resolveCustomerContext } from "@/lib/server/table-session";
+import { resolveCustomerContext } from "@/lib/server/service-session";
 
 import { CartLineControls } from "../_components/cart-line-controls";
 import { CustomerHeader } from "../_components/customer-header";

@@ -127,12 +127,12 @@ export async function getKitchenTickets(
       note: true,
       placedAt: true,
       createdAt: true,
-      table: { select: { id: true, name: true, kind: true } },
+      salePoint: { select: { id: true, name: true, kind: true } },
       /**
        * เลขคิวของบิลซื้อกลับ — ครัวต้องเห็น "ซื้อกลับ คิว 12" ไม่ใช่ชื่อช่อง
        * ("เคาน์เตอร์ซื้อกลับ" เหมือนกันทุกใบ อ่านแล้วไม่รู้ว่าของใคร)
        */
-      tableSession: { select: { queueNumber: true } },
+      serviceSession: { select: { queueNumber: true } },
       items: {
         where: itemFilter,
         orderBy: { createdAt: "asc" },
@@ -199,7 +199,7 @@ export async function advanceKitchenItem(
 
   const item = await prisma.orderItem.findFirst({
     where: { id: orderItemId, branchId: staff.branchId, stationId: { not: null } },
-    select: { id: true, orderId: true, status: true, order: { select: { tableId: true } } },
+    select: { id: true, orderId: true, status: true, order: { select: { salePointId: true } } },
   });
 
   if (!item) {
@@ -216,7 +216,7 @@ export async function advanceKitchenItem(
     [item.status]: KITCHEN_NEXT_STATUS[item.status],
   });
 
-  await publishItemStatusChanged(staff.branchId, item.order.tableId);
+  await publishItemStatusChanged(staff.branchId, item.order.salePointId);
 
   return { ok: true, changed };
 }
@@ -243,7 +243,7 @@ export async function advanceKitchenTicket(
     where: { id: orderId, branchId: staff.branchId },
     select: {
       id: true,
-      tableId: true,
+      salePointId: true,
       items: {
         where: {
           stationId: stationId ? stationId : { not: null },
@@ -278,7 +278,7 @@ export async function advanceKitchenTicket(
     }
   }
 
-  await publishItemStatusChanged(staff.branchId, order.tableId);
+  await publishItemStatusChanged(staff.branchId, order.salePointId);
 
   return { ok: true, changed };
 }
@@ -299,7 +299,7 @@ export async function serveOrderItem(
 
   const item = await prisma.orderItem.findFirst({
     where: { id: orderItemId, branchId: staff.branchId },
-    select: { id: true, orderId: true, status: true, order: { select: { tableId: true } } },
+    select: { id: true, orderId: true, status: true, order: { select: { salePointId: true } } },
   });
 
   if (!item) {
@@ -312,7 +312,7 @@ export async function serveOrderItem(
 
   const changed = await applyItemStatus(item.orderId, [item.id], "READY", { READY: "SERVED" });
 
-  await publishItemStatusChanged(staff.branchId, item.order.tableId);
+  await publishItemStatusChanged(staff.branchId, item.order.salePointId);
 
   return { ok: true, changed };
 }

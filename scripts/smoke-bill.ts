@@ -7,7 +7,7 @@ import { getTableBill } from "@/lib/server/billing";
 import { prisma } from "@/lib/server/db";
 import { seedHqBranch } from "@/scripts/_shared/seed-branch";
 import { getPosTable, getPosTables } from "@/lib/server/pos";
-import { openOrJoinTableSession, resolveSessionByToken } from "@/lib/server/table-session";
+import { openOrJoinServiceSession, resolveSessionByToken } from "@/lib/server/service-session";
 import type { Currency } from "@/lib/generated/prisma/enums";
 
 /**
@@ -38,26 +38,26 @@ const THAI_RATES: BillRates = {
 };
 
 async function resetTable(tableId: string) {
-  const sessions = await prisma.tableSession.findMany({
-    where: { tableId },
+  const sessions = await prisma.serviceSession.findMany({
+    where: { salePointId: tableId },
     select: { id: true },
   });
   const sessionIds = sessions.map((session) => session.id);
 
-  await prisma.order.deleteMany({ where: { tableSessionId: { in: sessionIds } } });
-  // ต้องลบหลัง Order (Order → Payment เป็น Restrict) และก่อน TableSession
-  // (Payment → TableSession เป็น Restrict) — บทที่ 11
+  await prisma.order.deleteMany({ where: { serviceSessionId: { in: sessionIds } } });
+  // ต้องลบหลัง Order (Order → Payment เป็น Restrict) และก่อน ServiceSession
+  // (Payment → ServiceSession เป็น Restrict) — บทที่ 11
   // ใบเสร็จต้องถูกลบก่อนการรับเงิน — Receipt.paymentId เป็น Restrict (บทที่ 12)
   const paymentIds = (
     await prisma.payment.findMany({
-      where: { tableSessionId: { in: sessionIds } },
+      where: { serviceSessionId: { in: sessionIds } },
       select: { id: true },
     })
   ).map((payment) => payment.id);
   await prisma.receipt.deleteMany({ where: { paymentId: { in: paymentIds } } });
-  await prisma.payment.deleteMany({ where: { tableSessionId: { in: sessionIds } } });
-  await prisma.tableSession.deleteMany({ where: { id: { in: sessionIds } } });
-  await prisma.restaurantTable.update({
+  await prisma.payment.deleteMany({ where: { serviceSessionId: { in: sessionIds } } });
+  await prisma.serviceSession.deleteMany({ where: { id: { in: sessionIds } } });
+  await prisma.salePoint.update({
     where: { id: tableId },
     data: { status: "AVAILABLE" },
   });
@@ -244,14 +244,14 @@ async function main() {
 
   await resetTable(BILL_TABLE_ID);
 
-  const session = await openOrJoinTableSession({
+  const session = await openOrJoinServiceSession({
     tableId: BILL_TABLE_ID,
     branchId: branch.id,
     pax: 2,
   });
 
   const cartLine = {
-    tableSessionId: session.id,
+    serviceSessionId: session.id,
     branchId: branch.id,
     tableId: BILL_TABLE_ID,
     timezone: branch.timezone,
@@ -313,11 +313,11 @@ async function main() {
    *
    * Real case this came from: a round expired at 04:31 with a READY item
    * sitting on the kitchen screen. The table map showed the table free, the
-   * billing screen said there was no bill, and closeTableSession() refused
+   * billing screen said there was no bill, and closeServiceSession() refused
    * because orders had already gone to the kitchen -- so the ticket was
    * stranded on KDS with no way to ever clear it.
    */
-  await prisma.tableSession.update({
+  await prisma.serviceSession.update({
     where: { id: session.id },
     data: { expiresAt: new Date(Date.now() - 60 * 60 * 1000) },
   });

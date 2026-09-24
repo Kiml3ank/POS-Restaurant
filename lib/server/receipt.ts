@@ -132,8 +132,8 @@ export async function listReceipts(
 
     where.OR = [
       { number: { contains: q, mode: "insensitive" } },
-      { payment: { tableSession: { table: { name: { contains: q, mode: "insensitive" } } } } },
-      ...(queueNumber === null ? [] : [{ payment: { tableSession: { queueNumber } } }]),
+      { payment: { serviceSession: { salePoint: { name: { contains: q, mode: "insensitive" } } } } },
+      ...(queueNumber === null ? [] : [{ payment: { serviceSession: { queueNumber } } }]),
     ];
   }
 
@@ -157,10 +157,10 @@ export async function listReceipts(
             currency: true,
             grandTotal: true,
             paidByStaff: { select: { name: true } },
-            tableSession: {
+            serviceSession: {
               select: {
                 queueNumber: true,
-                table: { select: { name: true, kind: true } },
+                salePoint: { select: { name: true, kind: true } },
               },
             },
           },
@@ -185,9 +185,9 @@ export async function listReceipts(
       // ห้ามให้หน้าจอใช้ `name` ดิบ ๆ เป็นชื่อบิล — เคาน์เตอร์มีชื่อเดียวแต่มีลูกค้า
       // หลายคน ต้องผ่าน salePointDisplayName() ที่ดูเลขคิวด้วยเสมอ
       salePoint: {
-        name: receipt.payment.tableSession.table.name,
-        kind: receipt.payment.tableSession.table.kind,
-        queueNumber: receipt.payment.tableSession.queueNumber,
+        name: receipt.payment.serviceSession.salePoint.name,
+        kind: receipt.payment.serviceSession.salePoint.kind,
+        queueNumber: receipt.payment.serviceSession.queueNumber,
       },
       staffName: receipt.payment.paidByStaff?.name ?? null,
     })),

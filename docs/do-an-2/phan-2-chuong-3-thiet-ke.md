@@ -114,7 +114,7 @@ Cơ sở dữ liệu được thiết kế trên PostgreSQL thông qua Prisma OR
 | pricesIncludeVat | Boolean | NOT NULL | Giá niêm yết đã gồm VAT hay chưa |
 | timezone | String | NOT NULL | Múi giờ của chi nhánh |
 
-#### 3.4.2. Bảng RESTAURANT_TABLE (Bàn / điểm bán hàng)
+#### 3.4.2. Bảng SALE_POINT (Điểm bán: bàn / quầy / khung giao) — bảng vật lý `restaurant_tables`
 
 | Tên trường | Kiểu dữ liệu | Ràng buộc | Mô tả |
 |---|---|---|---|
@@ -126,13 +126,13 @@ Cơ sở dữ liệu được thiết kế trên PostgreSQL thông qua Prisma OR
 | kind | Enum | DEFAULT 'DINE_IN' | Loại điểm bán: bàn ngồi / quầy mang về / ship |
 | isActive | Boolean | DEFAULT true | Còn hoạt động hay đã ngừng |
 
-#### 3.4.3. Bảng TABLE_SESSION (Phiên gọi món)
+#### 3.4.3. Bảng SERVICE_SESSION (Phiên phục vụ) — bảng vật lý `table_sessions`
 
 | Tên trường | Kiểu dữ liệu | Ràng buộc | Mô tả |
 |---|---|---|---|
 | id | String (cuid) | PRIMARY KEY | Mã phiên gọi món |
 | branchId | String | FOREIGN KEY, NOT NULL | Chi nhánh |
-| tableId | String | FOREIGN KEY, NOT NULL | Bàn/điểm bán liên kết |
+| salePointId (cột `tableId`) | String | FOREIGN KEY, NOT NULL | Điểm bán của phiên (bàn / quầy / khung giao) |
 | token | String | UNIQUE | Mã phiên, lưu trong cookie trình duyệt khách hàng |
 | status | Enum | NOT NULL | OPEN / CLOSED / ABANDONED / MERGED |
 | pax | Int | NOT NULL | Số lượng khách |
@@ -181,8 +181,8 @@ Một món ăn liên kết với nhiều nhóm tùy chọn thông qua bảng tru
 |---|---|---|---|
 | id | String (cuid) | PRIMARY KEY | Mã đơn hàng |
 | branchId | String | FOREIGN KEY, NOT NULL | Chi nhánh |
-| tableSessionId | String | FOREIGN KEY, NULLABLE | Phiên gọi món liên kết |
-| tableId | String | FOREIGN KEY, NULLABLE | Bàn tại thời điểm đặt (snapshot) |
+| serviceSessionId (cột `tableSessionId`) | String | FOREIGN KEY, NULLABLE | Phiên phục vụ liên kết |
+| salePointId (cột `tableId`) | String | FOREIGN KEY, NULLABLE | Điểm bán tại thời điểm đặt (snapshot) |
 | placedByStaffId | String | FOREIGN KEY, NULLABLE | Nhân viên gửi đơn hộ (nếu có) |
 | paymentId | String | FOREIGN KEY, NULLABLE | Khoản thanh toán đã chi trả cho đơn này |
 | orderNumber | String | NOT NULL | Số đơn hiển thị (theo ngày, reset mỗi ngày) |
@@ -219,7 +219,7 @@ Một món ăn liên kết với nhiều nhóm tùy chọn thông qua bảng tru
 | Tên trường | Kiểu dữ liệu | Ràng buộc | Mô tả |
 |---|---|---|---|
 | id (PAYMENT) | String (cuid) | PRIMARY KEY | Mã khoản thanh toán |
-| tableSessionId | String | FOREIGN KEY, NOT NULL | Phiên gọi món được thanh toán |
+| serviceSessionId (cột `tableSessionId`) | String | FOREIGN KEY, NOT NULL | Phiên phục vụ được thanh toán |
 | method | Enum | NOT NULL | CASH / QR |
 | subtotal, serviceChargeAmount, vatAmount, grandTotal | Int | NOT NULL | Các thành phần tiền, đều là số nguyên |
 | id (RECEIPT) | String (cuid) | PRIMARY KEY | Mã hóa đơn |

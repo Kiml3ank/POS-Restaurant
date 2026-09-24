@@ -64,7 +64,7 @@ export async function getSalesReport(
       paidAt: true,
       paidByStaffId: true,
       paidByStaff: { select: { name: true } },
-      tableSessionId: true,
+      serviceSessionId: true,
     },
   });
 
@@ -78,7 +78,7 @@ export async function getSalesReport(
     averageBill: billCount > 0 ? Math.floor(revenue / billCount) : 0,
     ...(await itemTotals(
       branchId,
-      payments.map((row) => row.tableSessionId),
+      payments.map((row) => row.serviceSessionId),
     )),
     byDay: bucketByDay(payments, timezone, range),
     byHour: bucketByHour(payments, timezone),
@@ -221,7 +221,7 @@ async function itemTotals(
     where: {
       branchId,
       status: { notIn: ["DRAFT", "CANCELLED"] },
-      order: { tableSessionId: { in: sessionIds } },
+      order: { serviceSessionId: { in: sessionIds } },
     },
     select: {
       menuItemId: true,

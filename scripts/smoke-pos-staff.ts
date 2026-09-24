@@ -6,7 +6,7 @@ import { prisma } from "@/lib/server/db";
 import { hashPin, verifyPin } from "@/lib/server/pin";
 import {
   cancelOrderItemByStaff,
-  closeTableSession,
+  closeServiceSession,
   getPosTable,
   getPosTables,
   openTableByStaff,
@@ -42,8 +42,8 @@ async function loadStaff(id: string): Promise<CurrentStaff> {
 
 /** ล้างรอบโต๊ะ+บิล+AuditLog ของโต๊ะที่ใช้ทดสอบ ให้กลับไปเป็นโต๊ะว่าง (dev DB เท่านั้น) */
 async function resetTables(tableIds: string[]) {
-  const sessions = await prisma.tableSession.findMany({
-    where: { tableId: { in: tableIds } },
+  const sessions = await prisma.serviceSession.findMany({
+    where: { salePointId: { in: tableIds } },
     select: { id: true, orders: { select: { id: true } } },
   });
 
@@ -56,20 +56,20 @@ async function resetTables(tableIds: string[]) {
     : [];
 
   await prisma.auditLog.deleteMany({ where: { entityId: { in: [...sessionIds, ...itemIds] } } });
-  await prisma.order.deleteMany({ where: { tableSessionId: { in: sessionIds } } });
-  // ต้องลบหลัง Order (Order → Payment เป็น Restrict) และก่อน TableSession
-  // (Payment → TableSession เป็น Restrict) — บทที่ 11
+  await prisma.order.deleteMany({ where: { serviceSessionId: { in: sessionIds } } });
+  // ต้องลบหลัง Order (Order → Payment เป็น Restrict) และก่อน ServiceSession
+  // (Payment → ServiceSession เป็น Restrict) — บทที่ 11
   // ใบเสร็จต้องถูกลบก่อนการรับเงิน — Receipt.paymentId เป็น Restrict (บทที่ 12)
   const paymentIds = (
     await prisma.payment.findMany({
-      where: { tableSessionId: { in: sessionIds } },
+      where: { serviceSessionId: { in: sessionIds } },
       select: { id: true },
     })
   ).map((payment) => payment.id);
   await prisma.receipt.deleteMany({ where: { paymentId: { in: paymentIds } } });
-  await prisma.payment.deleteMany({ where: { tableSessionId: { in: sessionIds } } });
-  await prisma.tableSession.deleteMany({ where: { id: { in: sessionIds } } });
-  await prisma.restaurantTable.updateMany({
+  await prisma.payment.deleteMany({ where: { serviceSessionId: { in: sessionIds } } });
+  await prisma.serviceSession.deleteMany({ where: { id: { in: sessionIds } } });
+  await prisma.salePoint.updateMany({
     where: { id: { in: tableIds } },
     data: { status: "AVAILABLE" },
   });
@@ -124,7 +124,7 @@ async function main() {
   check("บันทึกว่าใครเป็นคนเปิดโต๊ะ", opened.session.openedByStaffId === owner.id);
   check(
     "โต๊ะเปลี่ยนเป็น OCCUPIED",
-    (await prisma.restaurantTable.findUniqueOrThrow({ where: { id: MAIN_TABLE_ID } })).status ===
+    (await prisma.salePoint.findUniqueOrThrow({ where: { id: MAIN_TABLE_ID } })).status ===
       "OCCUPIED",
   );
 
@@ -139,7 +139,7 @@ async function main() {
   check("pax ไม่ถูกลดโดยคนที่กดทีหลัง", joinedDown.ok && joinedDown.session.pax === 6);
 
   // ── 4. ผังโต๊ะ ────────────────────────────────────────────────────────────
-  const table = await prisma.restaurantTable.findUniqueOrThrow({
+  const table = await prisma.salePoint.findUniqueOrThrow({
     where: { id: MAIN_TABLE_ID },
     include: { branch: true },
   });
@@ -154,7 +154,7 @@ async function main() {
 
   // ── 5. สั่งแทนลูกค้า ──────────────────────────────────────────────────────
   const orderLine = {
-    tableSessionId: sessionId,
+    serviceSessionId: sessionId,
     branchId,
     tableId: table.id,
     timezone: table.branch.timezone,
@@ -286,10 +286,10 @@ async function main() {
   check("ยกเลิกรายการเดิมซ้ำ => error", !again.ok, again.ok ? "" : again.errorKey);
 
   // ── 7. ปิดรอบโต๊ะ ─────────────────────────────────────────────────────────
-  const shortReason = await closeTableSession(owner, sessionId, "x");
+  const shortReason = await closeServiceSession(owner, sessionId, "x");
   check("ปิดรอบโดยไม่กรอกเหตุผล => error", !shortReason.ok, shortReason.ok ? "" : shortReason.errorKey);
 
-  const hasKitchenBill = await closeTableSession(owner, sessionId, "ลูกค้าลุกไปแล้ว");
+  const hasKitchenBill = await closeServiceSession(owner, sessionId, "ลูกค้าลุกไปแล้ว");
   check(
     "ปิดรอบที่มีบิลส่งเข้าครัวแล้ว => error (ต้องคิดเงินก่อน)",
     !hasKitchenBill.ok,
@@ -302,7 +302,7 @@ async function main() {
   const spareSessionId = spare.session.id;
 
   await addToCart({
-    tableSessionId: spareSessionId,
+    serviceSessionId: spareSessionId,
     branchId,
     tableId: CLOSE_TABLE_ID,
     timezone: table.branch.timezone,
@@ -312,24 +312,24 @@ async function main() {
     note: null,
   });
 
-  const foreignClose = await closeTableSession(foreignStaff, spareSessionId, "ลองข้ามสาขา");
+  const foreignClose = await closeServiceSession(foreignStaff, spareSessionId, "ลองข้ามสาขา");
   check("ปิดรอบข้ามสาขา => error", !foreignClose.ok, foreignClose.ok ? "" : foreignClose.errorKey);
 
-  const closed = await closeTableSession(owner, spareSessionId, "  เปิดโต๊ะผิดใบ  ");
+  const closed = await closeServiceSession(owner, spareSessionId, "  เปิดโต๊ะผิดใบ  ");
   check("ปิดรอบที่มีแค่ตะกร้า => ok", closed.ok, closed.ok ? "" : closed.errorKey);
   auditedEntityIds.push(spareSessionId);
 
-  const closedSession = await prisma.tableSession.findUniqueOrThrow({ where: { id: spareSessionId } });
+  const closedSession = await prisma.serviceSession.findUniqueOrThrow({ where: { id: spareSessionId } });
   check("รอบเป็น ABANDONED", closedSession.status === "ABANDONED", closedSession.status);
   check("บันทึกเวลาปิดรอบ", closedSession.closedAt !== null);
   check(
     "โต๊ะกลับเป็น AVAILABLE",
-    (await prisma.restaurantTable.findUniqueOrThrow({ where: { id: CLOSE_TABLE_ID } })).status ===
+    (await prisma.salePoint.findUniqueOrThrow({ where: { id: CLOSE_TABLE_ID } })).status ===
       "AVAILABLE",
   );
   check(
     "ตะกร้าที่ยังไม่ส่งถูกลบไปพร้อมรอบ",
-    (await prisma.order.count({ where: { tableSessionId: spareSessionId } })) === 0,
+    (await prisma.order.count({ where: { serviceSessionId: spareSessionId } })) === 0,
   );
   check(
     "เขียน AuditLog ตอนปิดรอบ",
@@ -338,7 +338,7 @@ async function main() {
     })) === 1,
   );
 
-  const closeTwice = await closeTableSession(owner, spareSessionId, "กดซ้ำ");
+  const closeTwice = await closeServiceSession(owner, spareSessionId, "กดซ้ำ");
   check("ปิดรอบเดิมซ้ำ => error", !closeTwice.ok, closeTwice.ok ? "" : closeTwice.errorKey);
 
   // ── ล้างข้อมูลที่สร้างระหว่างทดสอบ ────────────────────────────────────────

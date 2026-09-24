@@ -56,7 +56,7 @@ export type TableBillLine = TableBill["lines"][number];
  * "เปิดแล้วแต่ยังไม่ได้สั่งอะไร" — สองกรณีนี้หน้าจอต้องพูดคนละอย่าง
  */
 export async function getTableBill(branchId: string, tableId: string) {
-  const table = await prisma.restaurantTable.findFirst({
+  const table = await prisma.salePoint.findFirst({
     where: { id: tableId, branchId, isActive: true },
     include: { branch: true },
   });
@@ -65,10 +65,10 @@ export async function getTableBill(branchId: string, tableId: string) {
     return null;
   }
 
-  const session = await prisma.tableSession.findFirst({
+  const session = await prisma.serviceSession.findFirst({
     // ไม่กรอง expiresAt โดยตั้งใจ — บิลที่ยังไม่จ่ายต้องคิดเงินได้เสมอ
     // แม้รอบจะเปิดค้างข้ามคืน (ดูกฎเต็มที่ getPosTables ใน lib/server/pos.ts)
-    where: { tableId: table.id, status: "OPEN" },
+    where: { salePointId: table.id, status: "OPEN" },
     orderBy: { openedAt: "desc" },
     /**
      * ดึงชื่อคนกินมาด้วย เพื่อให้หน้าคิดเงินและใบเสร็จเขียนได้ว่า
@@ -92,7 +92,7 @@ export async function getTableBill(branchId: string, tableId: string) {
  * บิลของคนที่มาทีหลังเสมอ แล้วคนแรกที่ยืนรอจ่ายเงินจะเห็นบิลว่างเปล่า
  */
 export async function getSessionBill(branchId: string, sessionId: string) {
-  const session = await prisma.tableSession.findFirst({
+  const session = await prisma.serviceSession.findFirst({
     where: { id: sessionId, branchId },
     include: { staffCustomer: { select: { id: true, name: true, code: true } } },
   });
@@ -101,8 +101,8 @@ export async function getSessionBill(branchId: string, sessionId: string) {
     return null;
   }
 
-  const table = await prisma.restaurantTable.findFirst({
-    where: { id: session.tableId, branchId, isActive: true },
+  const table = await prisma.salePoint.findFirst({
+    where: { id: session.salePointId, branchId, isActive: true },
     include: { branch: true },
   });
 
@@ -121,8 +121,8 @@ export async function getSessionBill(branchId: string, sessionId: string) {
  * รายการที่ถูกยกเลิก แล้วลูกค้าจะโดนคิดเงินค่าของที่ไม่ได้กิน
  */
 async function buildBill(
-  table: Prisma.RestaurantTableGetPayload<{ include: { branch: true } }>,
-  session: Prisma.TableSessionGetPayload<{
+  table: Prisma.SalePointGetPayload<{ include: { branch: true } }>,
+  session: Prisma.ServiceSessionGetPayload<{
     include: { staffCustomer: { select: { id: true; name: true; code: true } } };
   }> | null,
 ) {
@@ -130,7 +130,7 @@ async function buildBill(
   const orders = session
     ? await prisma.order.findMany({
         where: {
-          tableSessionId: session.id,
+          serviceSessionId: session.id,
           status: { in: [...BILLABLE_ORDER_STATUSES] },
         },
         orderBy: { placedAt: "asc" },

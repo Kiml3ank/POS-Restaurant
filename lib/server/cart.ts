@@ -18,7 +18,7 @@ import type { MessageKey } from "@/lib/i18n/vi";
  * ตะกร้าและการส่งออร์เดอร์ (บทที่ 7)
  *
  * ตะกร้าอยู่ "ฝั่ง server" ไม่ใช่ localStorage — คือ Order ที่ status = DRAFT
- * ผูกกับ TableSession เหตุผลตามเล่ม:
+ * ผูกกับ ServiceSession เหตุผลตามเล่ม:
  *   - refresh หน้าจอ / แบตหมดแล้วเปิดใหม่ ตะกร้าต้องยังอยู่
  *   - โต๊ะเดียวกันสแกนกันสามเครื่อง ต้องเห็นตะกร้าใบเดียวกัน (บิลใบเดียว)
  *   - ราคาที่ใช้คิดเงินต้องมาจาก DB เท่านั้น ห้ามเชื่อราคาที่ client ส่งมา
@@ -45,17 +45,17 @@ const CART_INCLUDE = {
 } satisfies Prisma.OrderInclude;
 
 /** ตะกร้าปัจจุบันของรอบโต๊ะนี้ — null = ยังไม่เคยหยิบอะไรใส่ */
-export async function getCart(tableSessionId: string) {
+export async function getCart(serviceSessionId: string) {
   return prisma.order.findFirst({
-    where: { tableSessionId, status: "DRAFT" },
+    where: { serviceSessionId, status: "DRAFT" },
     include: CART_INCLUDE,
   });
 }
 
 /** ออร์เดอร์ที่ส่งเข้าครัวไปแล้วของรอบโต๊ะนี้ — ใช้ในหน้า "ติดตามออร์เดอร์" */
-export async function getPlacedOrders(tableSessionId: string) {
+export async function getPlacedOrders(serviceSessionId: string) {
   return prisma.order.findMany({
-    where: { tableSessionId, status: { not: "DRAFT" } },
+    where: { serviceSessionId, status: { not: "DRAFT" } },
     orderBy: { placedAt: "desc" },
     include: CART_INCLUDE,
   });
@@ -111,7 +111,7 @@ const SELL_REASON_ERROR = {
 } as const satisfies Record<SellReason, MessageKey>;
 
 type AddToCartInput = {
-  tableSessionId: string;
+  serviceSessionId: string;
   branchId: string;
   tableId: string;
   timezone: string;
@@ -274,11 +274,11 @@ export async function addToCart(input: AddToCartInput): Promise<CartResult<undef
 /**
  * แก้จำนวนของบรรทัดในตะกร้า — quantity = 0 คือลบบรรทัดนั้นทิ้ง
  *
- * where ผูก tableSessionId + status DRAFT ไว้ด้วยเสมอ เพื่อไม่ให้ยิง id ของ
+ * where ผูก serviceSessionId + status DRAFT ไว้ด้วยเสมอ เพื่อไม่ให้ยิง id ของ
  * บรรทัดในบิลโต๊ะอื่น (หรือบิลที่ส่งเข้าครัวไปแล้ว) เข้ามาแก้ได้
  */
 export async function setCartLineQuantity(
-  tableSessionId: string,
+  serviceSessionId: string,
   orderItemId: string,
   quantity: number,
 ): Promise<CartResult<undefined>> {
@@ -292,9 +292,9 @@ export async function setCartLineQuantity(
     where: {
       id: orderItemId,
       status: "DRAFT",
-      order: { tableSessionId, status: "DRAFT" },
+      order: { serviceSessionId, status: "DRAFT" },
     },
-    include: { order: { select: { tableId: true } } },
+    include: { order: { select: { salePointId: true } } },
   });
 
   if (!line) {
@@ -317,7 +317,7 @@ export async function setCartLineQuantity(
     await recalculateOrderSubtotal(tx, line.orderId);
   });
 
-  await announce("cart.changed", line.branchId, line.order.tableId);
+  await announce("cart.changed", line.branchId, line.order.salePointId);
 
   return { ok: true, data: undefined };
 }
@@ -337,10 +337,10 @@ export async function setCartLineQuantity(
  * ไม่ใช่ขึ้นข้อความว่าตะกร้าว่างให้ลูกค้าตกใจแล้วกดสั่งใหม่ซ้ำอีกใบ
  */
 export async function placeOrder(
-  tableSessionId: string,
+  serviceSessionId: string,
   options: { placedByStaffId?: string } = {},
 ): Promise<CartResult<{ orderNumber: string | null }>> {
-  const cart = await getCart(tableSessionId);
+  const cart = await getCart(serviceSessionId);
 
   // ไม่มีบิล DRAFT เลย = ถูกส่งไปแล้วจากการกดครั้งก่อน (หรือไม่มีอะไรจะส่งตั้งแต่ต้น)
   // ปลายทางเหมือนกันคือพาไปหน้าติดตามออร์เดอร์ ให้ลูกค้าเห็นของจริงที่อยู่ในครัว
@@ -408,7 +408,7 @@ export async function placeOrder(
    * ที่เห็นกะพริบคือมีของใหม่เข้ามาจริงหรือแค่จอเสีย
    */
   if (placed) {
-    await announce("order.placed", cart.branchId, cart.tableId);
+    await announce("order.placed", cart.branchId, cart.salePointId);
   }
 
   return { ok: true, data: { orderNumber: cart.orderNumber } };
@@ -436,10 +436,10 @@ async function announce(type: RealtimeEventType, branchId: string, tableId: stri
  */
 async function getOrCreateDraftOrder(
   tx: Prisma.TransactionClient,
-  input: Pick<AddToCartInput, "tableSessionId" | "branchId" | "tableId" | "timezone" | "channel">,
+  input: Pick<AddToCartInput, "serviceSessionId" | "branchId" | "tableId" | "timezone" | "channel">,
 ) {
   const existing = await tx.order.findFirst({
-    where: { tableSessionId: input.tableSessionId, status: "DRAFT" },
+    where: { serviceSessionId: input.serviceSessionId, status: "DRAFT" },
     include: CART_INCLUDE,
   });
 
@@ -454,7 +454,7 @@ async function getOrCreateDraftOrder(
    * ค่านี้เป็นตัวชี้ว่าบิลนี้คิดเซอร์วิสชาร์จหรือไม่ ถ้ารับจากหน้าจอได้เมื่อไหร่
    * ใครก็ยิง POST เปลี่ยนบิลโต๊ะให้เป็น TAKEAWAY เพื่อตัดค่าบริการทิ้งได้
    */
-  const salePoint = await tx.restaurantTable.findUniqueOrThrow({
+  const salePoint = await tx.salePoint.findUniqueOrThrow({
     where: { id: input.tableId },
     select: { kind: true },
   });
@@ -462,8 +462,8 @@ async function getOrCreateDraftOrder(
   return tx.order.create({
     data: {
       branchId: input.branchId,
-      tableSessionId: input.tableSessionId,
-      tableId: input.tableId,
+      serviceSessionId: input.serviceSessionId,
+      salePointId: input.tableId,
       orderNumber: await nextOrderNumber(tx, input.branchId, input.timezone),
       status: "DRAFT",
       channel: input.channel ?? "CUSTOMER_QR",

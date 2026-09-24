@@ -13,7 +13,7 @@ import { serveOrderItem } from "@/lib/server/kds";
 import { takePayment } from "@/lib/server/payment";
 import {
   cancelOrderItemByStaff,
-  closeTableSession,
+  closeServiceSession,
   getPosSession,
   getPosTable,
   openSalePointSession,
@@ -23,7 +23,7 @@ import {
 import { recordReceiptPrint } from "@/lib/server/receipt";
 import { closeShift, openShift } from "@/lib/server/shift";
 import { clearStaffMeal, setStaffMeal } from "@/lib/server/staff-meal";
-import { mergeTableSessions, moveTableSession } from "@/lib/server/table-move";
+import { mergeServiceSessions, moveServiceSession } from "@/lib/server/table-move";
 import { getCurrentStaff, loginStaff, logoutStaff } from "@/lib/server/staff-session";
 import type { MessageParams } from "@/lib/i18n/translate";
 import type { MessageKey } from "@/lib/i18n/vi";
@@ -159,7 +159,7 @@ export async function closeTableAction(
     return NOT_SIGNED_IN;
   }
 
-  const result = await closeTableSession(
+  const result = await closeServiceSession(
     staff,
     String(formData.get("sessionId") ?? ""),
     String(formData.get("reason") ?? ""),
@@ -327,7 +327,7 @@ export async function posAddToCartAction(
   }
 
   const result = await addToCart({
-    tableSessionId: target.session.id,
+    serviceSessionId: target.session.id,
     branchId: staff.branchId,
     tableId: target.table.id,
     timezone: staff.branch.timezone,
@@ -552,7 +552,7 @@ export async function moveTableAction(
     return NOT_SIGNED_IN;
   }
 
-  const result = await moveTableSession(staff, {
+  const result = await moveServiceSession(staff, {
     sessionId: String(formData.get("sessionId") ?? ""),
     targetTableId: String(formData.get("targetTableId") ?? ""),
   });
@@ -576,7 +576,7 @@ export async function mergeTableAction(
     return NOT_SIGNED_IN;
   }
 
-  const result = await mergeTableSessions(staff, {
+  const result = await mergeServiceSessions(staff, {
     sourceSessionId: String(formData.get("sessionId") ?? ""),
     targetSessionId: String(formData.get("targetSessionId") ?? ""),
   });

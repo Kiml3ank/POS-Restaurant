@@ -19,7 +19,7 @@ import type { MenuBranch } from "@/lib/server/menu-scope";
 import { stopRealtime, subscribeToBranch } from "@/lib/server/realtime";
 import { deleteStation, upsertStation } from "@/lib/server/settings";
 import type { CurrentStaff } from "@/lib/server/staff-session";
-import { openOrJoinTableSession } from "@/lib/server/table-session";
+import { openOrJoinServiceSession } from "@/lib/server/service-session";
 import { SEED_SECOND_CODE, SEED_TENANT_SLUG, seedHqBranch } from "@/scripts/_shared/seed-branch";
 
 /**
@@ -71,19 +71,19 @@ async function cleanup(tenantId: string) {
 
   if (orderIds.length > 0) {
     const sessionIds = (
-      await prisma.order.findMany({ where: { id: { in: orderIds } }, select: { tableSessionId: true } })
+      await prisma.order.findMany({ where: { id: { in: orderIds } }, select: { serviceSessionId: true } })
     )
-      .map((row) => row.tableSessionId)
+      .map((row) => row.serviceSessionId)
       .filter((id): id is string => id !== null);
     const paymentIds = (
-      await prisma.payment.findMany({ where: { tableSessionId: { in: sessionIds } }, select: { id: true } })
+      await prisma.payment.findMany({ where: { serviceSessionId: { in: sessionIds } }, select: { id: true } })
     ).map((payment) => payment.id);
 
-    await prisma.order.deleteMany({ where: { tableSessionId: { in: sessionIds } } });
+    await prisma.order.deleteMany({ where: { serviceSessionId: { in: sessionIds } } });
     await prisma.receipt.deleteMany({ where: { paymentId: { in: paymentIds } } });
     await prisma.payment.deleteMany({ where: { id: { in: paymentIds } } });
-    await prisma.tableSession.deleteMany({ where: { id: { in: sessionIds } } });
-    await prisma.restaurantTable.updateMany({
+    await prisma.serviceSession.deleteMany({ where: { id: { in: sessionIds } } });
+    await prisma.salePoint.updateMany({
       where: { id: "seed-q7-table-c3" },
       data: { status: "AVAILABLE" },
     });
@@ -256,11 +256,11 @@ async function main() {
       `${q7Detail?.basePrice}`,
     );
 
-    const q7Table = await prisma.restaurantTable.findUniqueOrThrow({ where: { id: "seed-q7-table-c3" } });
+    const q7Table = await prisma.salePoint.findUniqueOrThrow({ where: { id: "seed-q7-table-c3" } });
     const q7Full = await prisma.branch.findUniqueOrThrow({ where: { id: q7.id } });
-    const session = await openOrJoinTableSession({ tableId: q7Table.id, branchId: q7.id, pax: 1 });
+    const session = await openOrJoinServiceSession({ tableId: q7Table.id, branchId: q7.id, pax: 1 });
     const cartInput = {
-      tableSessionId: session.id,
+      serviceSessionId: session.id,
       branchId: q7.id,
       tableId: q7Table.id,
       timezone: q7Full.timezone,
@@ -271,7 +271,7 @@ async function main() {
     const added = await addToCart({ ...cartInput, menuItemId: chainItem.id, modifierIds: [paid.id] });
     const expected = await resolveBranchMenuItem(q7, chainItem.id);
     const line = await prisma.orderItem.findFirst({
-      where: { order: { tableSessionId: session.id }, menuItemId: chainItem.id },
+      where: { order: { serviceSessionId: session.id }, menuItemId: chainItem.id },
       include: { modifiers: true },
     });
     check(
@@ -294,10 +294,10 @@ async function main() {
     );
 
     const hqTable = "seed-table-b2";
-    const hqSession = await openOrJoinTableSession({ tableId: hqTable, branchId: hq.id, pax: 1 });
+    const hqSession = await openOrJoinServiceSession({ tableId: hqTable, branchId: hq.id, pax: 1 });
     const foreign = await addToCart({
       ...cartInput,
-      tableSessionId: hqSession.id,
+      serviceSessionId: hqSession.id,
       branchId: hq.id,
       tableId: hqTable,
       menuItemId: q7Own.id,
@@ -308,8 +308,8 @@ async function main() {
       !foreign.ok && foreign.errorKey === "error.item_unavailable",
       foreign.ok ? "ok" : foreign.errorKey,
     );
-    await prisma.tableSession.deleteMany({ where: { id: hqSession.id } });
-    await prisma.restaurantTable.update({ where: { id: hqTable }, data: { status: "AVAILABLE" } });
+    await prisma.serviceSession.deleteMany({ where: { id: hqSession.id } });
+    await prisma.salePoint.update({ where: { id: hqTable }, data: { status: "AVAILABLE" } });
 
     console.log("\n── C. หลังร้าน: สิทธิ์ · เจ้าของแถว · ค่าตั้งร้าน · สถานี ─────────\n");
 

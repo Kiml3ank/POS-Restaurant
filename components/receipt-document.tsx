@@ -42,7 +42,7 @@ export async function ReceiptDocument({ detail }: { detail: ReceiptDetail }) {
    * ก่อนที่กล่องพิมพ์จะเปิด (ดู components/receipt-print-button.tsx)
    */
   const isCopy = receipt.printCount > 1;
-  const isDineIn = showsInTableMap(payment.tableSession.table.kind);
+  const isDineIn = showsInTableMap(payment.serviceSession.salePoint.kind);
 
   const orderNumbers = [...new Set(lines.map((line) => line.orderNumber))];
 
@@ -96,11 +96,11 @@ export async function ReceiptDocument({ detail }: { detail: ReceiptDetail }) {
           (เรียกสิ่งที่ไม่ใช่โต๊ะว่าโต๊ะ + บอกชื่อช่องแทนที่จะบอกว่าเป็นบิลของใคร)
         */}
         <Line
-          label={salePointFieldLabel(payment.tableSession.table.kind, t)}
+          label={salePointFieldLabel(payment.serviceSession.salePoint.kind, t)}
           value={
             isDineIn
-              ? payment.tableSession.table.name
-              : salePointDisplayName(payment.tableSession.table, payment.tableSession, t)
+              ? payment.serviceSession.salePoint.name
+              : salePointDisplayName(payment.serviceSession.salePoint, payment.serviceSession, t)
           }
         />
         {/*
@@ -109,7 +109,7 @@ export async function ReceiptDocument({ detail }: { detail: ReceiptDetail }) {
           กระดาษ 80mm ที่มีจำกัด
         */}
         {isDineIn ? (
-          <Line label={t("receipt.guests")} value={tc("common.guests", payment.tableSession.pax)} />
+          <Line label={t("receipt.guests")} value={tc("common.guests", payment.serviceSession.pax)} />
         ) : null}
         {payment.paidByStaff ? <Line label={t("receipt.staff")} value={payment.paidByStaff.name} /> : null}
         <Line

@@ -40,17 +40,17 @@ function check(label: string, ok: boolean, detail = "") {
 }
 
 async function clearSalePoint(tableId: string) {
-  const sessions = await prisma.tableSession.findMany({ where: { tableId } });
+  const sessions = await prisma.serviceSession.findMany({ where: { salePointId: tableId } });
 
   for (const session of sessions) {
-    await prisma.order.deleteMany({ where: { tableSessionId: session.id } });
-    const payments = await prisma.payment.findMany({ where: { tableSessionId: session.id } });
+    await prisma.order.deleteMany({ where: { serviceSessionId: session.id } });
+    const payments = await prisma.payment.findMany({ where: { serviceSessionId: session.id } });
     await prisma.receipt.deleteMany({ where: { paymentId: { in: payments.map((p) => p.id) } } });
-    await prisma.payment.deleteMany({ where: { tableSessionId: session.id } });
+    await prisma.payment.deleteMany({ where: { serviceSessionId: session.id } });
   }
 
-  await prisma.tableSession.deleteMany({ where: { tableId } });
-  await prisma.restaurantTable.update({ where: { id: tableId }, data: { status: "AVAILABLE" } });
+  await prisma.serviceSession.deleteMany({ where: { salePointId: tableId } });
+  await prisma.salePoint.update({ where: { id: tableId }, data: { status: "AVAILABLE" } });
 }
 
 async function main() {
@@ -61,10 +61,10 @@ async function main() {
   const branchId = owner.branchId;
   const branch = owner.branch;
 
-  const table = await prisma.restaurantTable.findFirstOrThrow({
+  const table = await prisma.salePoint.findFirstOrThrow({
     where: { tableCode: TABLE_CODE },
   });
-  const counter = await prisma.restaurantTable.findFirstOrThrow({ where: { id: "seed-counter-1" } });
+  const counter = await prisma.salePoint.findFirstOrThrow({ where: { id: "seed-counter-1" } });
 
   await clearSalePoint(table.id);
   await clearSalePoint(counter.id);
@@ -110,7 +110,7 @@ async function main() {
     const opened = await openTableByStaff(owner, table.id, 2);
     if (!opened.ok) throw new Error(opened.errorKey);
     const addOne = await addToCart({
-      tableSessionId: opened.session.id,
+      serviceSessionId: opened.session.id,
       branchId,
       tableId: table.id,
       timezone: branch.timezone,
@@ -135,7 +135,7 @@ async function main() {
     const queue = await openSalePointSession(owner, counter.id);
     if (!queue.ok) throw new Error(queue.errorKey);
     await addToCart({
-      tableSessionId: queue.session.id,
+      serviceSessionId: queue.session.id,
       branchId,
       tableId: counter.id,
       timezone: branch.timezone,
@@ -236,7 +236,7 @@ async function main() {
     const openTable = await openTableByStaff(owner, table.id, 4);
     if (!openTable.ok) throw new Error(openTable.errorKey);
     await addToCart({
-      tableSessionId: openTable.session.id,
+      serviceSessionId: openTable.session.id,
       branchId,
       tableId: table.id,
       timezone: branch.timezone,
@@ -332,7 +332,7 @@ async function main() {
 
     check(
       "ล้างรอบขายที่สร้างไว้หมดแล้ว",
-      (await prisma.tableSession.count({ where: { tableId: { in: [table.id, counter.id] } } })) === 0,
+      (await prisma.serviceSession.count({ where: { salePointId: { in: [table.id, counter.id] } } })) === 0,
     );
 
     console.log(`\nรวม ${passed + failed} เคส — PASS ${passed} · FAIL ${failed}`);

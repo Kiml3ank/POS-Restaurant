@@ -226,7 +226,7 @@ const METADATA_KEYS: Record<string, MessageKey> = {
   changeAmount: "audit.field.changeAmount",
   orderCount: "audit.field.orderCount",
   tableId: "audit.field.tableId",
-  tableSessionId: "audit.field.tableSessionId",
+  serviceSessionId: "audit.field.serviceSessionId",
   tableName: "audit.field.tableName",
   queueNumber: "audit.field.queueNumber",
   reason: "audit.field.reason",

@@ -12,7 +12,7 @@ import { seedHqBranch } from "@/scripts/_shared/seed-branch";
 import { getPayment, takePayment } from "@/lib/server/payment";
 import { stopRealtime, subscribeToBranch } from "@/lib/server/realtime";
 import type { CurrentStaff } from "@/lib/server/staff-session";
-import { openOrJoinTableSession } from "@/lib/server/table-session";
+import { openOrJoinServiceSession } from "@/lib/server/service-session";
 
 /**
  * Smoke test ของการรับเงิน (บทที่ 11 — โหมดสาธิต)
@@ -43,37 +43,37 @@ async function loadStaff(id: string): Promise<CurrentStaff> {
 
 /**
  * ล้างโต๊ะให้กลับไปว่าง — ลำดับการลบสำคัญมาก
- * Order → Payment เป็น Restrict และ Payment → TableSession ก็ Restrict
+ * Order → Payment เป็น Restrict และ Payment → ServiceSession ก็ Restrict
  * จึงต้องลบ ออร์เดอร์ → การรับเงิน → รอบโต๊ะ ตามลำดับนี้เท่านั้น
  */
 async function resetTable(tableId: string) {
-  const sessions = await prisma.tableSession.findMany({
-    where: { tableId },
+  const sessions = await prisma.serviceSession.findMany({
+    where: { salePointId: tableId },
     select: { id: true, orders: { select: { id: true } } },
   });
 
   const sessionIds = sessions.map((session) => session.id);
   const paymentIds = (
     await prisma.payment.findMany({
-      where: { tableSessionId: { in: sessionIds } },
+      where: { serviceSessionId: { in: sessionIds } },
       select: { id: true },
     })
   ).map((payment) => payment.id);
 
   await prisma.auditLog.deleteMany({ where: { entityId: { in: [...sessionIds, ...paymentIds] } } });
-  await prisma.order.deleteMany({ where: { tableSessionId: { in: sessionIds } } });
+  await prisma.order.deleteMany({ where: { serviceSessionId: { in: sessionIds } } });
   await prisma.receipt.deleteMany({ where: { paymentId: { in: paymentIds } } });
-  await prisma.payment.deleteMany({ where: { tableSessionId: { in: sessionIds } } });
-  await prisma.tableSession.deleteMany({ where: { id: { in: sessionIds } } });
-  await prisma.restaurantTable.update({ where: { id: tableId }, data: { status: "AVAILABLE" } });
+  await prisma.payment.deleteMany({ where: { serviceSessionId: { in: sessionIds } } });
+  await prisma.serviceSession.deleteMany({ where: { id: { in: sessionIds } } });
+  await prisma.salePoint.update({ where: { id: tableId }, data: { status: "AVAILABLE" } });
 }
 
 /** เปิดโต๊ะแล้วสั่งของสองรอบ เพื่อให้ได้ "หนึ่งรอบโต๊ะ หลายบิล" ซึ่งเป็นเคสจริงของบทนี้ */
 async function seedTwoOrders(branchId: string, timezone: string) {
-  const session = await openOrJoinTableSession({ tableId: TABLE_ID, branchId, pax: 3 });
+  const session = await openOrJoinServiceSession({ tableId: TABLE_ID, branchId, pax: 3 });
 
   const line = {
-    tableSessionId: session.id,
+    serviceSessionId: session.id,
     branchId,
     tableId: TABLE_ID,
     timezone,
@@ -234,7 +234,7 @@ async function main() {
   // ── 4. เส้นทางจริงกับ DB: เงินสดพอดี ─────────────────────────────────
   await resetTable(TABLE_ID);
 
-  const emptySession = await openOrJoinTableSession({
+  const emptySession = await openOrJoinServiceSession({
     tableId: TABLE_ID,
     branchId: branch.id,
     pax: 1,
@@ -246,7 +246,7 @@ async function main() {
     emptyResult.ok ? "" : emptyResult.errorKey,
   );
 
-  const stillOpen = await prisma.tableSession.findUniqueOrThrow({ where: { id: emptySession.id } });
+  const stillOpen = await prisma.serviceSession.findUniqueOrThrow({ where: { id: emptySession.id } });
   check("บิลว่างจ่ายไม่ผ่าน → รอบโต๊ะต้องไม่ถูกปิดทิ้ง (rollback ครบ)", stillOpen.status === "OPEN");
 
   await resetTable(TABLE_ID);
@@ -286,7 +286,7 @@ async function main() {
 
   // ตะกร้าที่ยังไม่ได้ส่งเข้าครัวต้องกันไว้ ไม่งั้นของหายไปพร้อมรอบโต๊ะ
   await addToCart({
-    tableSessionId: session.id,
+    serviceSessionId: session.id,
     branchId: branch.id,
     tableId: TABLE_ID,
     timezone: branch.timezone,
@@ -305,12 +305,12 @@ async function main() {
     draftResult.ok ? "" : draftResult.errorKey,
   );
 
-  const stillOpenAfterDraft = await prisma.tableSession.findUniqueOrThrow({
+  const stillOpenAfterDraft = await prisma.serviceSession.findUniqueOrThrow({
     where: { id: session.id },
   });
   check("ถูกปฏิเสธเพราะตะกร้าค้าง → รอบโต๊ะยังเปิดอยู่", stillOpenAfterDraft.status === "OPEN");
 
-  await prisma.order.deleteMany({ where: { tableSessionId: session.id, status: "DRAFT" } });
+  await prisma.order.deleteMany({ where: { serviceSessionId: session.id, status: "DRAFT" } });
 
   const received = expected.grandTotal + 5_000;
   const paidResult = await takePayment(cashier, TABLE_ID, {
@@ -399,10 +399,10 @@ async function main() {
   );
 
   // ── 6. ผลข้างเคียงที่ต้องเกิดพร้อมกันใน transaction เดียว ─────────────
-  const closedSession = await prisma.tableSession.findUniqueOrThrow({ where: { id: session.id } });
+  const closedSession = await prisma.serviceSession.findUniqueOrThrow({ where: { id: session.id } });
   check("รอบโต๊ะถูกปิด", closedSession.status === "CLOSED" && closedSession.closedAt !== null);
 
-  const table = await prisma.restaurantTable.findUniqueOrThrow({ where: { id: TABLE_ID } });
+  const table = await prisma.salePoint.findUniqueOrThrow({ where: { id: TABLE_ID } });
   check("โต๊ะกลับเป็นว่าง", table.status === "AVAILABLE");
 
   const audit = await prisma.auditLog.findFirst({
@@ -430,7 +430,7 @@ async function main() {
   );
   check(
     "ยังมี Payment ใบเดียวในรอบนั้น",
-    (await prisma.payment.count({ where: { tableSessionId: session.id } })) === 1,
+    (await prisma.payment.count({ where: { serviceSessionId: session.id } })) === 1,
   );
 
   /**
@@ -465,7 +465,7 @@ async function main() {
   check("กดพร้อมกันสองเครื่อง: ทั้งคู่ไม่ได้ error", first.ok && second.ok);
   check(
     "กดพร้อมกันสองเครื่อง: ได้ Payment ใบเดียวเท่านั้น",
-    (await prisma.payment.count({ where: { tableSessionId: raceSession.id } })) === 1,
+    (await prisma.payment.count({ where: { serviceSessionId: raceSession.id } })) === 1,
   );
   check(
     "ทั้งสองครั้งชี้ไปที่ Payment ใบเดียวกัน",

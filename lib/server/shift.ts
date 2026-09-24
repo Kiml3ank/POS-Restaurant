@@ -135,7 +135,7 @@ export async function getShiftReport(branchId: string, shiftId: string) {
       grandTotal: true,
       discountAmount: true,
       staffCustomerId: true,
-      tableSession: { select: { table: { select: { kind: true } } } },
+      serviceSession: { select: { salePoint: { select: { kind: true } } } },
     },
   });
 
@@ -156,7 +156,7 @@ function summarizePayments<S extends { id: string; openingFloat: number }>(
     grandTotal: number;
     discountAmount: number;
     staffCustomerId: string | null;
-    tableSession: { table: { kind: SalePointKind } };
+    serviceSession: { salePoint: { kind: SalePointKind } };
   }[],
 ) {
   const byMethod = emptyBuckets(REPORTED_METHODS);
@@ -188,7 +188,7 @@ function summarizePayments<S extends { id: string; openingFloat: number }>(
     byMethod[payment.method].total += payment.grandTotal;
 
     // แปลง kind → OrderType ด้วยตารางเดียวของระบบ ห้ามเขียน kind === "DINE_IN" ที่นี่อีก
-    const salePoint = ORDER_TYPE_FOR_SALE_POINT[payment.tableSession.table.kind];
+    const salePoint = ORDER_TYPE_FOR_SALE_POINT[payment.serviceSession.salePoint.kind];
 
     bySalePoint[salePoint].count += 1;
     bySalePoint[salePoint].total += payment.grandTotal;
@@ -286,7 +286,7 @@ export async function closeShift(
           grandTotal: true,
           discountAmount: true,
           staffCustomerId: true,
-          tableSession: { select: { table: { select: { kind: true } } } },
+          serviceSession: { select: { salePoint: { select: { kind: true } } } },
         },
       });
 

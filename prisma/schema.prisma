@@ -14,9 +14,9 @@
 //
 // นโยบาย onDelete ที่ใช้ทั้งไฟล์:
 //   - Cascade  = ใช้ในสายความเป็นเจ้าของล้วน ๆ ที่ยังไม่มีเงินผูกอยู่ (Branch → MenuCategory,
-//     Table → TableSession, ModifierGroup → Modifier ฯลฯ)
+//     SalePoint → ServiceSession, ModifierGroup → Modifier ฯลฯ)
 //   - Restrict = ใช้ทุกจุดที่ชนกับประวัติการเงิน/ออร์เดอร์ (MenuItem/Modifier ที่เคยถูกสั่ง,
-//     TableSession → Order) กันลบเมนู/ปิด session แล้วข้อมูลบิลหายหรือถูกลบตาม
+//     ServiceSession → Order) กันลบเมนู/ปิด session แล้วข้อมูลบิลหายหรือถูกลบตาม
 //     เมนูที่เลิกขายให้ใช้ isAvailable=false แทนการลบจริง
 //   - SetNull  = ใช้กับ field ที่เป็นแค่การ attribution (Staff ที่เปิดโต๊ะ/สั่งออร์เดอร์)
 //     พนักงานลาออกแล้วลบบัญชีได้โดยไม่กระทบประวัติออร์เดอร์
@@ -81,16 +81,19 @@ enum SalePointKind {
 }
 
 /// สถานะโต๊ะ ณ ปัจจุบัน — ค่าที่หน้า POS ใช้ระบายสีผังโต๊ะ
-enum TableStatus {
+enum SalePointStatus {
   AVAILABLE
   OCCUPIED
   RESERVED
   OUT_OF_SERVICE
+
+  /// ชื่อในฐานคงเดิม (ขั้นที่ 3: เปลี่ยนชื่อในโค้ดเท่านั้น)
+  @@map("TableStatus")
 }
 
 /// รอบการใช้โต๊ะหนึ่งรอบ (ลูกค้านั่งลง → จ่ายเงินออก)
 /// ABANDONED = ปิดทิ้งโดยพนักงานเพราะลูกค้าหายไปโดยไม่ได้จ่าย/ไม่ได้สั่ง
-enum TableSessionStatus {
+enum ServiceSessionStatus {
   OPEN
   CLOSED
   ABANDONED
@@ -103,6 +106,9 @@ enum TableSessionStatus {
   /// ⚠ ค่านี้เพิ่มเข้ามาทีหลัง — ทุก query ที่เขียนเงื่อนไขแบบ "ไม่ใช่ OPEN"
   /// หรือ in: [CLOSED, ABANDONED] ต้องคิดถึงมันด้วยเสมอ และ TypeScript ไม่ฟ้อง
   MERGED
+
+  /// ชื่อในฐานคงเดิม (ขั้นที่ 3: เปลี่ยนชื่อในโค้ดเท่านั้น)
+  @@map("TableSessionStatus")
 }
 
 /// สกุลเงินที่ระบบรองรับ — บทที่ 10
@@ -263,8 +269,8 @@ model Branch {
   modifiers        Modifier[]
   menuItemSettings MenuItemBranchSetting[]
   modifierSettings ModifierBranchSetting[]
-  tables           RestaurantTable[]
-  tableSessions    TableSession[]
+  salePoints       SalePoint[]
+  serviceSessions  ServiceSession[]
   orders           Order[]
   orderItems       OrderItem[]
   staff            Staff[]
@@ -484,7 +490,7 @@ model MenuItemModifierGroup {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /// โต๊ะในร้าน — ชื่อโมเดลเลี่ยงคำว่า `Table` เพราะชนกับคำสงวนของ SQL
-model RestaurantTable {
+model SalePoint {
   id       String @id @default(cuid())
   branchId String
   /// ชื่อโต๊ะที่คนเรียก เช่น "A1", "ระเบียง 3" — ไม่ซ้ำภายในสาขา
@@ -495,8 +501,8 @@ model RestaurantTable {
   /// การพิมพ์ QR ใหม่ = เปลี่ยนค่านี้ ทำให้ QR ใบเก่าที่ลูกค้าถ่ายรูปไว้ใช้ไม่ได้ทันที
   tableCode String @unique
 
-  seats  Int         @default(4)
-  status TableStatus @default(AVAILABLE)
+  seats  Int             @default(4)
+  status SalePointStatus @default(AVAILABLE)
 
   /// โต๊ะนั่ง / เคาน์เตอร์ซื้อกลับ / ช่องไรเดอร์
   ///
@@ -510,9 +516,9 @@ model RestaurantTable {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  branch   Branch         @relation(fields: [branchId], references: [id], onDelete: Cascade)
-  sessions TableSession[]
-  orders   Order[]
+  branch          Branch           @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  serviceSessions ServiceSession[]
+  orders          Order[]
 
   @@unique([branchId, name])
   @@index([branchId, status])
@@ -521,17 +527,18 @@ model RestaurantTable {
 
 /// รอบการใช้โต๊ะหนึ่งรอบ — ชั้นที่กันเคส "ลูกค้าถ่ายรูป QR ไว้แล้วสั่งจากบ้านอีกสามวันถัดมา"
 /// เพราะ tableCode อย่างเดียวไม่มีวันหมดอายุ แต่ session มี
-model TableSession {
-  id       String @id @default(cuid())
-  branchId String
-  tableId  String
+model ServiceSession {
+  id          String @id @default(cuid())
+  branchId    String
+  /// จุดขายของรอบนี้ (โต๊ะ · เคาน์เตอร์ · ช่องไรเดอร์) — มีเสมอ · มีแต่จุด DINE_IN ที่เป็นโต๊ะ
+  salePointId String @map("tableId")
 
   /// ค่าที่เก็บใน cookie ฝั่งลูกค้า — proxy.ts ตรวจค่านี้ก่อนปล่อยเข้า route ลูกค้า
   token String @unique
 
-  status TableSessionStatus @default(OPEN)
+  status ServiceSessionStatus @default(OPEN)
   /// จำนวนลูกค้า — ใช้ทำรายงานยอดขายต่อหัวในบทที่ 15
-  pax    Int                @default(1)
+  pax    Int                  @default(1)
 
   openedAt  DateTime  @default(now())
   /// หมดอายุอัตโนมัติ กันลูกค้าที่กลับบ้านไปแล้วยังสั่งเข้าครัวได้
@@ -596,25 +603,25 @@ model TableSession {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  branch         Branch          @relation(fields: [branchId], references: [id], onDelete: Cascade)
-  table          RestaurantTable @relation(fields: [tableId], references: [id], onDelete: Cascade)
-  openedByStaff  Staff?          @relation(fields: [openedByStaffId], references: [id], onDelete: SetNull)
+  branch         Branch    @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  salePoint      SalePoint @relation(fields: [salePointId], references: [id], onDelete: Cascade)
+  openedByStaff  Staff?    @relation(fields: [openedByStaffId], references: [id], onDelete: SetNull)
   /// SetNull: ลบบัญชีพนักงานแล้วบิลเก่าต้องไม่หายตาม — ชื่อคนกินที่ตรวจสอบย้อนหลังได้จริง
   /// อยู่ใน Payment.staffCustomerId (บิลที่ปิดแล้ว) และใน AuditLog
-  staffCustomer  Staff?          @relation("StaffMealCustomer", fields: [staffCustomerId], references: [id], onDelete: SetNull)
-  staffMealSetBy Staff?          @relation("StaffMealSetBy", fields: [staffMealSetById], references: [id], onDelete: SetNull)
+  staffCustomer  Staff?    @relation("StaffMealCustomer", fields: [staffCustomerId], references: [id], onDelete: SetNull)
+  staffMealSetBy Staff?    @relation("StaffMealSetBy", fields: [staffMealSetById], references: [id], onDelete: SetNull)
   orders         Order[]
   payments       Payment[]
 
   /// รอบที่กลืนรอบนี้ไป / รอบที่ถูกรอบนี้กลืนมา (รวมโต๊ะ)
-  mergedInto TableSession?  @relation("SessionMerge", fields: [mergedIntoSessionId], references: [id], onDelete: SetNull)
-  mergedFrom TableSession[] @relation("SessionMerge")
+  mergedInto ServiceSession?  @relation("SessionMerge", fields: [mergedIntoSessionId], references: [id], onDelete: SetNull)
+  mergedFrom ServiceSession[] @relation("SessionMerge")
 
   /// หนึ่งวัน หนึ่งสาขา ห้ามมีเลขคิวซ้ำ — สองคนที่ได้ "คิว 12" พร้อมกัน
   /// คือเคสที่พนักงานเรียกแล้วมีคนมารับผิดคน จึงกันด้วย constraint ไม่ใช่ด้วยความหวัง
   @@unique([branchId, queueDay, queueNumber])
   @@index([branchId, status])
-  @@index([tableId, status])
+  @@index([salePointId, status])
   /// ใช้บังคับกติกา "หนึ่งคน หนึ่งบิลที่เปิดอยู่" — กันเอาชื่อคนเดียวไปแปะหลายโต๊ะพร้อมกัน
   @@index([staffCustomerId, status])
   /// Postgres ไม่สร้าง index ให้ FK เอง — ใช้ตอนไล่ดูว่ารอบไหนถูกกลืนมารวมที่นี่บ้าง
@@ -629,12 +636,12 @@ model TableSession {
 /// บิลหนึ่งใบ — status=DRAFT คือ "ตะกร้า" ที่ยังไม่ส่งเข้าครัว
 /// ตะกร้าอยู่ฝั่ง server ตั้งแต่ต้นเพื่อไม่ให้หายตอน refresh (CLAUDE.md บทที่ 7)
 model Order {
-  id             String  @id @default(cuid())
-  branchId       String
+  id               String  @id @default(cuid())
+  branchId         String
   /// null ได้เมื่อเป็นออร์เดอร์กลับบ้านที่ไม่ผูกโต๊ะ
-  tableSessionId String?
+  serviceSessionId String? @map("tableSessionId")
   /// เก็บโต๊ะซ้ำไว้ตรง ๆ ด้วย เพราะการย้าย/รวมโต๊ะเปลี่ยนค่านี้ได้โดย session เดิมไม่เปลี่ยน
-  tableId        String?
+  salePointId      String? @map("tableId")
 
   /// เลขบิลที่คนอ่านได้ เดินต่อเนื่องภายในสาขา — ใช้ออกใบกำกับภาษีในบทที่ 12
   orderNumber String
@@ -680,16 +687,16 @@ model Order {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  branch        Branch           @relation(fields: [branchId], references: [id], onDelete: Cascade)
-  tableSession  TableSession?    @relation(fields: [tableSessionId], references: [id], onDelete: Restrict)
-  table         RestaurantTable? @relation(fields: [tableId], references: [id], onDelete: Restrict)
-  placedByStaff Staff?           @relation(fields: [placedByStaffId], references: [id], onDelete: SetNull)
-  payment       Payment?         @relation(fields: [paymentId], references: [id], onDelete: Restrict)
-  items         OrderItem[]
+  branch         Branch          @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  serviceSession ServiceSession? @relation(fields: [serviceSessionId], references: [id], onDelete: Restrict)
+  salePoint      SalePoint?      @relation(fields: [salePointId], references: [id], onDelete: Restrict)
+  placedByStaff  Staff?          @relation(fields: [placedByStaffId], references: [id], onDelete: SetNull)
+  payment        Payment?        @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  items          OrderItem[]
 
   @@unique([branchId, orderNumber])
   @@index([branchId, status])
-  @@index([tableSessionId])
+  @@index([serviceSessionId])
   @@index([branchId, placedAt])
   @@index([paymentId])
   @@map("orders")
@@ -773,9 +780,9 @@ model OrderItemModifier {
 ///
 /// ตารางนี้ยังเป็นที่ที่บทที่ 12 จะแขวนเลขที่ใบกำกับภาษีอย่างย่อที่ต้องเดินต่อเนื่อง
 model Payment {
-  id             String @id @default(cuid())
-  branchId       String
-  tableSessionId String
+  id               String @id @default(cuid())
+  branchId         String
+  serviceSessionId String @map("tableSessionId")
 
   method   PaymentMethod
   /// snapshot สกุลเงิน ณ เวลาที่จ่าย — ห้ามอ่านจาก Branch ตอนพิมพ์ใบเสร็จย้อนหลัง
@@ -818,21 +825,21 @@ model Payment {
   paidAt        DateTime @default(now())
   createdAt     DateTime @default(now())
 
-  branch        Branch       @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  branch         Branch         @relation(fields: [branchId], references: [id], onDelete: Cascade)
   /// Restrict: รอบโต๊ะที่จ่ายเงินแล้วห้ามถูกลบจนหลักฐานการรับเงินหายตาม
-  tableSession  TableSession @relation(fields: [tableSessionId], references: [id], onDelete: Restrict)
-  paidByStaff   Staff?       @relation(fields: [paidByStaffId], references: [id], onDelete: SetNull)
-  staffCustomer Staff?       @relation("StaffMealPaidFor", fields: [staffCustomerId], references: [id], onDelete: SetNull)
+  serviceSession ServiceSession @relation(fields: [serviceSessionId], references: [id], onDelete: Restrict)
+  paidByStaff    Staff?         @relation(fields: [paidByStaffId], references: [id], onDelete: SetNull)
+  staffCustomer  Staff?         @relation("StaffMealPaidFor", fields: [staffCustomerId], references: [id], onDelete: SetNull)
   /// SetNull: ลบกะทิ้งไม่ได้อยู่แล้วในทางปฏิบัติ แต่ถ้าเกิดขึ้น หลักฐานการรับเงิน
   /// ต้องไม่หายตามไปด้วย (หลักการเดียวกับ paidByStaff)
-  shift         Shift?       @relation(fields: [shiftId], references: [id], onDelete: SetNull)
-  orders        Order[]
+  shift          Shift?         @relation(fields: [shiftId], references: [id], onDelete: SetNull)
+  orders         Order[]
   /// เอกสารที่ออกให้ลูกค้าสำหรับการรับเงินครั้งนี้ — หนึ่งต่อหนึ่งในก้อนนี้
   /// (Restrict ฝั่ง Receipt: ลบการรับเงินทิ้งแล้วเอกสารหายตามไม่ได้)
-  receipt       Receipt?
+  receipt        Receipt?
 
   @@index([branchId, paidAt])
-  @@index([tableSessionId])
+  @@index([serviceSessionId])
   @@index([staffCustomerId])
   @@map("payments")
 }
@@ -865,21 +872,21 @@ model Staff {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  branch            Branch         @relation(fields: [branchId], references: [id], onDelete: Cascade)
-  tenant            Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  openedSessions    TableSession[]
+  branch            Branch           @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  tenant            Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  openedSessions    ServiceSession[]
   placedOrders      Order[]
   auditLogs         AuditLog[]
   payments          Payment[]
   /// บิลที่พนักงานคนนี้เป็น "ลูกค้า" (ส่วนลดพนักงาน — บทที่ 13)
-  staffMealSessions TableSession[] @relation("StaffMealCustomer")
-  staffMealSetBy    TableSession[] @relation("StaffMealSetBy")
-  staffMealPayments Payment[]      @relation("StaffMealPaidFor")
+  staffMealSessions ServiceSession[] @relation("StaffMealCustomer")
+  staffMealSetBy    ServiceSession[] @relation("StaffMealSetBy")
+  staffMealPayments Payment[]        @relation("StaffMealPaidFor")
   sessions          StaffSession[]
   /// session ที่พนักงานคนนี้เป็นคน "เตะออก" (คนละคนกับเจ้าของ session)
-  revokedSessions   StaffSession[] @relation("StaffSessionRevokedBy")
-  openedShifts      Shift[]        @relation("ShiftOpenedBy")
-  closedShifts      Shift[]        @relation("ShiftClosedBy")
+  revokedSessions   StaffSession[]   @relation("StaffSessionRevokedBy")
+  openedShifts      Shift[]          @relation("ShiftOpenedBy")
+  closedShifts      Shift[]          @relation("ShiftClosedBy")
 
   @@unique([tenantId, code])
   @@index([branchId, isActive])

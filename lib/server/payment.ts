@@ -86,7 +86,7 @@ export async function takePayment(
     return { ok: false, errorKey: "error.payment_method_unsupported" as const };
   }
 
-  const table = await prisma.restaurantTable.findFirst({
+  const table = await prisma.salePoint.findFirst({
     where: { id: tableId, branchId: staff.branchId, isActive: true },
     /**
      * ดึง tenant มาด้วยเพราะใบเสร็จ (บทที่ 12) ต้อง snapshot ชื่อร้านกับเลขประจำตัว
@@ -114,8 +114,8 @@ export async function takePayment(
    *
    * จึงเลือกให้ **ไม่เดา**: มีรอบเปิดมากกว่าหนึ่งแล้วไม่ระบุมา = ปฏิเสธ
    */
-  const openSessions = await prisma.tableSession.findMany({
-    where: { tableId: table.id, status: "OPEN" },
+  const openSessions = await prisma.serviceSession.findMany({
+    where: { salePointId: table.id, status: "OPEN" },
     orderBy: { openedAt: "desc" },
     // queueNumber ติดมาด้วยเพื่อเขียนลง AuditLog ให้อ่านออกโดยไม่ต้อง query ซ้ำ
     select: { id: true, queueNumber: true },
@@ -147,7 +147,7 @@ export async function takePayment(
     const recent = await prisma.payment.findFirst({
       where: {
         branchId: staff.branchId,
-        tableSession: { tableId: table.id },
+        serviceSession: { salePointId: table.id },
         paidAt: { gt: new Date(Date.now() - RECENT_PAYMENT_WINDOW_MS) },
       },
       orderBy: { paidAt: "desc" },
@@ -199,19 +199,19 @@ export async function takePayment(
      * จากอีกเครื่องได้ตลอดเวลาจนถึงวินาทีสุดท้าย ถ้าอ่านไว้ก่อนเข้า transaction
      * จะมีช่องที่ปิดบิลด้วยส่วนลดที่เพิ่งถูกปลดไป (หรือไม่ลดทั้งที่เพิ่งติด)
      */
-    const flagged = await tx.tableSession.findUnique({
+    const flagged = await tx.serviceSession.findUnique({
       where: { id: session.id },
       select: { staffCustomerId: true },
     });
 
-    const claimed = await tx.tableSession.updateMany({
+    const claimed = await tx.serviceSession.updateMany({
       where: { id: session.id, status: "OPEN" },
       data: { status: "CLOSED", closedAt: paidAt },
     });
 
     if (claimed.count === 0) {
       const existing = await tx.payment.findFirst({
-        where: { tableSessionId: session.id },
+        where: { serviceSessionId: session.id },
         orderBy: { paidAt: "desc" },
         select: { id: true },
       });
@@ -222,7 +222,7 @@ export async function takePayment(
     }
 
     const orders = await tx.order.findMany({
-      where: { tableSessionId: session.id, status: { in: [...BILLABLE_ORDER_STATUSES] } },
+      where: { serviceSessionId: session.id, status: { in: [...BILLABLE_ORDER_STATUSES] } },
       orderBy: { placedAt: "asc" },
       select: {
         id: true,
@@ -242,7 +242,7 @@ export async function takePayment(
      * (อันนั้นแค่เตือน ไม่ห้าม เพราะลูกค้าขอจ่ายก่อนรับของได้)
      */
     const draft = await tx.order.findMany({
-      where: { tableSessionId: session.id, status: "DRAFT" },
+      where: { serviceSessionId: session.id, status: "DRAFT" },
       select: { id: true, _count: { select: { items: true } } },
     });
 
@@ -304,7 +304,7 @@ export async function takePayment(
     const payment = await tx.payment.create({
       data: {
         branchId: staff.branchId,
-        tableSessionId: session.id,
+        serviceSessionId: session.id,
         method: input.method,
         currency: branch.currency,
         subtotal: bill.subtotal,
@@ -380,9 +380,9 @@ export async function takePayment(
     }
 
     // ตะกร้าเปล่าที่ค้างอยู่ลบทิ้งได้ ไม่มีของจริงผูกอยู่ (ที่มีของถูกกันไปแล้วด้านบน)
-    await tx.order.deleteMany({ where: { tableSessionId: session.id, status: "DRAFT" } });
+    await tx.order.deleteMany({ where: { serviceSessionId: session.id, status: "DRAFT" } });
 
-    await tx.restaurantTable.update({
+    await tx.salePoint.update({
       where: { id: table.id },
       data: { status: "AVAILABLE" },
     });
@@ -413,7 +413,7 @@ export async function takePayment(
           changeAmount: change,
           orderCount: orders.length,
           tableId: table.id,
-          tableSessionId: session.id,
+          serviceSessionId: session.id,
           /**
            * ชื่อจุดขาย ณ เวลาที่รับเงิน — เก็บคู่กับ id เสมอ
            *
@@ -556,7 +556,7 @@ export async function getPayment(branchId: string, paymentId: string) {
        * ยอดทุกตัวยังอ่านจากคอลัมน์ของ Payment แถวนี้เหมือนเดิม
        */
       receipt: { select: { id: true, number: true } },
-      tableSession: {
+      serviceSession: {
         select: {
           // id ของรอบขายคือตัวชี้บิลของช่องทางที่เปิดพร้อมกันได้หลายใบ —
           // หน้าใบเสร็จใช้ประกอบลิงก์กลับ (/pos/counter/<sessionId>) ผ่าน salePointBasePath()
@@ -565,7 +565,7 @@ export async function getPayment(branchId: string, paymentId: string) {
           queueNumber: true,
           // ต้องมี kind เพื่อให้หน้าสรุปเขียนหัวเรื่องได้ถูกช่องทาง
           // ("โต๊ะ A1" กับ "ซื้อกลับ คิว 12" คนละคำ ไม่ใช่แค่คนละชื่อ)
-          table: { select: { id: true, name: true, kind: true } },
+          salePoint: { select: { id: true, name: true, kind: true } },
         },
       },
       orders: {

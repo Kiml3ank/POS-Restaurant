@@ -23,7 +23,7 @@ import {
 import { getCustomerMenu } from "@/lib/server/menu";
 import { stopRealtime } from "@/lib/server/realtime";
 import type { CurrentStaff } from "@/lib/server/staff-session";
-import { openOrJoinTableSession } from "@/lib/server/table-session";
+import { openOrJoinServiceSession } from "@/lib/server/service-session";
 import { takePayment } from "@/lib/server/payment";
 
 /**
@@ -80,23 +80,23 @@ async function cleanup(branchId: string) {
     const sessionIds = (
       await prisma.order.findMany({
         where: { id: { in: orderIds } },
-        select: { tableSessionId: true },
+        select: { serviceSessionId: true },
       })
     )
-      .map((row) => row.tableSessionId)
+      .map((row) => row.serviceSessionId)
       .filter((id): id is string => id !== null);
 
     await prisma.order.deleteMany({ where: { id: { in: orderIds } } });
     // ใบเสร็จต้องถูกลบก่อนการรับเงิน — Receipt.paymentId เป็น Restrict (บทที่ 12)
     const paymentIds = (
       await prisma.payment.findMany({
-        where: { tableSessionId: { in: sessionIds } },
+        where: { serviceSessionId: { in: sessionIds } },
         select: { id: true },
       })
     ).map((payment) => payment.id);
     await prisma.receipt.deleteMany({ where: { paymentId: { in: paymentIds } } });
-  await prisma.payment.deleteMany({ where: { tableSessionId: { in: sessionIds } } });
-    await prisma.tableSession.deleteMany({ where: { id: { in: sessionIds } } });
+  await prisma.payment.deleteMany({ where: { serviceSessionId: { in: sessionIds } } });
+    await prisma.serviceSession.deleteMany({ where: { id: { in: sessionIds } } });
   }
 
   await prisma.modifier.deleteMany({ where: { modifierGroupId: { in: groupIds } } });
@@ -429,14 +429,14 @@ async function main() {
   check("ลิสต์บอกว่ากลุ่มนี้ถูกใช้อยู่กี่เมนู", listed?._count.menuItems === 1);
 
   // ── 7. แก้ราคาแล้วบิลเก่าต้องไม่ขยับ ─────────────────────────────────
-  const session = await openOrJoinTableSession({
+  const session = await openOrJoinServiceSession({
     tableId: "seed-table-b2",
     branchId: branch.id,
     pax: 1,
   });
 
   await addToCart({
-    tableSessionId: session.id,
+    serviceSessionId: session.id,
     branchId: branch.id,
     tableId: "seed-table-b2",
     timezone: branch.timezone,
@@ -543,7 +543,7 @@ async function main() {
   check("ชนิดที่ไม่รู้จัก => error", !unknownEntity.ok);
 
   await cleanup(branch.id);
-  await prisma.restaurantTable.update({
+  await prisma.salePoint.update({
     where: { id: "seed-table-b2" },
     data: { status: "AVAILABLE" },
   });

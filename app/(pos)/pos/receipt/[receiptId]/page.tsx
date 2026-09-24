@@ -37,13 +37,13 @@ export default async function PosReceiptPage({
     notFound();
   }
 
-  const { table } = detail.payment.tableSession;
+  const { salePoint: table } = detail.payment.serviceSession;
 
   /**
    * ปุ่มกลับต้องพาไป URL ตระกูลของจุดขายนั้น ไม่ใช่ `/pos/table/...` เสมอ
    * — บิลซื้อกลับชี้ด้วย sessionId เพราะเคาน์เตอร์มีบิลเปิดพร้อมกันได้หลายใบ
    */
-  const base = salePointBasePath(table, detail.payment.tableSession);
+  const base = salePointBasePath(table, detail.payment.serviceSession);
 
   return (
     <main className="flex min-h-0 flex-1 flex-col overflow-auto bg-[var(--color-neutral-100)]">
@@ -57,7 +57,7 @@ export default async function PosReceiptPage({
             {t("pos.receipt.title", { number: detail.receipt.number })}
           </span>
           <span className="kicker">
-            {salePointDisplayName(table, detail.payment.tableSession, t)} ·{" "}
+            {salePointDisplayName(table, detail.payment.serviceSession, t)} ·{" "}
             {tc("pos.receipt.printed", detail.receipt.printCount)}
           </span>
         </div>

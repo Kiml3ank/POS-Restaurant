@@ -42,7 +42,7 @@ Dự án được tổ chức theo các thư mục chính như sau:
 - `app/(pos)/pos/`: màn hình nhân viên phục vụ/thu ngân — bàn, quầy mang về, tính tiền.
 - `app/(kds)/kds/`: màn hình bếp — danh sách món theo trạm chế biến.
 - `app/(admin)/admin/`: màn hình hậu đài — thực đơn, nhân viên, cấu hình, hóa đơn, báo cáo, nhật ký kiểm toán.
-- `lib/server/`: toàn bộ logic nghiệp vụ phía máy chủ, chia theo từng nhóm chức năng (`cart.ts`, `pos.ts`, `kds.ts`, `billing.ts`, `payment.ts`, `receipt.ts`, `settings.ts`, `staff-session.ts`, `table-session.ts`, `table-move.ts`, `dashboard.ts`, `audit.ts`...).
+- `lib/server/`: toàn bộ logic nghiệp vụ phía máy chủ, chia theo từng nhóm chức năng (`cart.ts`, `pos.ts`, `kds.ts`, `billing.ts`, `payment.ts`, `receipt.ts`, `settings.ts`, `staff-session.ts`, `service-session.ts`, `table-move.ts`, `dashboard.ts`, `audit.ts`...).
 - `lib/`: logic dùng chung không chạm cơ sở dữ liệu, dùng được cả ở giao diện lẫn máy chủ (`money.ts` — định dạng và tính tiền, `order-status.ts` — nhãn và luật chuyển trạng thái, `rbac.ts` — bảng phân quyền, `sale-point.ts` — quy tắc theo loại điểm bán).
 - `prisma/schema.prisma` và `prisma/seed.ts`: định nghĩa mô hình dữ liệu và dữ liệu mẫu ban đầu.
 - `proxy.ts`: quy ước đặt tên tệp middleware của Next.js 16.2, đảm nhiệm việc kiểm tra sơ bộ cookie phiên trước khi cho phép truy cập các trang thuộc từng màn hình.
