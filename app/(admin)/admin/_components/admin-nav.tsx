@@ -131,15 +131,6 @@ export function AdminNav({
             <span className="display text-[15px]">{t("admin.nav.backToPos")}</span>
           </Link>
         )}
-
-        {/*
-          กล่องท้ายแถบ: `mt-auto` ย้ายมาอยู่ที่นี่ตอนไม่มีปุ่มกลับ ไม่งั้นกล่องนี้
-          จะลอยขึ้นไปติดเมนูแทนที่จะอยู่ก้นแถบ
-        */}
-        <div className={`flex flex-col gap-1 border-t-2 border-[var(--color-text)] p-4 ${canGoToPos ? "" : "mt-auto"}`}>
-          <span className="kicker">{t("admin.nav.notBuilt")}</span>
-          <span className="kicker">{t("admin.nav.notBuiltList")}</span>
-        </div>
       </nav>
 
       {/*

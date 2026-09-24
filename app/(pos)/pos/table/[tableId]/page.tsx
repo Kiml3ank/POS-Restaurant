@@ -47,13 +47,13 @@ export default async function PosTablePage({
       base={`/pos/table/${table.id}`}
       backHref="/pos"
       heading={t("salePoint.tableNamed", { name: table.name })}
-      subtitle={`${
+      subtitle={
         session
           ? `${tc("common.guests", session.pax)} · ${t("pos.subtitle.opened", {
               time: formatTime(session.openedAt, staff.branch.timezone),
             })}`
           : t("pos.subtitle.notOpen")
-      } · ${t("pos.subtitle.qr", { code: table.tableCode })}`}
+      }
       view={view}
       cat={cat}
     />

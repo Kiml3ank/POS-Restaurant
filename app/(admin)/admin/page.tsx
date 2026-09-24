@@ -220,12 +220,6 @@ export default async function AdminHomePage() {
               {t("admin.chain.link")} ›
             </Link>
           ) : null}
-
-          {/*
-            บอกตรง ๆ ว่าอะไรยังไม่มีและเพราะอะไร ดีกว่าปล่อยช่องว่างหรือใส่ตัวเลขปลอม
-            — ช่องที่ขึ้น "—" ตลอดกาลทำให้คนเลิกดูทั้งหน้า
-          */}
-          <p className="kicker">{t("admin.dash.notYet")}</p>
         </div>
       </div>
     </main>

@@ -143,9 +143,6 @@ export default async function AdminReportsPage({
           </Section>
         </>
       )}
-
-      {/* บอกตรง ๆ ว่าอะไรยังไม่มีและเพราะอะไร ดีกว่าคอลัมน์ที่เป็น 0 ตลอดกาล */}
-      <p className="kicker">{t("admin.reports.notYet")}</p>
     </main>
   );
 }

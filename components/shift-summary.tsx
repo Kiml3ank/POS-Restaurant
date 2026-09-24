@@ -124,9 +124,6 @@ export function ShiftSummary({
       {shift.note ? (
         <p className="text-[14px]">{t("shift.field.note", { note: shift.note })}</p>
       ) : null}
-
-      {/* ระบบยังไม่มีการคืนเงิน — บอกตรง ๆ ดีกว่าใส่บรรทัดที่เป็น 0 ตลอดกาลให้เข้าใจผิด */}
-      <p className="kicker">{t("shift.noRefunds")}</p>
     </article>
   );
 }

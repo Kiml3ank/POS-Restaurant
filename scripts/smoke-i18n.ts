@@ -151,6 +151,89 @@ async function main() {
     `${formatMoney(45_000, "THB")} vs ${formatMoney(45_000, "VND")}`,
   );
 
+  console.log("\n── 6. คำศัพท์บนจอ (งาน UI ชิ้นที่ 1) ─────────────────────────\n");
+
+  /**
+   * หนึ่งความหมายหนึ่งคำ (spec 2026-09-24 หัวข้อ 3) — ตรวจที่พจนานุกรมเพราะทุกคำบนจอมาจากที่นี่
+   * สาขาเรียก "nhà hàng" ยกเว้นถ้อยคำทางภาษี/ทะเบียนธุรกิจที่ต้องใช้คำตามกฎหมาย
+   */
+  const isLegalBranchWording = (key: string) =>
+    key === "error.business_names_required" ||
+    key === "admin.settings.branchName" ||
+    key.startsWith("error.tax_id_invalid.") ||
+    key.startsWith("dev.");
+
+  const viBranchWord = viKeys.filter(
+    (key) => /chi nhánh/i.test(viRecord[key]) && !isLegalBranchWording(key),
+  );
+  check(
+    "vi: สาขาเรียก nhà hàng (chi nhánh เหลือแค่ถ้อยคำกฎหมาย)",
+    viBranchWord.length === 0,
+    viBranchWord.join(", "),
+  );
+
+  const enBranchWord = enKeys.filter(
+    // (?<!\{) — "{branch}" เป็นชื่อ param ไม่ใช่คำบนจอ
+    (key) => /(?<!\{)\bbranch/i.test(enRecord[key]) && !isLegalBranchWording(key),
+  );
+  check(
+    "en: สาขาเรียก restaurant (branch เหลือแค่ถ้อยคำกฎหมาย)",
+    enBranchWord.length === 0,
+    enBranchWord.join(", "),
+  );
+
+  const viDeviceWord = viKeys.filter((key) => /thiết bị/i.test(viRecord[key]));
+  check("vi: เครื่องเรียก máy ไม่ใช่ thiết bị", viDeviceWord.length === 0, viDeviceWord.join(", "));
+
+  /**
+   * ใบที่พิมพ์ = "phiếu" เพราะ "hóa đơn" ในเวียดนามชวนให้เข้าใจเป็นใบกำกับภาษีตามกฎหมาย
+   * ซึ่งระบบนี้ไม่ได้ออก · TAX_ABB เป็นชื่อทางการของเอกสารจึงยกเว้น
+   */
+  const receiptKeys = [
+    "error.cannot_print_receipt",
+    "error.cannot_browse_receipts",
+    "error.receipt_not_found",
+    "msg.business_saved",
+    "audit.action.receipt_print",
+    "admin.settings.timezone",
+  ];
+  const receiptAsBill = [
+    ...receiptKeys,
+    ...viKeys.filter((key) => key.startsWith("receipt.") && key !== "receipt.kind.TAX_ABB"),
+  ].filter((key) => /hóa đơn/i.test(viRecord[key]));
+  check("vi: ใบเสร็จเรียก phiếu ไม่ใช่ hóa đơn", receiptAsBill.length === 0, receiptAsBill.join(", "));
+
+  /**
+   * ฟีเจอร์ที่ยังไม่ทำ = ซ่อน ไม่เขียนบอกบนจอ · ข้อมูลภายในไม่ขึ้นจอทำงาน (spec หัวข้อ 2 และ 4)
+   * รายการของที่ยังไม่ทำอยู่ที่ docs/admin/spec-vs-current.md ไม่ใช่บนจอ
+   */
+  const removedKeys = [
+    "pos.module.todo",
+    "pos.module.inventory",
+    "pos.module.checkout",
+    "pos.module.checkoutHint",
+    "admin.nav.notBuilt",
+    "admin.nav.notBuiltList",
+    "admin.dash.notYet",
+    "admin.reports.notYet",
+    "pos.map.footer",
+    "shift.noRefunds",
+    "pos.header.code",
+    "pos.subtitle.qr",
+    "admin.access.full",
+    "dev.chapters",
+  ];
+  const stillThere = removedKeys.filter((key) => key in viRecord || key in enRecord);
+  check("คีย์ข้อความ dev/ฟีเจอร์ที่ยังไม่ทำถูกลบครบ", stillThere.length === 0, stillThere.join(", "));
+
+  const chapterWord = [
+    ...viKeys.map((key) => [key, viRecord[key]]),
+    ...enKeys.map((key) => [key, enRecord[key]]),
+  ]
+    .filter(([, text]) => /chương|chapter|\bch\. ?\d/i.test(text))
+    .map(([key]) => key);
+  check("ไม่มีเลขบทของ e-book เหลือในข้อความ", chapterWord.length === 0, chapterWord.join(", "));
+
   console.log(`\nรวม ${passed + failed} เคส — PASS ${passed} · FAIL ${failed}\n`);
 }
 

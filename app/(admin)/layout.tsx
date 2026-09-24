@@ -66,12 +66,14 @@ export default async function AdminLayout({
 
         <div className="flex min-w-0 flex-1 items-center justify-end gap-3 px-4 lg:gap-6 lg:px-6">
           {/*
-            บอกให้ชัดว่ากำลังดูอยู่ในสิทธิ์ไหน เพราะจอนี้ทุกตำแหน่งเข้าได้แต่ทำได้ไม่เท่ากัน
-            — คนที่กดปุ่มไม่เจอจะได้รู้ทันทีว่าเป็นเพราะสิทธิ์ ไม่ใช่เพราะระบบเสีย
+            ป้ายนี้ขึ้นเฉพาะคนที่ทำได้ไม่ครบ — คนที่กดปุ่มไม่เจอจะรู้ทันทีว่าเป็นเพราะสิทธิ์
+            ไม่ใช่เพราะระบบเสีย · คนสิทธิ์เต็มไม่ต้องมีป้ายบอกว่า "ทำได้ทุกอย่าง"
           */}
-          <span className="kicker hidden whitespace-nowrap sm:inline">
-            {t(canEditMenu(staff.role) ? "admin.access.full" : "admin.access.soldOut")}
-          </span>
+          {canEditMenu(staff.role) ? null : (
+            <span className="kicker hidden whitespace-nowrap sm:inline">
+              {t("admin.access.soldOut")}
+            </span>
+          )}
           <span className="kicker hidden whitespace-nowrap lg:inline">
             {t(staffRoleKey(staff.role))}
           </span>

@@ -54,10 +54,6 @@ export default async function PosLayout({
         </Link>
 
         <div className="flex min-w-0 flex-1 items-center justify-end gap-3 px-4 lg:gap-6 lg:px-6">
-          {/* รหัสพนักงานซ้ำกับชื่อที่อยู่ข้าง ๆ อยู่แล้ว จอแคบเก็บแค่ชื่อไว้ */}
-          <span className="kicker hidden whitespace-nowrap lg:inline">
-            {t("pos.header.code", { code: staff.code })}
-          </span>
           <span className="display truncate text-[15px]">{staff.name}</span>
 
           {/* ซ่อนที่ <div> ครอบ ไม่ใช่ที่ตัวปุ่ม (กฎ specificity ของ .pos-skin) —

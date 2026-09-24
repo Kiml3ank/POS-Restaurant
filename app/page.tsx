@@ -14,12 +14,12 @@ import { getT } from "@/lib/server/locale";
  */
 export const dynamic = "force-dynamic";
 
-const SCREENS: { href: string; title: MessageKey; desc: MessageKey; chapters: string }[] = [
+const SCREENS: { href: string; title: MessageKey; desc: MessageKey }[] = [
   // href ของลูกค้าถูกแทนด้วยรหัสโต๊ะจริงตอน render (ดู customerHref ด้านล่าง)
-  { href: "/t", title: "dev.screen.customer.title", desc: "dev.screen.customer.desc", chapters: "5–7" },
-  { href: "/pos", title: "dev.screen.pos.title", desc: "dev.screen.pos.desc", chapters: "9–12" },
-  { href: "/kds", title: "dev.screen.kds.title", desc: "dev.screen.kds.desc", chapters: "8" },
-  { href: "/admin", title: "dev.screen.admin.title", desc: "dev.screen.admin.desc", chapters: "13–15" },
+  { href: "/t", title: "dev.screen.customer.title", desc: "dev.screen.customer.desc" },
+  { href: "/pos", title: "dev.screen.pos.title", desc: "dev.screen.pos.desc" },
+  { href: "/kds", title: "dev.screen.kds.title", desc: "dev.screen.kds.desc" },
+  { href: "/admin", title: "dev.screen.admin.title", desc: "dev.screen.admin.desc" },
 ];
 
 async function readDbStatus() {
@@ -59,9 +59,6 @@ export default async function DevIndexPage() {
           <LocaleSwitcher className="text-neutral-700" />
         </div>
         <h1 className="text-3xl font-semibold">{t("app.title")}</h1>
-        <p className="text-sm text-neutral-600">
-          Next.js 16.2 (App Router) + TypeScript + Prisma + PostgreSQL 17 (docker-compose)
-        </p>
       </header>
 
       <section
@@ -99,9 +96,6 @@ export default async function DevIndexPage() {
                 >
                   <span className="font-medium">{t(screen.title)}</span>
                   <span className="text-sm text-neutral-600">{t(screen.desc)}</span>
-                  <span className="mt-auto pt-2 text-xs text-neutral-400">
-                    {t("dev.chapters", { n: screen.chapters })}
-                  </span>
                 </Link>
               </li>
             );

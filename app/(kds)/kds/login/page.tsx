@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
 
+import { DemoLoginHint, demoHintsEnabled } from "@/components/demo-login-hint";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { StaffLoginPanel } from "@/components/staff-login-panel";
-import { canAccessScreen, staffRoleKey } from "@/lib/rbac";
+import { canAccessScreen } from "@/lib/rbac";
 import { getT } from "@/lib/server/locale";
 import { getCurrentStaff } from "@/lib/server/staff-session";
 
@@ -53,18 +54,18 @@ export default async function KdsLoginPage({
           </p>
         </div>
 
-        <div className="flex flex-col gap-3">
-          <div className="rule" />
-          <div className="kicker flex flex-wrap justify-between gap-3">
-            <span>{t("login.devHint")}</span>
-            <span>004 · 4567 {t(staffRoleKey("KITCHEN"))}</span>
-            <span>001 · 1234 {t(staffRoleKey("OWNER"))}</span>
+        {/* กล่องล่างมีแค่คำใบ้ทดลอง — ปิดแล้วไม่เหลือเส้นคั่นลอย ๆ */}
+        {demoHintsEnabled() ? (
+          <div className="flex flex-col gap-3">
+            <div className="rule" />
+            <DemoLoginHint
+              accounts={[
+                { code: "004", pin: "4567", role: "KITCHEN" },
+                { code: "001", pin: "1234", role: "OWNER" },
+              ]}
+            />
           </div>
-          <div className="kicker flex flex-wrap justify-between gap-3">
-            <span>{t("login.devDevice")}</span>
-            <span>sen-vang · HQ · Q7</span>
-          </div>
-        </div>
+        ) : null}
       </div>
 
       <div className="flex items-center justify-center bg-[var(--color-neutral-100)] p-5 sm:p-10 xl:p-14">

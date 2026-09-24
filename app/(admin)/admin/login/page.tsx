@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
 
+import { DemoLoginHint } from "@/components/demo-login-hint";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { StaffLoginPanel } from "@/components/staff-login-panel";
-import { canAccessScreen, staffRoleKey } from "@/lib/rbac";
+import { canAccessScreen } from "@/lib/rbac";
 import { getT } from "@/lib/server/locale";
 import { getCurrentStaff } from "@/lib/server/staff-session";
 
@@ -55,15 +56,12 @@ export default async function AdminLoginPage({
         <div className="flex flex-col gap-3">
           <div className="rule" />
           <p className="kicker">{t("admin.login.auditNote")}</p>
-          <div className="kicker flex flex-wrap justify-between gap-3">
-            <span>{t("login.devHint")}</span>
-            <span>001 · 1234 {t(staffRoleKey("OWNER"))}</span>
-            <span>002 · 2345 {t(staffRoleKey("CASHIER"))}</span>
-          </div>
-          <div className="kicker flex flex-wrap justify-between gap-3">
-            <span>{t("login.devDevice")}</span>
-            <span>sen-vang · HQ · Q7</span>
-          </div>
+          <DemoLoginHint
+            accounts={[
+              { code: "001", pin: "1234", role: "OWNER" },
+              { code: "002", pin: "2345", role: "CASHIER" },
+            ]}
+          />
         </div>
       </div>
 

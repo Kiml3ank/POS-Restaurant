@@ -147,8 +147,6 @@ export default async function PosTableMapPage() {
           ))}
         </ul>
       )}
-
-      <p className="kicker mt-auto">{t("pos.map.footer")}</p>
     </main>
   );
 }
