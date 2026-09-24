@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { formatBp } from "@/lib/bill";
@@ -192,6 +193,9 @@ export default async function SettingsPage() {
             <div className="flex flex-col gap-1">
               <span className="display text-[17px]">{t("admin.settings.tablesTitle")}</span>
               <span className="kicker">{t("admin.settings.tablesNote")}</span>
+              <Link href="/admin/settings/qr" className="btn btn-secondary mt-2 h-10 self-start text-[14px]">
+                {t("admin.qr.printAll")}
+              </Link>
             </div>
 
             <ul className="flex flex-col gap-4">
@@ -222,7 +226,16 @@ export default async function SettingsPage() {
                         {t(table.isActive ? "common.active" : "common.disabled")}
                       </span>
                       {table.kind === "DINE_IN" ? (
-                        <RotateQrForm tableId={table.id} tableName={table.name} />
+                        <>
+                          {/* พิมพ์ใบเดียวหลังออก QR ใหม่ — ไม่ต้องพิมพ์ทั้งร้านซ้ำ */}
+                          <Link
+                            href={`/admin/settings/qr?table=${table.id}`}
+                            className="btn btn-ghost h-9 px-3 text-[13px]"
+                          >
+                            {t("admin.qr.printOne")}
+                          </Link>
+                          <RotateQrForm tableId={table.id} tableName={table.name} />
+                        </>
                       ) : null}
                       {table.deletable ? (
                         <DeleteTableForm tableId={table.id} />

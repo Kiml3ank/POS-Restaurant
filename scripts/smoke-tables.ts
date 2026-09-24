@@ -1,8 +1,10 @@
 import "dotenv/config";
 
 import { canEditSettings } from "@/lib/rbac";
+import { customerTableUrl } from "@/lib/table-qr";
 import { addToCart, placeOrder } from "@/lib/server/cart";
 import { prisma } from "@/lib/server/db";
+import { buildQrCards } from "@/lib/server/table-qr";
 import { getPosTables } from "@/lib/server/pos";
 import {
   deleteTable,
@@ -373,6 +375,39 @@ async function main() {
       where: { branchId, action: "settings.table_upsert", entityId: "" },
     });
     check("refused actions write no audit row", denialLogs === 0);
+
+    console.log("\n-- QR print sheet ---------------------------------------------\n");
+
+    check(
+      "customer URL = origin + /t/<code> (trailing slash on origin is tolerated)",
+      customerTableUrl("https://pos.example.vn/", "a1x7qk") === "https://pos.example.vn/t/a1x7qk" &&
+        customerTableUrl("http://192.168.1.20:3000", "a1x7qk") === "http://192.168.1.20:3000/t/a1x7qk",
+    );
+
+    const cards = await buildQrCards(branchId, "https://pos.example.vn", null);
+    const salePoints = await prisma.salePoint.findMany({ where: { branchId } });
+    const printable = salePoints.filter((point) => point.kind === "DINE_IN" && point.isActive);
+    check(
+      "the sheet has one card per active dine-in table — counters/rider slots are never scanned by customers",
+      cards.length === printable.length && cards.every((card) => printable.some((point) => point.id === card.id)),
+      `${cards.length} cards · ${printable.length} tables`,
+    );
+    check(
+      "every card carries its own URL and an inline SVG QR",
+      cards.every(
+        (card) =>
+          card.url === `https://pos.example.vn/t/${card.tableCode}` &&
+          card.svg.startsWith("<svg") &&
+          card.svg.includes("<path"),
+      ),
+    );
+
+    const single = await buildQrCards(branchId, "https://pos.example.vn", cards[0]?.id ?? "");
+    check("?table=<id> prints that one card only", single.length === 1 && single[0]?.id === cards[0]?.id);
+
+    const foreign = await prisma.salePoint.findFirstOrThrow({ where: { branchId: { not: branchId } } });
+    const leaked = await buildQrCards(branchId, "https://pos.example.vn", foreign.id);
+    check("a table of another restaurant is never printed from this one", leaked.length === 0);
   } finally {
     await cleanup(branchId);
     console.log("\ncleanup done");

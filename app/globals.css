@@ -523,4 +523,31 @@
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+
+  /* 4. แผ่น QR ของโต๊ะ (/admin/settings/qr) — กระดาษ A4 ไม่ใช่ม้วน 80mm ของใบเสร็จ
+        ใช้ named page เพื่อไม่ไปแตะ @page ของใบเสร็จข้างบน · การ์ดห้ามถูกตัดครึ่งข้ามหน้า */
+  main:has(.qr-sheet) {
+    height: auto !important;
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+
+  .qr-sheet {
+    page: qr-sheet;
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8mm !important;
+    max-width: none !important;
+  }
+
+  .qr-card {
+    break-inside: avoid;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+@page qr-sheet {
+  size: A4;
+  margin: 12mm;
 }
