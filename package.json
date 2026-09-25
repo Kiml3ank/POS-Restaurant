@@ -44,7 +44,8 @@
     "smoke:chain": "tsx --conditions=react-server scripts/smoke-chain.ts",
     "smoke:chain-menu": "tsx --conditions=react-server scripts/smoke-chain-menu.ts",
     "smoke:guest-device": "tsx --conditions=react-server scripts/smoke-guest-device.ts",
-    "smoke:menu-suggestions": "tsx --conditions=react-server scripts/smoke-menu-suggestions.ts"
+    "smoke:menu-suggestions": "tsx --conditions=react-server scripts/smoke-menu-suggestions.ts",
+    "smoke:chain-compare": "tsx --conditions=react-server scripts/smoke-chain-compare.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.9.1",

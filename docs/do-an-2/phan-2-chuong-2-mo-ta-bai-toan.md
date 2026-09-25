@@ -326,6 +326,14 @@ Sơ đồ trên phân rã hệ thống thành 9 nhóm chức năng chính, tươ
 **c) Luồng sự kiện phụ:**
 
 - Chưa có giao dịch nào trong ngày: hệ thống hiển thị báo cáo với các giá trị bằng 0, không báo lỗi.
+- So sánh giữa các nhà hàng (chỉ chủ chuỗi): từ trang "Chuỗi nhà hàng", chủ chuỗi chọn "So sánh nhà hàng" và một khoảng ngày
+  (tối đa 92 ngày). Hệ thống hiển thị cho từng nhà hàng: doanh thu, số hóa đơn, trung bình mỗi hóa đơn, số món đã bán và tỷ trọng
+  doanh thu; 3 món bán chạy nhất của từng nhà hàng; và bảng 10 món bán chạy nhất của chuỗi với số phần bán ở từng nhà hàng.
+  - Các nhà hàng được **nhóm theo đơn vị tiền**; tổng doanh thu chỉ cộng trong cùng một đơn vị tiền (không cộng đồng với baht).
+  - Ngày được tính theo giờ địa phương của từng nhà hàng; chỉ tính hóa đơn đã thanh toán.
+  - Số liệu của mỗi nhà hàng được tính bằng **cùng một hàm** với trang báo cáo riêng của nhà hàng đó, nên hai trang luôn khớp nhau.
+  - Nhà hàng không có hóa đơn trong khoảng vẫn hiển thị với giá trị 0. Quản lý nhà hàng (không phải chủ chuỗi) mở trang này sẽ được
+    chuyển về trang tổng quan.
 
 ### 2.6. Use case tổng quát
 

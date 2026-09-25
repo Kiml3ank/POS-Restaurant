@@ -15,7 +15,8 @@ import { SwitchBranchForm } from "./_components/chain-forms";
  * ── สิ่งที่หน้านี้ตั้งใจไม่ทำ ─────────────────────────────────────────────
  *   - **ไม่ live refresh** — event แยกท่อตามสาขา หน้านี้ต้องฟังทุกท่อพร้อมกัน จึงบอกเวลาที่โหลดแทน
  *   - **ไม่บวกยอดข้ามสกุลเงิน** — ฿ กับ ₫ บวกกันไม่ได้ ยอดรวมหนึ่งบรรทัดต่อสกุล
- *   - **ไม่มีรายงานช่วงวันที่ข้ามสาขา** — สลับไปสาขานั้นแล้วใช้หน้ารายงานเดิม (spec §6)
+ *   - รายงานช่วงวันที่ข้ามร้านอยู่ที่ `/admin/chain/compare` (ขั้นที่ 5b — เดิม spec เชน §6 ตัดสินว่าไม่ทำ
+ *     แต่ feedback อาจารย์รอบสองขอ) · หน้านี้คงเป็น "วันนี้" อย่างเดียว
  *
  * ตำแหน่งที่ไม่ใช่เจ้าของเชนถูกพากลับ `/admin` ไม่ใช่ขึ้นว่า "ไม่มีสิทธิ์" (ท่าเดียวกับหน้าสรุปวันนี้)
  */
@@ -51,9 +52,14 @@ export default async function ChainPage() {
           <span className="kicker truncate">{tenant.name}</span>
         </div>
 
-        <Link href="/admin/chain/new" className="btn btn-primary h-10 text-[14px] whitespace-nowrap">
-          {t("admin.chain.add")}
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/admin/chain/compare" className="btn btn-secondary h-10 text-[14px] whitespace-nowrap">
+            {t("admin.chain.compareLink")}
+          </Link>
+          <Link href="/admin/chain/new" className="btn btn-primary h-10 text-[14px] whitespace-nowrap">
+            {t("admin.chain.add")}
+          </Link>
+        </div>
       </header>
 
       <div className="min-h-0 flex-1 overflow-auto p-4 lg:p-6">
