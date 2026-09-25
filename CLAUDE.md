@@ -73,6 +73,10 @@
   · error จริงของ dev server อยู่ที่ `.next/dev/logs/next-development.log` **อ่านก่อนเดาเสมอ**
 - **dev ตอบ 404 ทุกหน้าใน route group** (`/pos/login` `/kds/login` `/t/...`) แต่ `/` = 200 · log ไม่มี error · prod 200
   = **cache ของ Turbopack ค้าง** → หยุด dev แล้วลบ `.next/dev/cache/turbopack` (เจอ 2026-09-22)
+- **ลองกับมือถือจริง:** เปิดทุกจอผ่าน `http://<IP เครื่อง>:3000` ไม่ใช่ `localhost` (แผ่น QR ใช้ origin ของ request เมื่อไม่ตั้ง
+  `APP_ORIGIN`) · `allowedDevOrigins` อ่าน IP ของเครื่องตอนสตาร์ท dev — เปลี่ยน Wi-Fi แล้วรีสตาร์ท dev · Wi-Fi สาธารณะอาจกั้น
+  เครื่องในวงเดียวกัน → ใช้ hotspot มือถือ · error `removeChild`/`Rendered more hooks` บนมือถือ = ดูว่าเบราว์เซอร์แปลหน้าอยู่ไหม
+  (log มี `translated-ltr`) — `<html translate="no">` ใน `app/layout.tsx` ห้ามลบ
 - `npm` บล็อก install script ของ dependency — แพ็กเกจที่ต้องคอมไพล์ต้อง `npm approve-scripts <pkg>` แล้ว `npm rebuild`
 - **Docker Desktop ติดตั้งแบบ per-user** ที่ `C:\Users\ADMIN\AppData\Local\Programs\DockerDesktop` — สั่ง `docker` ไม่เจอให้เติม
   `...\resources\bin` เข้า PATH · ต้อง `docker compose up -d` ก่อนทุกอย่าง (Postgres 17 · container `posrestaurant-db-1`)

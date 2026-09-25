@@ -317,7 +317,9 @@ async function main() {
   );
   check(
     "แยกพนักงานนับคนรับเงิน ไม่ใช่คนกดสั่ง",
-    report.byStaff.find((row) => row.staffId === owner.id)?.total === c.total,
+    // ส่วนต่างจาก baseline — วันนี้เจ้าของอาจรับเงินจริงไปแล้ว (เทสต์เคยแดงเพราะบิลทดลองของผู้ใช้ 2026-09-25)
+    (report.byStaff.find((row) => row.staffId === owner.id)?.total ?? 0) ===
+      (beforeReport.byStaff.find((row) => row.staffId === owner.id)?.total ?? 0) + c.total,
   );
 
   console.log("\n── ขอบช่วงตามเวลาสาขา ──────────────────────────────────────────\n");

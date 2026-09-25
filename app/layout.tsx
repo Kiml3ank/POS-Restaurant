@@ -41,7 +41,12 @@ const archivo = Archivo({
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
 
-  return { title: t("app.title"), description: t("app.description") };
+  return {
+    title: t("app.title"),
+    description: t("app.description"),
+    // คู่กับ translate="no" ที่ <html> — ดูเหตุผลที่ RootLayout
+    other: { google: "notranslate" },
+  };
 }
 
 export const viewport: Viewport = {
@@ -56,6 +61,11 @@ export const viewport: Viewport = {
  * แสดงจริง ไม่งั้น screen reader อ่านผิดภาษาและเบราว์เซอร์เสนอแปลหน้าผิด ๆ
  *
  * I18nProvider ครอบที่นี่ที่เดียว จึงครบทั้งสี่จอโดยไม่ต้องไปแปะทีละ route group
+ *
+ * **`translate="no"` ห้ามลบ** — มือถือที่ตั้งภาษาอื่น (เช่นไทย) ให้ Chrome/Google Translate แปลหน้าเองอัตโนมัติ
+ * ตัวแปลแทนข้อความด้วย <font> ของมันเอง แล้ว React พังตอนอัปเดตหน้า (`removeChild … not a child`) →
+ * ลูกค้าโต๊ะนั้นใส่ตะกร้า/ส่งออร์เดอร์ไม่ได้ ขณะที่โต๊ะอื่นปกติ (เจอจริง 2026-09-25 · log มี `lang="th"` +
+ * `translated-ltr`) · ภาษาของแอปเปลี่ยนด้วยปุ่ม vi/en เท่านั้น
  */
 export default async function RootLayout({
   children,
@@ -65,7 +75,7 @@ export default async function RootLayout({
   const locale = await getLocale();
 
   return (
-    <html lang={locale} className={archivo.variable}>
+    <html lang={locale} translate="no" className={archivo.variable}>
       <body className="min-h-dvh bg-neutral-50 text-neutral-900 antialiased">
         <I18nProvider locale={locale}>{children}</I18nProvider>
       </body>

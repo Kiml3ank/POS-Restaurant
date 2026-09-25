@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import { LiveRefresh } from "@/components/live-refresh";
 import { formatMoney } from "@/lib/money";
-import { getCart } from "@/lib/server/cart";
+import { getCart, getPlacedOrders } from "@/lib/server/cart";
 import { getT } from "@/lib/server/locale";
 import { resolveCustomerContext } from "@/lib/server/service-session";
 
@@ -20,6 +21,12 @@ import { PlaceOrderForm } from "../_components/place-order-form";
  * ยอดที่แสดงตรงนี้เป็น subtotal ล้วน ๆ ยังไม่รวมเซอร์วิสชาร์จกับ VAT
  * เพราะการคิดบิลเต็ม (ลำดับ service charge → VAT) เป็นงานของบทที่ 10
  * ที่ต้อง snapshot อัตราลงบิลตอนปิดการขาย
+ *
+ * ── ตะกร้าร่วมของโต๊ะ (แก้ 2026-09-25) ─────────────────────────────────────
+ * มือถือหลายเครื่องที่โต๊ะเดียวกันเพิ่มลงตะกร้าใบเดียว ใครกดส่งก็ส่งทั้งใบ — ถูกตามออกแบบ (หนึ่งบิลต่อโต๊ะ)
+ * แต่เดิมหน้านี้ไม่บอก และไม่ refresh เอง: เครื่องที่สองยังเห็นตะกร้าเก่า/เห็นตะกร้าว่างเฉย ๆ แล้วเข้าใจว่า
+ * "ออร์เดอร์ของฉันหาย" (ของไม่หาย — ไปกับออร์เดอร์ของอีกเครื่อง) → บอกว่าเป็นตะกร้าร่วม ·
+ * ฟัง realtime ของโต๊ะ (`cart.changed` / `order.placed`) · ตะกร้าว่างแต่โต๊ะส่งไปแล้ว = บอกว่าส่งแล้ว
  */
 export default async function CartPage({
   params,
@@ -44,6 +51,8 @@ export default async function CartPage({
   const cart = await getCart(context.session.id);
   const lines = cart?.items ?? [];
   const itemCount = lines.reduce((sum, line) => sum + line.quantity, 0);
+  // ตะกร้าว่าง: เคยส่งอะไรไปแล้วไหม (อาจเป็นอีกเครื่องที่โต๊ะเดียวกันเพิ่งกดส่ง)
+  const alreadySent = lines.length === 0 && (await getPlacedOrders(context.session.id)).length > 0;
 
   return (
     <>
@@ -55,17 +64,38 @@ export default async function CartPage({
       />
 
       <main className="flex flex-1 flex-col gap-4 px-4 py-4 pb-40">
+        {/* อีกเครื่องที่โต๊ะเดียวกันเพิ่ม/ส่ง → หน้านี้โหลดใหม่เอง (ไม่แสดงอะไรบนจอ ท่าเดียวกับหน้าเมนู) */}
+        <LiveRefresh src={`/api/realtime?table=${tableCode}`} className="sr-only" />
+
         <h1 className="text-xl font-semibold">{t("customer.cart.title", { name: context.table.name })}</h1>
+
+        {lines.length > 0 ? <p className="text-sm text-neutral-600">{t("customer.cart.shared")}</p> : null}
 
         {lines.length === 0 ? (
           <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed border-neutral-300 p-6">
-            <p className="text-sm text-neutral-600">{t("customer.cart.empty")}</p>
-            <Link
-              href={`/t/${tableCode}`}
-              className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white"
-            >
-              {t("customer.browseMenu")}
-            </Link>
+            <p className="text-sm text-neutral-600">
+              {t(alreadySent ? "customer.cart.sentAlready" : "customer.cart.empty")}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {alreadySent ? (
+                <Link
+                  href={`/t/${tableCode}/orders`}
+                  className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white"
+                >
+                  {t("customer.cart.viewOrders")}
+                </Link>
+              ) : null}
+              <Link
+                href={`/t/${tableCode}`}
+                className={
+                  alreadySent
+                    ? "rounded-lg border border-neutral-300 px-4 py-2 text-sm font-medium"
+                    : "rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white"
+                }
+              >
+                {t("customer.browseMenu")}
+              </Link>
+            </div>
           </div>
         ) : (
           <ul className="flex flex-col gap-2">

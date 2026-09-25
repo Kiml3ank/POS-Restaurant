@@ -100,7 +100,11 @@ async function main() {
   const cashierId = created.staffId as string;
   const cashierRow = await prisma.staff.findUniqueOrThrow({ where: { id: cashierId } });
 
-  check("PIN ถูกเก็บเป็น hash ไม่ใช่ตัวเลขดิบ", !cashierRow.pinHash.includes("4321"));
+  // ตรวจรูปแบบ ไม่ใช่ "ไม่มี 4321 อยู่ในสตริง" — hash เป็น hex สุ่ม มีสี่ตัวนั้นติดกันได้เอง (เทสต์เคยแดงสุ่ม 2026-09-25)
+  check(
+    "PIN ถูกเก็บเป็น hash ไม่ใช่ตัวเลขดิบ",
+    cashierRow.pinHash !== "4321" && /^scrypt\$[0-9a-f]+\$[0-9a-f]+$/.test(cashierRow.pinHash),
+  );
   check("PIN ที่ตั้งไว้ใช้ยืนยันได้จริง", verifyPin("4321", cashierRow.pinHash) === true);
   check("บัญชีใหม่เปิดใช้งานอยู่", cashierRow.isActive === true);
 
