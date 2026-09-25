@@ -441,6 +441,8 @@ export const vi = {
   "customer.open.submit": "Bắt đầu gọi món",
   "customer.menu.moved": "Phiên của bàn {from} đã được chuyển sang bàn {to}. Các món bạn gọi từ giờ sẽ vào hóa đơn đó.",
   "customer.menu.empty": "Hiện chưa có món nào — vui lòng gọi nhân viên.",
+  "customer.suggest.hot": "Món đang hot",
+  "customer.suggest.favorites": "Món bạn hay gọi",
   "customer.nav.orders": "Món đã gọi",
   "customer.nav.cartEmpty": "Giỏ hàng trống",
   "customer.nav.viewCart": "Xem giỏ hàng ({count})",

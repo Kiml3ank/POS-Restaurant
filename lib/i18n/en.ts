@@ -429,6 +429,8 @@ export const en: Dictionary = {
   "customer.open.submit": "Start ordering",
   "customer.menu.moved": "Table {from}'s session was moved to table {to}. Anything you order from now on joins that bill.",
   "customer.menu.empty": "No items are available right now — please call staff.",
+  "customer.suggest.hot": "Popular right now",
+  "customer.suggest.favorites": "You often order",
   "customer.nav.orders": "Table orders",
   "customer.nav.cartEmpty": "Cart is empty",
   "customer.nav.viewCart": "View cart ({count})",

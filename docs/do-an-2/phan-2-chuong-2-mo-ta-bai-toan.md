@@ -197,6 +197,14 @@ Sơ đồ trên phân rã hệ thống thành 9 nhóm chức năng chính, tươ
   hai nút **Đồng ý** / **Không**. Khách đồng ý thì các đơn gửi từ thiết bị này được gắn với thiết bị (để sau này gợi ý món);
   khách từ chối hoặc không bấm gì thì **không có dữ liệu nào về thiết bị được lưu** và vẫn gọi món bình thường. Khách đã đồng ý
   có thể bấm "Quên thiết bị này" để xóa dữ liệu thiết bị bất cứ lúc nào (xem mục 2.9.9).
+- Gợi ý món: phía trên danh mục, trang thực đơn có thể hiển thị hai dải món:
+  - **"Món đang hot"** — các món được gọi trong nhiều **lượt phục vụ** nhất tại nhà hàng này trong 7 ngày gần nhất (đếm số lượt
+    phục vụ khác nhau, không đếm số phần, để một bàn gọi 20 chai nước không đứng đầu). Món phải có ít nhất 3 lượt phục vụ; nếu sau
+    khi bỏ các món đang không bán được còn ít hơn 3 món thì dải này bị ẩn. Hiển thị tối đa 5 món, không hiển thị số lượng đã bán.
+  - **"Món bạn hay gọi"** — chỉ dành cho thiết bị đã đồng ý ghi nhớ: các món thiết bị này đã gọi trong các lần trước (ở bất kỳ nhà
+    hàng nào của chuỗi, không tính lần hiện tại), tối đa 4 món.
+  Cả hai dải là **phép đếm có thể giải thích được**, không phải mô hình học máy, và chỉ gồm các món nhà hàng đang bán được. Chạm vào
+  một món sẽ mở trang chi tiết món như bình thường.
 
 > **⚠ Chưa hoàn thiện:** toàn bộ luồng trên đã hoạt động đúng khi khách hàng có sẵn đường dẫn của bàn, nhưng hệ thống hiện **chưa sinh được ảnh mã QR thật** để bước 1 ("quét mã QR") diễn ra đúng như thiết kế ban đầu.
 

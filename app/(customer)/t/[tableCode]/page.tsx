@@ -6,12 +6,22 @@ import { LiveRefresh } from "@/components/live-refresh";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { formatMoney } from "@/lib/money";
 import { getCart } from "@/lib/server/cart";
-import { getGuestConsent } from "@/lib/server/guest-device";
+import { currentGuestDeviceId, getGuestConsent } from "@/lib/server/guest-device";
 import { getT } from "@/lib/server/locale";
 import { getCustomerMenu } from "@/lib/server/menu";
+import {
+  FAVORITES_LIMIT,
+  getDeviceFavorites,
+  getHotItems,
+  HOT_LIMIT,
+  HOT_MIN_SHOWN,
+  pickSuggestions,
+  type RankedItem,
+} from "@/lib/server/menu-suggestions";
 import { resolveCustomerContext } from "@/lib/server/service-session";
 
 import { ForgetGuestLink, GuestConsentBanner } from "./_components/guest-consent";
+import { SuggestionStrip } from "./_components/menu-suggestions";
 
 import { CustomerHeader } from "./_components/customer-header";
 import { OpenSessionForm } from "./_components/open-session-form";
@@ -69,11 +79,22 @@ export default async function CustomerMenuPage({
     );
   }
 
-  const [menu, cart, guestConsent] = await Promise.all([
+  const [menu, cart, guestConsent, hotRanked, deviceId] = await Promise.all([
     getCustomerMenu(branch),
     getCart(session.id),
     getGuestConsent(branch.tenantId),
+    getHotItems(branch.id),
+    currentGuestDeviceId(branch.tenantId),
   ]);
+  // ไม่ยินยอม = null = ไม่ query ประวัติเลย (ขั้นที่ 4)
+  const favoriteRanked = deviceId ? await getDeviceFavorites(deviceId, session.id) : [];
+
+  // เมนูที่ขายได้ตอนนี้ — ตัวกรองของทั้งสองแถบ (ไม่ตัดสิน "ขายได้" ซ้ำนอก menu-resolve.ts)
+  const sellable = new Map(menu.flatMap((category) => category.items).map((item) => [item.id, item]));
+  const sellableIds = new Set(sellable.keys());
+  const toCards = (ranked: RankedItem[]) => ranked.map((row) => sellable.get(row.menuItemId)!);
+  const hotItems = toCards(pickSuggestions(hotRanked, sellableIds, HOT_LIMIT, HOT_MIN_SHOWN));
+  const favoriteItems = toCards(pickSuggestions(favoriteRanked, sellableIds, FAVORITES_LIMIT, 1));
   const cartItemCount = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
 
   return (
@@ -117,6 +138,20 @@ export default async function CustomerMenuPage({
 
         {/* ขอความยินยอมให้จำเครื่อง (ขั้นที่ 4) — อยู่ในเนื้อหาที่เลื่อนได้ ไม่บังปุ่มตะกร้า · ไม่กด = ไม่ยินยอม */}
         {guestConsent === "unknown" ? <GuestConsentBanner tableCode={table.tableCode} /> : null}
+
+        {/* แนะนำเมนู (ขั้นที่ 5a) — เฉพาะตัวก่อน แล้วค่อยของทั้งร้าน · ว่าง = ไม่แสดง */}
+        <SuggestionStrip
+          title={t("customer.suggest.favorites")}
+          tableCode={table.tableCode}
+          currency={currency}
+          items={favoriteItems}
+        />
+        <SuggestionStrip
+          title={t("customer.suggest.hot")}
+          tableCode={table.tableCode}
+          currency={currency}
+          items={hotItems}
+        />
 
         <nav className="flex gap-2 overflow-x-auto pb-1">
           {menu.map((category) => (
