@@ -31,6 +31,17 @@
 - `closeServiceSession()` ปิดได้เฉพาะรอบที่ไม่มีของเข้าครัว (มีของแล้วต้องผ่านการคิดเงิน ไม่งั้นเป็นช่องล้างบิล)
 - `cancelOrderItemByStaff()` = สิทธิ์ + เหตุผล + AuditLog (snapshot ยอด) + คิด subtotal ใหม่ ในทรานแซกชันเดียว
 
+## เครื่องลูกค้า (opt-in · ขั้นที่ 4)
+
+- ตรรกะที่ทดสอบได้อยู่ใน `guest-device-store.ts` (ไม่แตะ cookie) · ตัวแตะ cookie บาง ๆ อยู่ใน `guest-device.ts` · ชื่อ cookie ใน `lib/guest-cookie.ts`
+- **ไม่ยินยอม = ไม่เขียนอะไรลงฐานเลย** · มีแถว `CustomerDevice(tenantId, keyHash)` = ยินยอมกับเชนนั้น · ความยินยอม **รายเชน**
+  (cookie `pos_guest_no` เก็บรายการ tenantId ที่ปฏิเสธ) · หาแถวต้องใช้ `tenantId` ของโต๊ะที่สแกนเสมอ ห้ามรับจากฟอร์ม
+- **ห้ามเก็บ user-agent ดิบ/IP/กุญแจจริง** — UA แปลงเป็น `deviceKind`/`osFamily` แล้วทิ้ง · ฐานเก็บ SHA-256 ของกุญแจ
+- ผูกออร์เดอร์ใน `placeOrder(id, { customerDeviceId })` — เขียนใน `updateMany` DRAFT→PLACED เดียวกัน (ส่งซ้ำ count = 0 ไม่แตะ
+  `lastSeenAt`) · ส่งพร้อม `placedByStaffId` = throw (ออร์เดอร์ POS ห้ามผูกเครื่อง)
+- "Quên thiết bị này" = ลบแถว (`Order.customerDeviceId` SetNull · ยอดเงินไม่ขยับ) + ใส่รายการปฏิเสธ · ไม่ลบ cookie กุญแจ (อาจยังยินยอมกับเชนอื่น)
+- ไม่เขียน AuditLog (AuditLog เป็นของการกระทำของพนักงาน) · จำนวนครั้งที่มา/ร้านที่เคยไป **นับจาก `Order`** ไม่เก็บเป็นคอลัมน์
+
 ## ครัว (KDS)
 
 - `syncOrderStatusFromItems()` ที่เดียวที่ปรับสถานะบิลตามรายการ เรียกในทรานแซกชันเดียวกับที่แก้ `OrderItem` · ห้ามถอยหลัง

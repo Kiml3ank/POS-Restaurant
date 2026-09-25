@@ -418,6 +418,12 @@ export const en: Dictionary = {
   "item.addToCart": "Add to cart",
 
   "customer.welcome": "Welcome! Start ordering to open this table.",
+  "guest.consent.title": "Remember this device?",
+  "guest.consent.body": "We remember what you ordered on this device to suggest dishes next time. No name, phone number or location is stored. You can still order if you say no.",
+  "guest.consent.accept": "Yes",
+  "guest.consent.decline": "No",
+  "guest.forget": "Forget this device",
+  "admin.dash.guestDevices": "Returning guest devices today: {returning} · new: {fresh}",
   "customer.open.guestsLabel": "How many guests",
   "customer.open.joinHint": "If someone already ordered at table {name}, you'll automatically join their bill.",
   "customer.open.submit": "Start ordering",

@@ -182,7 +182,12 @@ async function main() {
     enBranchWord.join(", "),
   );
 
-  const viDeviceWord = viKeys.filter((key) => /thiết bị/i.test(viRecord[key]));
+  /**
+   * "máy" = เครื่องของร้าน (POS · จอครัว) · โทรศัพท์ของ **ลูกค้า** (ขั้นที่ 4) เรียก "thiết bị" ซึ่งเป็นคำที่ลูกค้าเข้าใจ
+   * — ยกเว้นเฉพาะคีย์ที่พูดถึงเครื่องลูกค้า (`guest.*` · `admin.dash.guestDevices`)
+   */
+  const isGuestDeviceKey = (key: string) => key.startsWith("guest.") || key === "admin.dash.guestDevices";
+  const viDeviceWord = viKeys.filter((key) => /thiết bị/i.test(viRecord[key]) && !isGuestDeviceKey(key));
   check("vi: เครื่องเรียก máy ไม่ใช่ thiết bị", viDeviceWord.length === 0, viDeviceWord.join(", "));
 
   /**

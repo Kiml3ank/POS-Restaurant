@@ -338,8 +338,16 @@ export async function setCartLineQuantity(
  */
 export async function placeOrder(
   serviceSessionId: string,
-  options: { placedByStaffId?: string } = {},
+  options: { placedByStaffId?: string; customerDeviceId?: string | null } = {},
 ): Promise<CartResult<{ orderNumber: string | null }>> {
+  /**
+   * เครื่องลูกค้า (ขั้นที่ 4) ผูกได้เฉพาะออร์เดอร์ที่ลูกค้าส่งเองจาก QR — ออร์เดอร์ที่พนักงานกดส่ง
+   * ไม่ใช่ประวัติของโทรศัพท์เครื่องนั้น · ส่งมาทั้งคู่ = บั๊กของผู้เรียก ไม่ใช่ข้อผิดพลาดของผู้ใช้
+   */
+  if (options.placedByStaffId && options.customerDeviceId) {
+    throw new Error("placeOrder: ออร์เดอร์ที่พนักงานส่งผูกเครื่องลูกค้าไม่ได้");
+  }
+
   const cart = await getCart(serviceSessionId);
 
   // ไม่มีบิล DRAFT เลย = ถูกส่งไปแล้วจากการกดครั้งก่อน (หรือไม่มีอะไรจะส่งตั้งแต่ต้น)
@@ -365,11 +373,20 @@ export async function placeOrder(
         subtotal,
         // null = ลูกค้ากดส่งเอง / มีค่า = พนักงานคนนี้เป็นคนกดส่งแทน
         placedByStaffId: options.placedByStaffId ?? null,
+        // ผูกในคำสั่งเดียวกับ DRAFT → PLACED — กดส่งซ้ำ (count = 0) จึงไม่ผูก/ไม่แตะเครื่องซ้ำ
+        customerDeviceId: options.customerDeviceId ?? null,
       },
     });
 
     if (count === 0) {
       return false;
+    }
+
+    if (options.customerDeviceId) {
+      await tx.customerDevice.update({
+        where: { id: options.customerDeviceId },
+        data: { lastSeenAt: placedAt },
+      });
     }
 
     await tx.orderItem.updateMany({

@@ -4,6 +4,12 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { addToCart, placeOrder, setCartLineQuantity } from "@/lib/server/cart";
+import {
+  acceptGuestTracking,
+  currentGuestDeviceId,
+  declineGuestTracking,
+  forgetGuestDevice,
+} from "@/lib/server/guest-device";
 import { openServiceSession, resolveCustomerContext } from "@/lib/server/service-session";
 
 import { formError, type FormState } from "@/lib/form-state";
@@ -128,11 +134,52 @@ export async function placeOrderAction(
     return { status: "error", messageKey: "error.customer_session_expired" };
   }
 
-  const result = await placeOrder(context.session.id);
+  // ผูกเครื่องเฉพาะเมื่อลูกค้ายินยอมกับเชนนี้แล้ว (ขั้นที่ 4) — ไม่ยินยอม = null = ไม่บันทึกอะไร
+  const result = await placeOrder(context.session.id, {
+    customerDeviceId: await currentGuestDeviceId(context.branch.tenantId),
+  });
 
   if (!result.ok) {
     return formError(result);
   }
 
   redirect(`/t/${tableCode}/orders`);
+}
+
+/**
+ * ความยินยอมให้จำเครื่อง (ขั้นที่ 4 · opt-in) — สามปุ่มบนหน้าลูกค้า
+ *
+ * ตรวจ `resolveCustomerContext()` ก่อนเสมอ (กฎของไฟล์นี้) เพื่อรู้ว่ากำลังยินยอมกับ "เชนไหน"
+ * จากโต๊ะที่สแกนจริง — ไม่รับ tenantId จากฟอร์ม · ไม่ต้องมีรอบโต๊ะเปิดอยู่ก็ตอบได้
+ */
+async function guestTenantId(formData: FormData): Promise<string | null> {
+  const context = await resolveCustomerContext(String(formData.get("tableCode") ?? ""));
+  return context?.branch.tenantId ?? null;
+}
+
+export async function acceptGuestAction(formData: FormData): Promise<void> {
+  const tenantId = await guestTenantId(formData);
+
+  if (tenantId) {
+    await acceptGuestTracking(tenantId);
+    refresh();
+  }
+}
+
+export async function declineGuestAction(formData: FormData): Promise<void> {
+  const tenantId = await guestTenantId(formData);
+
+  if (tenantId) {
+    await declineGuestTracking(tenantId);
+    refresh();
+  }
+}
+
+export async function forgetGuestAction(formData: FormData): Promise<void> {
+  const tenantId = await guestTenantId(formData);
+
+  if (tenantId) {
+    await forgetGuestDevice(tenantId);
+    refresh();
+  }
 }

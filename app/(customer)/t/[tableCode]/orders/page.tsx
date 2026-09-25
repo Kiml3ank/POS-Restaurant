@@ -7,7 +7,10 @@ import { formatMoney } from "@/lib/money";
 import { orderItemStatusKey, orderStatusKey } from "@/lib/order-status";
 import { getPlacedOrders } from "@/lib/server/cart";
 import { getT } from "@/lib/server/locale";
+import { getGuestConsent } from "@/lib/server/guest-device";
 import { resolveCustomerContext } from "@/lib/server/service-session";
+
+import { ForgetGuestLink } from "../_components/guest-consent";
 
 import { CustomerHeader } from "../_components/customer-header";
 
@@ -137,6 +140,9 @@ export default async function TableOrdersPage({
             </div>
           </>
         )}
+        {(await getGuestConsent(context.branch.tenantId)) === "consented" ? (
+          <ForgetGuestLink tableCode={tableCode} />
+        ) : null}
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 mx-auto w-full max-w-md border-t border-neutral-200 bg-white p-3">

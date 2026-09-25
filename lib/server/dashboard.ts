@@ -4,6 +4,7 @@ import type { PaymentMethod, SalePointKind } from "@/lib/generated/prisma/enums"
 import { AUDIT_SENSITIVE_ACTIONS } from "@/lib/audit-log";
 import { canViewDashboard } from "@/lib/rbac";
 import { branchTodayRangeUtc } from "@/lib/server/branch-time";
+import { countGuestDevicesToday } from "@/lib/server/guest-device-store";
 import { prisma } from "@/lib/server/db";
 import type { CurrentStaff } from "@/lib/server/staff-session";
 import type { MessageParams } from "@/lib/i18n/translate";
@@ -188,6 +189,8 @@ async function buildDashboard(staff: CurrentStaff) {
       kitchenPending,
       kitchenReady,
       activeStaffSessions: activeSessions,
+      /** เครื่องลูกค้าที่ยินยอม (ขั้นที่ 4) ที่สั่งที่ร้านนี้วันนี้ — กลับมา/ใหม่ นับจาก Order */
+      guestDevices: await countGuestDevicesToday(branchId, staff.branch.tenantId, today),
     },
 
     topItems: topItemRows.map((row) => ({

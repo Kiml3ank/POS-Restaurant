@@ -54,6 +54,23 @@ enum OrderItemStatus {
 }
 
 /// ที่มาของออร์เดอร์ — ใช้แยกว่าลูกค้าสั่งเองผ่าน QR หรือพนักงานสั่งแทน
+/// ประเภทเครื่องของลูกค้าแบบหยาบ (ขั้นที่ 4) — แปลงจาก user-agent บน server แล้วทิ้งสตริงดิบ
+enum DeviceKind {
+  MOBILE
+  TABLET
+  DESKTOP
+  OTHER
+}
+
+/// ตระกูลระบบปฏิบัติการแบบหยาบ — ไม่เก็บรุ่น/เวอร์ชัน (ยิ่งละเอียดยิ่งกลายเป็นลายนิ้วมือของเครื่อง)
+enum OsFamily {
+  IOS
+  ANDROID
+  WINDOWS
+  MAC
+  OTHER
+}
+
 enum OrderChannel {
   CUSTOMER_QR
   POS
@@ -204,13 +221,14 @@ model Tenant {
   /// ร้านที่สกุลไม่ตรงกับค่านี้ใช้ราคาเชนไม่ได้ ต้องตั้งราคาของร้านเอง (ไม่แปลงอัตราแลกเปลี่ยน)
   menuCurrency Currency
 
-  branches       Branch[]
-  staff          Staff[]
-  loginThrottles StaffLoginThrottle[]
-  menuCategories MenuCategory[]
-  menuItems      MenuItem[]
-  modifierGroups ModifierGroup[]
-  modifiers      Modifier[]
+  branches        Branch[]
+  staff           Staff[]
+  loginThrottles  StaffLoginThrottle[]
+  menuCategories  MenuCategory[]
+  menuItems       MenuItem[]
+  modifierGroups  ModifierGroup[]
+  modifiers       Modifier[]
+  customerDevices CustomerDevice[]
 
   @@map("tenants")
 }
@@ -651,7 +669,9 @@ model Order {
   channel OrderChannel @default(CUSTOMER_QR)
 
   /// พนักงานที่กดส่งออร์เดอร์ — null = ลูกค้าสั่งเองจากมือถือ
-  placedByStaffId String?
+  placedByStaffId  String?
+  /// เครื่องของลูกค้าที่ยินยอมให้จำ (ขั้นที่ 4) — มีค่าเฉพาะออร์เดอร์ที่ลูกค้าส่งเองจาก QR · null = ไม่ยินยอม/พนักงานสั่ง
+  customerDeviceId String?
 
   // ── ยอดเงิน: ทุกคอลัมน์เป็น Int หน่วยสตางค์ (CLAUDE.md บทที่ 10) ────────────
   /// ผลรวมของ OrderItem.lineTotal ทั้งบิล ก่อนส่วนลด
@@ -691,11 +711,13 @@ model Order {
   serviceSession ServiceSession? @relation(fields: [serviceSessionId], references: [id], onDelete: Restrict)
   salePoint      SalePoint?      @relation(fields: [salePointId], references: [id], onDelete: Restrict)
   placedByStaff  Staff?          @relation(fields: [placedByStaffId], references: [id], onDelete: SetNull)
+  customerDevice CustomerDevice? @relation(fields: [customerDeviceId], references: [id], onDelete: SetNull)
   payment        Payment?        @relation(fields: [paymentId], references: [id], onDelete: Restrict)
   items          OrderItem[]
 
   @@unique([branchId, orderNumber])
   @@index([branchId, status])
+  @@index([customerDeviceId])
   @@index([serviceSessionId])
   @@index([branchId, placedAt])
   @@index([paymentId])
@@ -1156,4 +1178,30 @@ model Shift {
 enum ShiftStatus {
   OPEN
   CLOSED
+}
+
+/// เครื่องของลูกค้าที่ **ยินยอม** ให้จำ (ขั้นที่ 4 · spec 2026-09-24-plan-guest-device-design.md)
+///
+/// หนึ่งแถวต่อ (เชน, เครื่อง) — มีแถว = ยินยอมกับเชนนี้แล้ว · ทุกเชนใช้โดเมนเดียวกัน cookie จึงข้ามเชน
+/// แต่แถวไม่ข้าม: เชน B มองไม่เห็นแถวของเชน A · เก็บ hash ของกุญแจใน cookie ไม่เก็บกุญแจ ·
+/// ไม่เก็บ user-agent ดิบ/IP · จำนวนครั้งที่มานับจาก Order (ไม่มีคอลัมน์ตัวนับ)
+/// ลบแถว ("Quên thiết bị này") = ออร์เดอร์เดิมยังอยู่ครบ แค่ customerDeviceId เป็น null
+model CustomerDevice {
+  id          String     @id @default(cuid())
+  tenantId    String
+  keyHash     String
+  deviceKind  DeviceKind
+  osFamily    OsFamily
+  /// ภาษาที่ใช้ตอนเห็นล่าสุด ("vi" | "en")
+  locale      String
+  /// หลักฐานการยินยอม — เวลาที่กด "Đồng ý"
+  consentedAt DateTime
+  firstSeenAt DateTime   @default(now())
+  lastSeenAt  DateTime   @default(now())
+
+  tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  orders Order[]
+
+  @@unique([tenantId, keyHash])
+  @@map("customer_devices")
 }

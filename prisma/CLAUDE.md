@@ -34,6 +34,8 @@
 - **ตารางเมนูสี่ตาราง: `branchId = null` = ของเชน** · `MenuItem.stationCode` (รหัส ไม่ใช่ FK — สถานีเป็นของร้าน) ·
   `Tenant.menuCurrency` = สกุลของราคาเชน · ค่าตั้งต่อร้านอยู่ใน `menu_item_branch_settings` / `modifier_branch_settings` (Cascade ได้ ไม่มีเงินผูก)
 - `AuditLog` เขียนอย่างเดียว · `StaffSession` คือตัวตัดสินว่า session ใช้ได้ (cookie เก็บแค่ `jti`)
+- `CustomerDevice` (ขั้นที่ 4) = เครื่องลูกค้าที่ **ยินยอมแล้ว** ต่อเชน · unique `(tenantId, keyHash)` · `keyHash` = SHA-256 ของกุญแจใน cookie
+  · **ไม่มีคอลัมน์ user-agent/IP โดยตั้งใจ** ห้ามเพิ่ม · `Order.customerDeviceId` SetNull (ลบเครื่องแล้วบิลอยู่ครบ) · Tenant → Cascade
 
 ## seed (`prisma/seed.ts`)
 

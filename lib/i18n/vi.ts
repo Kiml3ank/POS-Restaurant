@@ -430,6 +430,12 @@ export const vi = {
 
   // ── จอลูกค้า (app/(customer)) ─────────────────────────────────────────
   "customer.welcome": "Xin chào! Hãy bắt đầu gọi món để mở bàn này.",
+  "guest.consent.title": "Ghi nhớ thiết bị này?",
+  "guest.consent.body": "Nhà hàng ghi nhớ các món bạn đã gọi trên thiết bị này để gợi ý lần sau. Không lưu tên, số điện thoại hay vị trí. Bạn vẫn gọi món bình thường nếu không đồng ý.",
+  "guest.consent.accept": "Đồng ý",
+  "guest.consent.decline": "Không",
+  "guest.forget": "Quên thiết bị này",
+  "admin.dash.guestDevices": "Thiết bị khách quay lại hôm nay: {returning} · mới: {fresh}",
   "customer.open.guestsLabel": "Số khách",
   "customer.open.joinHint": "Nếu đã có người gọi món ở bàn {name}, bạn sẽ tự động vào chung hóa đơn.",
   "customer.open.submit": "Bắt đầu gọi món",

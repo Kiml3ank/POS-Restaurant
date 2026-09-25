@@ -142,6 +142,16 @@ export default async function AdminHomePage() {
               />
             </div>
 
+            {/* ไม่มีเครื่องลูกค้าที่ยินยอมเลย = ไม่แสดง (ไม่ใช่ "0 · 0" ตลอดกาล) */}
+            {now.guestDevices.returning + now.guestDevices.fresh > 0 ? (
+              <p className="kicker">
+                {t("admin.dash.guestDevices", {
+                  returning: now.guestDevices.returning,
+                  fresh: now.guestDevices.fresh,
+                })}
+              </p>
+            ) : null}
+
             <div className="flex flex-wrap gap-2">
               <Link href="/pos" className="btn btn-secondary h-10 text-[14px]">
                 {t("pos.map.title")}

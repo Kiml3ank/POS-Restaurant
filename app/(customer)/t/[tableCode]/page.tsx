@@ -6,9 +6,12 @@ import { LiveRefresh } from "@/components/live-refresh";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { formatMoney } from "@/lib/money";
 import { getCart } from "@/lib/server/cart";
+import { getGuestConsent } from "@/lib/server/guest-device";
 import { getT } from "@/lib/server/locale";
 import { getCustomerMenu } from "@/lib/server/menu";
 import { resolveCustomerContext } from "@/lib/server/service-session";
+
+import { ForgetGuestLink, GuestConsentBanner } from "./_components/guest-consent";
 
 import { CustomerHeader } from "./_components/customer-header";
 import { OpenSessionForm } from "./_components/open-session-form";
@@ -66,7 +69,11 @@ export default async function CustomerMenuPage({
     );
   }
 
-  const [menu, cart] = await Promise.all([getCustomerMenu(branch), getCart(session.id)]);
+  const [menu, cart, guestConsent] = await Promise.all([
+    getCustomerMenu(branch),
+    getCart(session.id),
+    getGuestConsent(branch.tenantId),
+  ]);
   const cartItemCount = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
 
   return (
@@ -107,6 +114,9 @@ export default async function CustomerMenuPage({
             {t("customer.menu.moved", { from: context.mergedFromTableName, to: session.salePoint.name })}
           </p>
         ) : null}
+
+        {/* ขอความยินยอมให้จำเครื่อง (ขั้นที่ 4) — อยู่ในเนื้อหาที่เลื่อนได้ ไม่บังปุ่มตะกร้า · ไม่กด = ไม่ยินยอม */}
+        {guestConsent === "unknown" ? <GuestConsentBanner tableCode={table.tableCode} /> : null}
 
         <nav className="flex gap-2 overflow-x-auto pb-1">
           {menu.map((category) => (
@@ -164,6 +174,8 @@ export default async function CustomerMenuPage({
             </ul>
           </section>
         ))}
+
+        {guestConsent === "consented" ? <ForgetGuestLink tableCode={table.tableCode} /> : null}
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 mx-auto flex w-full max-w-md gap-2 border-t border-neutral-200 bg-white p-3">

@@ -193,6 +193,10 @@ Sơ đồ trên phân rã hệ thống thành 9 nhóm chức năng chính, tươ
 
 - Mã bàn hết hạn hoặc không hợp lệ: hệ thống từ chối và đưa khách về trang mở bàn.
 - Gửi đơn trùng do bấm nhiều lần: hệ thống nhận diện đơn đã được gửi và trả về kết quả thành công của lần gửi trước, không tạo đơn thứ hai.
+- Ghi nhớ thiết bị (tùy chọn): lần đầu khách mở thực đơn của một chuỗi, trang hiển thị lời hỏi "Ghi nhớ thiết bị này?" kèm
+  hai nút **Đồng ý** / **Không**. Khách đồng ý thì các đơn gửi từ thiết bị này được gắn với thiết bị (để sau này gợi ý món);
+  khách từ chối hoặc không bấm gì thì **không có dữ liệu nào về thiết bị được lưu** và vẫn gọi món bình thường. Khách đã đồng ý
+  có thể bấm "Quên thiết bị này" để xóa dữ liệu thiết bị bất cứ lúc nào (xem mục 2.9.9).
 
 > **⚠ Chưa hoàn thiện:** toàn bộ luồng trên đã hoạt động đúng khi khách hàng có sẵn đường dẫn của bàn, nhưng hệ thống hiện **chưa sinh được ảnh mã QR thật** để bước 1 ("quét mã QR") diễn ra đúng như thiết kế ban đầu.
 
@@ -762,6 +766,7 @@ entity "ORDER" as ORDER_ {
   serviceSessionId : string <<FK>>
   salePointId : string <<FK>>
   placedByStaffId : string <<FK>>
+  customerDeviceId : string <<FK>>
   paymentId : string <<FK>>
   orderNumber : string
   status : enum
@@ -824,6 +829,17 @@ entity "RECEIPT" as RECEIPT {
   sellerName : string
 }
 
+entity "CUSTOMER_DEVICE" as CDEVICE {
+  * id : string <<PK>>
+  --
+  * tenantId : string <<FK>>
+  keyHash : string
+  deviceKind : enum
+  osFamily : enum
+  consentedAt : datetime
+  lastSeenAt : datetime
+}
+
 entity "AUDIT_LOG" as AUDIT {
   * id : string <<PK>>
   --
@@ -854,6 +870,8 @@ SESSION ||--o{ PAYMENT
 PAYMENT ||--o{ ORDER_
 PAYMENT ||--o| RECEIPT
 STAFF ||--o{ AUDIT
+TENANT ||--o{ CDEVICE
+CDEVICE |o--o{ ORDER_
 @enduml
 ```
 
@@ -904,6 +922,27 @@ Thể hiện: Khóa ngoại `orderItemId` và `modifierId` (FK) trong bảng `OR
 Kiểu quan hệ: Một-nhiều (1:N) giữa `SERVICE_SESSION` và `PAYMENT`; Một-một (1:1) giữa `PAYMENT` và `RECEIPT`.
 Ý nghĩa: Một phiên gọi món được thanh toán tạo ra một khoản thu (Payment); khoản thu đó phát hành đúng một hóa đơn (Receipt) mang số thứ tự liên tục theo chi nhánh. `PAYMENT` cũng liên kết ngược tới các `ORDER` mà nó đã chi trả, phục vụ báo cáo doanh thu theo từng đơn.
 Thể hiện: Khóa ngoại `serviceSessionId` (FK) trong `PAYMENT` tham chiếu đến `SERVICE_SESSION`; khóa ngoại `paymentId` (FK, unique) trong `RECEIPT` tham chiếu đến `PAYMENT`.
+
+#### 2.9.9. Mối quan hệ TENANT – CUSTOMER_DEVICE – ORDER
+
+Kiểu quan hệ: Một-nhiều (1:N) giữa `TENANT` và `CUSTOMER_DEVICE`; Không-hoặc-một – nhiều (0..1:N) giữa `CUSTOMER_DEVICE` và `ORDER`.
+Ý nghĩa: `CUSTOMER_DEVICE` là thiết bị của khách **đã đồng ý** cho chuỗi ghi nhớ — có một dòng nghĩa là đã đồng ý với chuỗi đó.
+Mỗi đơn gửi qua mã QR từ thiết bị đã đồng ý được gắn với thiết bị; đơn do nhân viên nhập tại quầy không bao giờ gắn thiết bị.
+Số lần quay lại và các nhà hàng đã ghé **không lưu thành cột** mà đếm từ `ORDER`, để chỉ có một nguồn dữ liệu đúng.
+Thể hiện: Khóa ngoại `tenantId` (FK) trong `CUSTOMER_DEVICE` tham chiếu đến `TENANT`; khóa ngoại `customerDeviceId` (FK, được phép rỗng)
+trong `ORDER` tham chiếu đến `CUSTOMER_DEVICE` với quy tắc `SET NULL` khi xóa.
+
+**Sự đồng ý và dữ liệu được lưu.** Thiết bị được nhận biết bằng một khóa ngẫu nhiên nằm trong cookie của trình duyệt; cơ sở dữ liệu
+chỉ lưu **giá trị băm** (SHA-256) của khóa, không lưu chính khóa. Hệ thống không lưu chuỗi user-agent gốc, địa chỉ IP, tên hay số điện
+thoại — chỉ lưu nhóm thiết bị thô (điện thoại / máy tính bảng / máy tính) và hệ điều hành. Sự đồng ý tính **theo từng chuỗi**: thiết bị
+đã đồng ý với chuỗi A khi sang nhà hàng của chuỗi B vẫn được hỏi lại, và chuỗi B không nhìn thấy dữ liệu của chuỗi A. Khi khách bấm
+"Quên thiết bị này", dòng `CUSTOMER_DEVICE` bị xóa; các đơn cũ vẫn còn nguyên (chỉ mất liên kết), nên hóa đơn và báo cáo doanh thu
+không thay đổi. Thiết kế theo hướng "hỏi trước khi lưu" tham khảo tinh thần quy định bảo vệ dữ liệu cá nhân của Việt Nam
+(Nghị định 13/2023/NĐ-CP); đây là lựa chọn thiết kế, **không phải ý kiến pháp lý**.
+
+**Giới hạn.** Một "thiết bị" là một trình duyệt, không phải một người: khách dùng chế độ ẩn danh hoặc xóa cookie sẽ được xem là
+thiết bị mới, và một điện thoại gọi món cho cả bàn sẽ gắn toàn bộ đơn của bàn với một thiết bị. Dữ liệu này đủ cho gợi ý món theo
+thiết bị và món bán chạy, nhưng không dùng để đếm số khách.
 
 ### 2.10. Biểu đồ tuần tự
 
