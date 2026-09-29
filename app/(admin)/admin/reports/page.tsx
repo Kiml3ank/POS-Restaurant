@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { formatMoney } from "@/lib/money";
+import { formatMoney, formatMoneyDelta } from "@/lib/money";
 import { paymentMethodKey } from "@/lib/payment-method";
 import { canAccessScreen, canViewReports } from "@/lib/rbac";
 import { MAX_REPORT_DAYS, resolveReportRange } from "@/lib/report-range";
@@ -35,7 +35,7 @@ export default async function AdminReportsPage({
   }
 
   const params = await searchParams;
-  const { t } = await getT();
+  const { t, tc } = await getT();
   const currency = staff.branch.currency;
   const timezone = staff.branch.timezone;
 
@@ -119,6 +119,20 @@ export default async function AdminReportsPage({
               />
             ))}
           </Section>
+
+          {/* ส่วนลดโปรจาก snapshot บนบรรทัด — ซ่อนเมื่อช่วงนี้ไม่มีโปร (ไม่แสดงบรรทัดที่เป็น 0) */}
+          {report.promotions.length > 0 ? (
+            <Section title={t("admin.reports.promotions")}>
+              {report.promotions.map((row) => (
+                <Line
+                  key={`${row.promotionId ?? ""}|${row.name}`}
+                  label={row.name}
+                  value={formatMoneyDelta(-row.discountTotal, currency)}
+                  hint={tc("admin.reports.promoItemsCount", row.itemCount)}
+                />
+              ))}
+            </Section>
+          ) : null}
 
           <Section title={t("admin.reports.byStaff")}>
             {report.byStaff.map((row) => (

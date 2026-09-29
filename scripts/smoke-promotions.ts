@@ -23,6 +23,7 @@ import {
   type PromotionInput,
 } from "@/lib/server/promotion-admin";
 import { nextPromotionChangeAt } from "@/lib/server/promotions";
+import { getSalesReport } from "@/lib/server/reports";
 import { openOrJoinServiceSession } from "@/lib/server/service-session";
 import { staffMealDiscountAmount } from "@/lib/server/staff-meal";
 import type { CurrentStaff } from "@/lib/server/staff-session";
@@ -537,6 +538,40 @@ async function sectionD(fx: Fixture, usedPromotionId: string) {
   );
 }
 
+async function sectionE(fx: Fixture) {
+  console.log("\n── E. รายงาน ─────────────────────────────────────────────────────\n");
+  const today = branchClock(fx.vn.timezone).dayKey;
+  const range = { fromDay: today, toDay: today };
+  let report = await getSalesReport(fx.vn.id, range, fx.vn.timezone);
+  const row = report.promotions.find((p) => p.name === "All day −20%");
+  check(
+    "รายงานรวมส่วนลดโปร = 17.400 · 3 ชิ้น (บิลที่จ่ายในหัวข้อ C)",
+    row?.discountTotal === 17_400 && row.itemCount === 3,
+    JSON.stringify(row),
+  );
+  check("โปรที่ถูกปิดแล้ว (หัวข้อ D) ยังอยู่ในรายงานด้วยชื่อ snapshot", row?.promotionId !== undefined);
+  check("บรรทัดราคาเต็มไม่ถูกนับเป็นโปร", report.promotions.length === 1);
+
+  // บิลที่ยังไม่จ่าย: ส่งครัวแล้วแต่ไม่รับเงิน → ต้องไม่ถูกนับ
+  await promo(fx, { name: "Unpaid −20%", startMinute: null, endMinute: null });
+  const session = await openOrJoinServiceSession({ tableId: fx.point.id, branchId: fx.vn.id, pax: 1 });
+  await addToCart({
+    serviceSessionId: session.id,
+    branchId: fx.vn.id,
+    tableId: fx.point.id,
+    timezone: fx.vn.timezone,
+    note: null,
+    menuItemId: fx.tea.id,
+    quantity: 1,
+    modifierIds: [],
+  });
+  await placeOrder(session.id, {});
+  report = await getSalesReport(fx.vn.id, range, fx.vn.timezone);
+  check("บิลที่ยังไม่จ่ายไม่ถูกนับ", !report.promotions.some((p) => p.name === "Unpaid −20%") && report.promotions.length === 1);
+  const empty = await getSalesReport(fx.jp.id, range, fx.jp.timezone);
+  check("ร้านที่ไม่มีบิล = รายการโปรว่าง", Array.isArray(empty.promotions) && empty.promotions.length === 0);
+}
+
 async function main() {
   console.log("\n── 0. สูตรพื้นฐาน ────────────────────────────────────────────────\n");
   check("lineTotalOf หักส่วนลดต่อชิ้นก่อนคูณจำนวน", lineTotalOf(29_000, 10_000, 2, 5_800) === 66_400);
@@ -567,6 +602,7 @@ async function main() {
     await sectionB(fx);
     const { usedPromotionId } = await sectionC(fx);
     await sectionD(fx, usedPromotionId);
+    await sectionE(fx);
   } finally {
     await cleanup();
   }

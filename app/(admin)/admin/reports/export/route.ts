@@ -68,6 +68,15 @@ export async function GET(request: Request) {
     for (const row of report.byItem) {
       rows.push([row.name, row.quantity, row.revenue]);
     }
+  } else if (type === "promotions") {
+    rows.push([
+      t("admin.reports.promotions"),
+      t("admin.reports.promoItems"),
+      amountHeader(t("admin.reports.promoDiscount"), currency),
+    ]);
+    for (const row of report.promotions) {
+      rows.push([row.name, row.itemCount, row.discountTotal]);
+    }
   } else if (type === "staff") {
     rows.push([
       t("admin.reports.byStaff"),

@@ -41,6 +41,8 @@ export type SalesReport = {
     discountTotal: number;
   }>;
   byItem: Array<{ menuItemId: string; name: string; quantity: number; revenue: number }>;
+  /** ส่วนลดโปรจาก snapshot บนบรรทัด (spec โปรโมชัน §7) · โปรที่ถูกลบยังแยกตามชื่อ · มากสุดก่อน */
+  promotions: Array<{ promotionId: string | null; name: string; itemCount: number; discountTotal: number }>;
 };
 
 export async function getSalesReport(
@@ -212,9 +214,9 @@ function bucketByHour(
 async function itemTotals(
   branchId: string,
   sessionIds: string[],
-): Promise<{ itemsSold: number; byItem: SalesReport["byItem"] }> {
+): Promise<Pick<SalesReport, "itemsSold" | "byItem" | "promotions">> {
   if (sessionIds.length === 0) {
-    return { itemsSold: 0, byItem: [] };
+    return { itemsSold: 0, byItem: [], promotions: [] };
   }
 
   const items = await prisma.orderItem.findMany({
@@ -228,12 +230,16 @@ async function itemTotals(
       nameSnapshot: true,
       quantity: true,
       lineTotal: true,
+      promotionId: true,
+      promotionNameSnapshot: true,
+      unitDiscount: true,
       createdAt: true,
     },
     orderBy: { createdAt: "asc" },
   });
 
   const buckets = new Map<string, SalesReport["byItem"][number]>();
+  const promoBuckets = new Map<string, SalesReport["promotions"][number]>();
   let itemsSold = 0;
 
   for (const item of items) {
@@ -251,11 +257,27 @@ async function itemTotals(
     bucket.quantity += item.quantity;
     bucket.revenue += item.lineTotal;
     buckets.set(item.menuItemId, bucket);
+
+    if (item.unitDiscount > 0) {
+      // จัดกลุ่มด้วย id + ชื่อที่ snapshot — โปรที่ถูกลบ (id เป็น null) ยังแยกตามชื่อได้
+      const key = `${item.promotionId ?? ""}|${item.promotionNameSnapshot ?? ""}`;
+      const promo = promoBuckets.get(key) ?? {
+        promotionId: item.promotionId,
+        name: item.promotionNameSnapshot ?? "",
+        itemCount: 0,
+        discountTotal: 0,
+      };
+
+      promo.itemCount += item.quantity;
+      promo.discountTotal += item.unitDiscount * item.quantity;
+      promoBuckets.set(key, promo);
+    }
   }
 
   return {
     itemsSold,
     // เรียงมากไปน้อย — "ขายไม่ออก" คือหางของลิสต์เดียวกัน ไม่ต้องมี query ที่สอง
     byItem: [...buckets.values()].sort((a, b) => b.quantity - a.quantity),
+    promotions: [...promoBuckets.values()].sort((a, b) => b.discountTotal - a.discountTotal),
   };
 }
