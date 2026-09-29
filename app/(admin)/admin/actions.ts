@@ -6,6 +6,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { formError, type FormState } from "@/lib/form-state";
+import { percentToBp } from "@/lib/percent";
 import { canAccessScreen } from "@/lib/rbac";
 import { createBranch } from "@/lib/server/chain";
 import {
@@ -668,27 +669,6 @@ export async function deleteStationAction(
   refresh();
 
   return { status: "success", messageKey: "msg.station_deleted" };
-}
-
-/**
- * "7.5" (เปอร์เซ็นต์ที่คนกรอก) → 750 (basis point ที่ระบบเก็บ)
- *
- * แยกสตริงที่จุดทศนิยมแล้วประกอบเป็นจำนวนเต็มเอง **ห้ามคูณ 100 แบบ float**
- * ด้วยเหตุผลเดียวกับ `parseMoneyInput()` ใน lib/money.ts — `7.5 * 100` ให้
- * 750.0000000000001 ในบางค่า แล้วอัตราภาษีของร้านจะเพี้ยนแบบที่ไม่มีใครหาเจอ
- *
- * คืน NaN เมื่อรูปแบบผิด เพื่อให้ชั้น lib/server/settings.ts เป็นคนปฏิเสธ
- * ที่เดียว (มันตรวจ Number.isInteger อยู่แล้ว) ไม่ใช่เงียบ ๆ กลายเป็น 0
- */
-function percentToBp(raw: FormDataEntryValue | null): number {
-  const text = String(raw ?? "").trim();
-
-  if (!/^\d+(\.\d{1,2})?$/.test(text)) {
-    return Number.NaN;
-  }
-
-  const [whole, fraction = ""] = text.split(".");
-  return Number.parseInt(whole, 10) * 100 + Number.parseInt(fraction.padEnd(2, "0") || "0", 10);
 }
 
 /**

@@ -104,7 +104,8 @@ export function ItemOptionsForm({
     return count < minimum;
   });
 
-  const total = lineTotalOf(basePrice, modifierTotal, quantity);
+  // basePrice จาก lib/server/menu.ts เป็นราคาหลังโปรแล้ว จึงส่งส่วนลด 0
+  const total = lineTotalOf(basePrice, modifierTotal, quantity, 0);
 
   return (
     <form action={formAction} className="flex flex-col gap-6">

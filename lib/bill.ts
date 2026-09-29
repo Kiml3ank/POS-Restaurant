@@ -81,7 +81,8 @@ const BP_DENOMINATOR = 10_000;
  * **แต่กฎหมายไม่ได้บังคับ** ถ้าผู้สอบบัญชีของร้านให้ปัดลงหรือปัดแบบธนาคาร
  * ต้องมาแก้ที่ฟังก์ชันนี้ที่เดียว แล้วทั้งระบบเปลี่ยนตาม
  */
-function applyRate(amount: number, bp: number): number {
+// ส่งออกให้ `lib/promotion.ts` ใช้สูตรปัดเดียวกันกับส่วนลดโปร (ห้ามเขียนสูตรซ้ำ)
+export function applyRate(amount: number, bp: number): number {
   const product = amount * bp;
   const remainder = product % BP_DENOMINATOR;
   // product − remainder หารด้วย 10000 ลงตัวเสมอ การหารตรงนี้จึงแม่นยำเป๊ะ

@@ -8,6 +8,7 @@ import type { Currency } from "@/lib/generated/prisma/enums";
 import { IDLE_FORM_STATE, type FormState } from "@/lib/form-state";
 import type { MessageKey } from "@/lib/i18n/vi";
 import { CURRENCIES, currencyKey } from "@/lib/money";
+import { bpToPercentText } from "@/lib/percent";
 
 import {
   deleteStationAction,
@@ -44,12 +45,6 @@ function Message({ state }: { state: FormState }) {
   }
 
   return null;
-}
-
-function bpToPercent(bp: number): string {
-  const whole = Math.trunc(bp / 100);
-  const fraction = bp % 100;
-  return fraction === 0 ? String(whole) : `${whole}.${String(fraction).padStart(2, "0")}`;
 }
 
 export function TaxSettingsForm({
@@ -92,7 +87,7 @@ export function TaxSettingsForm({
             type="text"
             inputMode="decimal"
             required
-            defaultValue={bpToPercent(vatRateBp)}
+            defaultValue={bpToPercentText(vatRateBp)}
             className="input h-12"
           />
         </label>
@@ -104,7 +99,7 @@ export function TaxSettingsForm({
             type="text"
             inputMode="decimal"
             required
-            defaultValue={bpToPercent(serviceChargeBp)}
+            defaultValue={bpToPercentText(serviceChargeBp)}
             className="input h-12"
           />
         </label>
@@ -116,7 +111,7 @@ export function TaxSettingsForm({
             type="text"
             inputMode="decimal"
             required
-            defaultValue={bpToPercent(staffMealDiscountBp)}
+            defaultValue={bpToPercentText(staffMealDiscountBp)}
             className="input h-12"
           />
         </label>

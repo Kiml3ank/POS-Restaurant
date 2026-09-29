@@ -232,7 +232,7 @@ async function main() {
   check("formatBp 725 => 7.25%", formatBp(725) === "7.25%", formatBp(725));
   check("formatBp 750 => 7.5%", formatBp(750) === "7.5%", formatBp(750));
 
-  check("lineTotalOf ยังคิดด้วยจำนวนเต็มล้วน", lineTotalOf(6_000, 3_500, 3) === 28_500);
+  check("lineTotalOf ยังคิดด้วยจำนวนเต็มล้วน", lineTotalOf(6_000, 3_500, 3, 0) === 28_500);
 
   // ── 7. ต่อกับ DB จริง ────────────────────────────────────────────────
   const branch = await seedHqBranch();

@@ -230,6 +230,7 @@ model Tenant {
   modifiers       Modifier[]
   customerDevices CustomerDevice[]
   menuImages      MenuImage[]
+  promotions      Promotion[]
 
   @@map("tenants")
 }
@@ -281,24 +282,25 @@ model Branch {
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
-  stations         Station[]
-  menuCategories   MenuCategory[]
-  menuItems        MenuItem[]
-  modifierGroups   ModifierGroup[]
-  modifiers        Modifier[]
-  menuItemSettings MenuItemBranchSetting[]
-  modifierSettings ModifierBranchSetting[]
-  salePoints       SalePoint[]
-  serviceSessions  ServiceSession[]
-  orders           Order[]
-  orderItems       OrderItem[]
-  staff            Staff[]
-  auditLogs        AuditLog[]
-  staffSessions    StaffSession[]
-  shifts           Shift[]
-  payments         Payment[]
-  receipts         Receipt[]
-  documentCounters DocumentCounter[]
+  stations          Station[]
+  menuCategories    MenuCategory[]
+  menuItems         MenuItem[]
+  modifierGroups    ModifierGroup[]
+  modifiers         Modifier[]
+  menuItemSettings  MenuItemBranchSetting[]
+  modifierSettings  ModifierBranchSetting[]
+  salePoints        SalePoint[]
+  serviceSessions   ServiceSession[]
+  orders            Order[]
+  orderItems        OrderItem[]
+  staff             Staff[]
+  auditLogs         AuditLog[]
+  staffSessions     StaffSession[]
+  shifts            Shift[]
+  payments          Payment[]
+  receipts          Receipt[]
+  promotionBranches PromotionBranch[]
+  documentCounters  DocumentCounter[]
 
   @@unique([tenantId, code])
   @@index([tenantId])
@@ -351,9 +353,10 @@ model MenuCategory {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  tenant Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  branch Branch?    @relation(fields: [branchId], references: [id], onDelete: Cascade)
-  items  MenuItem[]
+  tenant              Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch              Branch?             @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  items               MenuItem[]
+  promotionCategories PromotionCategory[]
 
   @@index([tenantId, branchId, sortOrder])
   @@map("menu_categories")
@@ -392,6 +395,7 @@ model MenuItem {
   modifierGroups MenuItemModifierGroup[]
   orderItems     OrderItem[]
   branchSettings MenuItemBranchSetting[]
+  promotionItems PromotionItem[]
 
   @@index([tenantId, branchId])
   @@index([categoryId, sortOrder])
@@ -758,9 +762,15 @@ model OrderItem {
   /// ผลรวมส่วนต่างของ modifier ทุกตัวในบรรทัดนี้ ต่อหนึ่งหน่วย หน่วยสตางค์
   modifierTotal     Int    @default(0)
   quantity          Int    @default(1)
-  /// (unitPriceSnapshot + modifierTotal) × quantity — คิดล่วงหน้าเก็บไว้เลย
+  /// (unitPriceSnapshot − unitDiscount + modifierTotal) × quantity — คิดล่วงหน้าเก็บไว้เลย
   /// เพราะรายงานยอดขายบทที่ 15 ต้อง SUM คอลัมน์นี้ตรง ๆ
   lineTotal         Int
+
+  /// โปรที่ใช้กับบรรทัดนี้ (snapshot ตอนใส่ตะกร้า · spec โปรโมชัน 2026-09-29) · ลบโปรแล้วเป็น null แต่ชื่อ/ส่วนลดยังอยู่
+  promotionId           String?
+  promotionNameSnapshot String?
+  /// ส่วนลดต่อชิ้นของราคาฐาน (ไม่ลดตัวเลือก) — unitPriceSnapshot ยังเป็นราคาก่อนลด
+  unitDiscount          Int     @default(0)
 
   status OrderItemStatus @default(DRAFT)
   note   String?
@@ -779,11 +789,13 @@ model OrderItem {
   order     Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
   menuItem  MenuItem            @relation(fields: [menuItemId], references: [id], onDelete: Restrict)
   station   Station?            @relation(fields: [stationId], references: [id], onDelete: SetNull)
+  promotion Promotion?          @relation(fields: [promotionId], references: [id], onDelete: SetNull)
   modifiers OrderItemModifier[]
 
   @@index([orderId])
   @@index([branchId, status])
   @@index([stationId, status])
+  @@index([promotionId])
   @@map("order_items")
 }
 
@@ -1244,4 +1256,83 @@ model MenuImage {
 
   @@index([tenantId])
   @@map("menu_images")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// โปรโมชันอัตโนมัติตามเวลา/เมนู (spec 2026-09-29-plan-promotions-design.md)
+// ของเชนเสมอ · ส่วนลดถูก snapshot ลง OrderItem ตอนใส่ตะกร้า → แก้/ลบโปรไม่ขยับบิลเก่า
+// ตารางเชื่อมทั้งสามเป็น Cascade ได้ (ไม่มีเงินผูก — ประวัติอยู่ที่ OrderItem แล้ว)
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum PromotionKind {
+  PERCENT
+  AMOUNT
+}
+
+model Promotion {
+  id           String        @id @default(cuid())
+  tenantId     String
+  name         String
+  /// { en: { name } } — รูปแบบเดียวกับเมนู (lib/menu-i18n.ts)
+  translations Json?
+  kind         PromotionKind
+  /// PERCENT = basis point (100..10000) · AMOUNT = หน่วยย่อยของ Tenant.menuCurrency
+  value        Int
+  /// "YYYY-MM-DD" ตามวันของร้าน · endDay รวมวันนั้นด้วย · null = ไม่มีวันจบ
+  startDay     String
+  endDay       String?
+  /// bitmask จันทร์=1 … อาทิตย์=64
+  weekdays     Int           @default(127)
+  /// นาทีของวัน · null ทั้งคู่ = ทั้งวัน · endMinute ไม่รวม และต้อง > startMinute (ไม่ข้ามเที่ยงคืน)
+  startMinute  Int?
+  endMinute    Int?
+  isActive     Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  tenant     Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  items      PromotionItem[]
+  categories PromotionCategory[]
+  branches   PromotionBranch[]
+  orderItems OrderItem[]
+
+  @@index([tenantId, isActive])
+  @@map("promotions")
+}
+
+model PromotionItem {
+  promotionId String
+  menuItemId  String
+
+  promotion Promotion @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  menuItem  MenuItem  @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+
+  @@id([promotionId, menuItemId])
+  @@index([menuItemId])
+  @@map("promotion_items")
+}
+
+model PromotionCategory {
+  promotionId String
+  categoryId  String
+
+  promotion Promotion    @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  category  MenuCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([promotionId, categoryId])
+  @@index([categoryId])
+  @@map("promotion_categories")
+}
+
+/// ว่าง = ทุกร้านในเชน (รวมร้านที่เพิ่มทีหลัง)
+model PromotionBranch {
+  promotionId String
+  branchId    String
+
+  promotion Promotion @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  branch    Branch    @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@id([promotionId, branchId])
+  @@index([branchId])
+  @@map("promotion_branches")
 }

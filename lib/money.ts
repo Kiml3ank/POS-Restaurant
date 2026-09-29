@@ -269,14 +269,17 @@ export function formatMoneyDelta(amount: number, currency: Currency): string {
 }
 
 /**
- * ราคาหนึ่งบรรทัดในบิล = (ราคาต่อหน่วย + ส่วนต่าง modifier รวม) × จำนวน
+ * ราคาหนึ่งบรรทัดในบิล = (ราคาต่อหน่วย − ส่วนลดโปรต่อชิ้น + ส่วนต่าง modifier รวม) × จำนวน
+ *
+ * `unitDiscount` **บังคับส่ง** (ไม่มีค่าตั้งต้น) — ผู้เรียกที่ลืมจะถูก tsc จับ ไม่ใช่คิดราคาเต็มเงียบ ๆ
+ * ส่วนลดหักจากราคาฐานเท่านั้น ไม่ลดตัวเลือกที่บวกเงิน (spec โปรโมชัน 2026-09-29 §2)
  *
  * เป็นเลขจำนวนเต็มล้วน จึงใช้ได้กับทุกสกุลเงินโดยไม่ต้องรู้ว่าเป็นสกุลไหน
  * แยกออกมาเป็นฟังก์ชันเพื่อให้ทั้งตะกร้า (บทที่ 7) และหน้า POS (บทที่ 9)
  * คิดด้วยสูตรเดียวกันเป๊ะ ๆ ไม่ต้องเขียนซ้ำสองที่แล้วเพี้ยนกัน
  */
-export function lineTotalOf(unitPrice: number, modifierTotal: number, quantity: number): number {
-  return (unitPrice + modifierTotal) * quantity;
+export function lineTotalOf(unitPrice: number, modifierTotal: number, quantity: number, unitDiscount: number): number {
+  return (unitPrice - unitDiscount + modifierTotal) * quantity;
 }
 
 /**

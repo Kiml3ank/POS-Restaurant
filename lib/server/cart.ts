@@ -232,7 +232,7 @@ export async function addToCart(input: AddToCartInput): Promise<CartResult<undef
           where: { id: existing.id },
           data: {
             quantity: newQuantity,
-            lineTotal: lineTotalOf(existing.unitPriceSnapshot, existing.modifierTotal, newQuantity),
+            lineTotal: lineTotalOf(existing.unitPriceSnapshot, existing.modifierTotal, newQuantity, existing.unitDiscount),
           },
         });
       } else {
@@ -246,7 +246,7 @@ export async function addToCart(input: AddToCartInput): Promise<CartResult<undef
             unitPriceSnapshot: unitPrice,
             modifierTotal,
             quantity,
-            lineTotal: lineTotalOf(unitPrice, modifierTotal, quantity),
+            lineTotal: lineTotalOf(unitPrice, modifierTotal, quantity, 0),
             status: "DRAFT",
             note,
             modifiers: {
@@ -309,7 +309,7 @@ export async function setCartLineQuantity(
         where: { id: line.id },
         data: {
           quantity: next,
-          lineTotal: lineTotalOf(line.unitPriceSnapshot, line.modifierTotal, next),
+          lineTotal: lineTotalOf(line.unitPriceSnapshot, line.modifierTotal, next, line.unitDiscount),
         },
       });
     }
