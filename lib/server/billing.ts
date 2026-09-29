@@ -161,8 +161,12 @@ async function buildBill(
       orderNumber: order.orderNumber,
       name: item.nameSnapshot,
       quantity: item.quantity,
-      unitPrice: item.unitPriceSnapshot + item.modifierTotal,
+      // ราคาต่อชิ้นที่คิดจริง (หลังโปร) — ให้ unitPrice × quantity = lineTotal บนจอเสมอ
+      unitPrice: item.unitPriceSnapshot - item.unitDiscount + item.modifierTotal,
       lineTotal: item.lineTotal,
+      unitDiscount: item.unitDiscount,
+      promotionName: item.promotionNameSnapshot,
+      promotionDiscount: item.unitDiscount * item.quantity,
       status: item.status,
       note: item.note,
       modifiers: item.modifiers.map((modifier) => modifier.nameSnapshot),
@@ -170,6 +174,8 @@ async function buildBill(
   );
 
   const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0);
+  // แสดงผลเท่านั้น — subtotal หักส่วนลดโปรไปแล้วในแต่ละ lineTotal ห้ามส่งเข้า calculateBill() ซ้ำ
+  const promotionTotal = lines.reduce((sum, line) => sum + line.promotionDiscount, 0);
 
   /**
    * ส่วนลดพนักงาน (บทที่ 13) — **อ่านอัตราจาก Branch สด ไม่ได้ snapshot ไว้ที่รอบโต๊ะ**
@@ -221,6 +227,8 @@ async function buildBill(
     orders,
     lines,
     bill,
+    /** ส่วนลดโปรรวมของบิล (ผลรวมจาก snapshot บนบรรทัด) — แสดงเหนือเซอร์วิสชาร์จ */
+    promotionTotal,
     /** อัตราส่วนลดที่ใช้กับบิลนี้ (0 = ไม่ใช่บิลพนักงาน) — หน้าจอใช้แสดง "10%" */
     discountBp,
     unservedCount,

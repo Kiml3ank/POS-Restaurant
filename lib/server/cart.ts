@@ -159,6 +159,9 @@ export async function addToCart(input: AddToCartInput): Promise<CartResult<undef
 
   // ขายได้ ⇒ มีราคา (ไม่มีราคา = เหตุผล no_price ซึ่งถูกปฏิเสธไปแล้วข้างบน)
   const unitPrice = menuItem.price!;
+  // โปรถูกล็อกตอนใส่ตะกร้า (spec โปรโมชัน §2) — ผลของ resolver ณ ตอนนี้ ไม่คิดใหม่ตอนส่งครัว/รับเงิน
+  const promotionId = menuItem.promotion?.id ?? null;
+  const unitDiscount = menuItem.promotion?.unitDiscount ?? 0;
   const remaining = new Set(input.modifierIds);
   const chosen: { id: string; name: string; priceDelta: number }[] = [];
 
@@ -214,11 +217,15 @@ export async function addToCart(input: AddToCartInput): Promise<CartResult<undef
        * บรรทัดเดิมที่เหมือนกันทุกอย่าง (เมนูเดียวกัน ตัวเลือกชุดเดียวกัน หมายเหตุเดียวกัน)
        * ให้บวกจำนวนเข้าไปในบรรทัดเดิม ไม่งั้นลูกค้ากดสั่งสามครั้งจะได้สามบรรทัด
        * แล้วครัวเห็นเป็นสามใบสั่งแยกกัน
+       *
+       * ต้องได้โปรเดียวกันด้วย — บรรทัดที่ใส่ช่วงโปรกับหลังโปรจบต้องแยกกัน ไม่งั้นราคาปนกัน
        */
       const existing = order.items.find(
         (item) =>
           item.menuItemId === menuItem.id &&
           item.note === note &&
+          item.promotionId === promotionId &&
+          item.unitDiscount === unitDiscount &&
           item.modifiers
             .map((modifier) => modifier.modifierId)
             .sort()
@@ -246,7 +253,10 @@ export async function addToCart(input: AddToCartInput): Promise<CartResult<undef
             unitPriceSnapshot: unitPrice,
             modifierTotal,
             quantity,
-            lineTotal: lineTotalOf(unitPrice, modifierTotal, quantity, 0),
+            promotionId,
+            promotionNameSnapshot: menuItem.promotion?.name ?? null,
+            unitDiscount,
+            lineTotal: lineTotalOf(unitPrice, modifierTotal, quantity, unitDiscount),
             status: "DRAFT",
             note,
             modifiers: {

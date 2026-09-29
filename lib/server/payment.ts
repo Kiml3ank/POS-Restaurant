@@ -591,11 +591,15 @@ export async function getPayment(branchId: string, paymentId: string) {
       orderNumber: order.orderNumber,
       name: item.nameSnapshot,
       quantity: item.quantity,
-      unitPrice: item.unitPriceSnapshot + item.modifierTotal,
+      // ราคาต่อชิ้นหลังโปร — ส่วนลดอ่านจาก snapshot ของบรรทัด (พิมพ์ซ้ำได้ผลเดิมแม้โปรถูกแก้/ลบ)
+      unitPrice: item.unitPriceSnapshot - item.unitDiscount + item.modifierTotal,
       lineTotal: item.lineTotal,
+      promotionName: item.promotionNameSnapshot,
+      promotionDiscount: item.unitDiscount * item.quantity,
       modifiers: item.modifiers.map((modifier) => modifier.nameSnapshot),
     })),
   );
+  const promotionTotal = lines.reduce((sum, line) => sum + line.promotionDiscount, 0);
 
-  return { payment, lines };
+  return { payment, lines, promotionTotal };
 }

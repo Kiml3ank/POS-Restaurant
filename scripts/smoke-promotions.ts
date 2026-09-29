@@ -1,15 +1,22 @@
 import "dotenv/config";
 
-import { applyRate } from "@/lib/bill";
+import { applyRate, calculateBill } from "@/lib/bill";
 import { branchClock, minuteFromTime, timeFromMinute, weekdayBit } from "@/lib/branch-clock";
 import { branchDayKey } from "@/lib/branch-day";
+import { DOCUMENT_SERIES } from "@/lib/receipt";
 import { lineTotalOf } from "@/lib/money";
 import { bpToPercentText, percentToBp } from "@/lib/percent";
 import { isPromotionLive, pickPromotion, promotionStatus, promotionUnitDiscount, type PromotionRule } from "@/lib/promotion";
+import { getSessionBill } from "@/lib/server/billing";
+import { addToCart, getCart, placeOrder, setCartLineQuantity } from "@/lib/server/cart";
 import { prisma } from "@/lib/server/db";
 import { getCustomerMenu, getCustomerMenuItem } from "@/lib/server/menu";
 import { resolveBranchMenuItem } from "@/lib/server/menu-resolve";
+import { getPayment, takePayment } from "@/lib/server/payment";
 import { nextPromotionChangeAt } from "@/lib/server/promotions";
+import { openOrJoinServiceSession } from "@/lib/server/service-session";
+import { staffMealDiscountAmount } from "@/lib/server/staff-meal";
+import type { CurrentStaff } from "@/lib/server/staff-session";
 import { stopRealtime } from "@/lib/server/realtime";
 
 /**
@@ -142,7 +149,20 @@ async function seedFixture() {
   const other = await prisma.tenant.create({ data: { slug: OTHER_SLUG, name: "Other chain", menuCurrency: "VND" } });
   const mk = (code: string, currency: "VND" | "THB", timezone: string, tenantId = tenant.id) =>
     prisma.branch.create({
-      data: { tenantId, code, name: code, currency, timezone, stations: { create: { code: "HOT", name: "Hot" } } },
+      data: {
+        tenantId,
+        code,
+        name: code,
+        currency,
+        timezone,
+        // อัตราเดียวกับสาขา dev (VAT 8% บวกเพิ่ม · เซอร์วิสชาร์จ 5%) — ยอดคาดหวังยังคิดจาก calculateBill() ไม่เขียนเอง
+        serviceChargeBp: 500,
+        vatRateBp: 800,
+        pricesIncludeVat: false,
+        stations: { create: { code: "HOT", name: "Hot" } },
+        // รับเงินครั้งแรกต้องมีแถว counter ทุกชุด (ท่าเดียวกับ createBranch())
+        documentCounters: { create: DOCUMENT_SERIES.map((series) => ({ series })) },
+      },
     });
   const vn = await mk("SMK-PROMO-VN", "VND", "Asia/Ho_Chi_Minh");
   const jp = await mk("SMK-PROMO-JP", "VND", "Asia/Tokyo");
@@ -183,7 +203,32 @@ async function seedFixture() {
     data: { branchId: vn.id, name: "T1", tableCode: `smk-promo-${Date.now()}` },
   });
 
-  return { tenant, vn, jp, th, foreignBranch, drinks, food, tea, rice, bun, pearl: topping.modifiers[0], foreignItem, point };
+  const person = (code: string, role: "OWNER" | "MANAGER") =>
+    prisma.staff.create({
+      data: { tenantId: tenant.id, branchId: vn.id, code, name: `Smoke ${role}`, role, pinHash: "scrypt$00$00" },
+    });
+  const ownerRow = await person("P01", "OWNER");
+  const managerRow = await person("P02", "MANAGER");
+  const asStaff = (id: string): Promise<CurrentStaff> =>
+    prisma.staff.findUniqueOrThrow({ where: { id }, include: { branch: true } });
+
+  return {
+    tenant,
+    vn,
+    jp,
+    th,
+    foreignBranch,
+    drinks,
+    food,
+    tea,
+    rice,
+    bun,
+    pearl: topping.modifiers[0],
+    foreignItem,
+    point,
+    owner: await asStaff(ownerRow.id),
+    manager: await asStaff(managerRow.id),
+  };
 }
 
 type Fixture = Awaited<ReturnType<typeof seedFixture>>;
@@ -307,6 +352,86 @@ async function sectionB(fx: Fixture) {
   await offAll(fx);
 }
 
+/** คืน id โปรทั้งวันที่ถูกใช้ในบิลที่จ่ายแล้ว (หัวข้อ D/E ใช้ต่อ) */
+async function sectionC(fx: Fixture): Promise<{ usedPromotionId: string; paymentId: string }> {
+  console.log("\n── C. ตะกร้าและบิล ───────────────────────────────────────────────\n");
+  // addToCart คิดราคา ณ "ตอนนี้" — ใช้โปรทั้งวันแล้วเปิด/ปิดด้วย isActive แทนการเลื่อนนาฬิกา
+  await offAll(fx);
+  const allDay = await promo(fx, { name: "All day −20%", startMinute: null, endMinute: null });
+  const session = await openOrJoinServiceSession({ tableId: fx.point.id, branchId: fx.vn.id, pax: 2 });
+  const base = {
+    serviceSessionId: session.id,
+    branchId: fx.vn.id,
+    tableId: fx.point.id,
+    timezone: fx.vn.timezone,
+    note: null,
+  };
+
+  await addToCart({ ...base, menuItemId: fx.tea.id, quantity: 2, modifierIds: [fx.pearl.id] });
+  let cart = await getCart(session.id);
+  let line = cart!.items[0];
+  check(
+    "snapshot โปรลงบรรทัด",
+    line.promotionId === allDay.id && line.promotionNameSnapshot === "All day −20%" && line.unitDiscount === 5_800,
+    `${line.promotionId} ${line.promotionNameSnapshot} ${line.unitDiscount}`,
+  );
+  check("unitPriceSnapshot = ราคาก่อนลด", line.unitPriceSnapshot === 29_000);
+  check("lineTotal = (29.000 − 5.800 + 10.000) × 2", line.lineTotal === 66_400, `${line.lineTotal}`);
+  await addToCart({ ...base, menuItemId: fx.tea.id, quantity: 1, modifierIds: [fx.pearl.id] });
+  cart = await getCart(session.id);
+  check("ใส่ซ้ำช่วงโปรเดียวกัน = รวมบรรทัดเดิม", cart!.items.length === 1 && cart!.items[0].quantity === 3);
+
+  await prisma.promotion.update({ where: { id: allDay.id }, data: { isActive: false } });
+  await setCartLineQuantity(session.id, line.id, 3);
+  cart = await getCart(session.id);
+  line = cart!.items[0];
+  check("แก้จำนวนหลังโปรจบ ส่วนลดคงเดิม", line.unitDiscount === 5_800 && line.lineTotal === 99_600, `${line.lineTotal}`);
+  await addToCart({ ...base, menuItemId: fx.tea.id, quantity: 1, modifierIds: [fx.pearl.id] });
+  cart = await getCart(session.id);
+  check("ใส่เมนูเดิมหลังโปรจบ = บรรทัดใหม่ (ไม่รวม)", cart!.items.length === 2);
+  const fresh = cart!.items.find((item) => item.unitDiscount === 0);
+  check("บรรทัดใหม่ราคาเต็ม", fresh?.lineTotal === 39_000 && fresh.promotionId === null);
+
+  await placeOrder(session.id, {});
+  let billed = await getSessionBill(fx.vn.id, session.id);
+  check(
+    "บรรทัดบิลมี promotionName + promotionDiscount",
+    billed!.lines.some((l) => l.promotionName === "All day −20%" && l.promotionDiscount === 17_400),
+  );
+  check("unitPrice บนบิล × จำนวน = lineTotal", billed!.lines.every((l) => l.unitPrice * l.quantity === l.lineTotal));
+  check("promotionTotal = 17.400", billed!.promotionTotal === 17_400, `${billed!.promotionTotal}`);
+  const rates = { serviceChargeBp: fx.vn.serviceChargeBp, vatRateBp: fx.vn.vatRateBp, pricesIncludeVat: fx.vn.pricesIncludeVat };
+  check(
+    "grandTotal = calculateBill(subtotal หลังลด)",
+    billed!.bill.grandTotal === calculateBill({ subtotal: 99_600 + 39_000, rates }).grandTotal,
+  );
+
+  // มื้อพนักงานซ้อนบนยอดหลังโปร
+  await prisma.serviceSession.update({ where: { id: session.id }, data: { staffCustomerId: fx.manager.id } });
+  billed = await getSessionBill(fx.vn.id, session.id);
+  const mealDiscount = staffMealDiscountAmount(138_600, fx.vn.staffMealDiscountBp);
+  check("มื้อพนักงานคิดบนยอดหลังโปร", billed!.bill.discountAmount === mealDiscount, `${billed!.bill.discountAmount}`);
+  check(
+    "grandTotal รวมมื้อพนักงาน = calculateBill",
+    billed!.bill.grandTotal === calculateBill({ subtotal: 138_600, discountAmount: mealDiscount, rates }).grandTotal,
+  );
+
+  const paid = await takePayment(fx.owner, fx.point.id, {
+    method: "CASH",
+    receivedAmount: billed!.bill.grandTotal,
+    expectedTotal: billed!.bill.grandTotal,
+    sessionId: session.id,
+  });
+  check("รับเงินได้", paid.ok, paid.ok ? "" : paid.errorKey);
+  const paymentId = paid.ok ? paid.paymentId : "";
+  const receipt = await getPayment(fx.vn.id, paymentId);
+  check("Payment = ยอดบิล", receipt?.payment.grandTotal === billed!.bill.grandTotal);
+  check("ใบเสร็จ: promotionTotal = 17.400", receipt?.promotionTotal === 17_400);
+  check("ใบเสร็จ: บรรทัดมีชื่อโปร", receipt?.lines.some((l) => l.promotionName === "All day −20%") === true);
+
+  return { usedPromotionId: allDay.id, paymentId };
+}
+
 async function main() {
   console.log("\n── 0. สูตรพื้นฐาน ────────────────────────────────────────────────\n");
   check("lineTotalOf หักส่วนลดต่อชิ้นก่อนคูณจำนวน", lineTotalOf(29_000, 10_000, 2, 5_800) === 66_400);
@@ -335,6 +460,7 @@ async function main() {
 
   try {
     await sectionB(fx);
+    await sectionC(fx);
   } finally {
     await cleanup();
   }
