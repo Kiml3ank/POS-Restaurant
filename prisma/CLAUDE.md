@@ -39,6 +39,10 @@
 - `CustomerDevice` (ขั้นที่ 4) = เครื่องลูกค้าที่ **ยินยอมแล้ว** ต่อเชน · unique `(tenantId, keyHash)` · `keyHash` = SHA-256 ของกุญแจใน cookie
   · **ไม่มีคอลัมน์ user-agent/IP โดยตั้งใจ** ห้ามเพิ่ม · `Order.customerDeviceId` SetNull (ลบเครื่องแล้วบิลอยู่ครบ) · Tenant → Cascade
 
+- **`Promotion` (2026-09-29)** ของเชนเสมอ · ตารางเชื่อม `PromotionItem`/`PromotionCategory`/`PromotionBranch` Cascade ได้ (ไม่มีเงินผูก) ·
+  `OrderItem.promotionId` SetNull + `promotionNameSnapshot` + `unitDiscount` (default 0 — แถวเก่าถูกต้องโดยไม่ต้องย้ายข้อมูล) ·
+  `startDay`/`endDay` เป็นสตริง "YYYY-MM-DD" ตามวันของร้าน · `weekdays` bitmask จันทร์=1 … อาทิตย์=64 · `endMinute` ไม่รวม
+
 ## seed (`prisma/seed.ts`)
 
 - upsert ตาม id ตายตัว สั่งซ้ำได้ · hash PIN ด้วย `hashPin()` จาก `lib/server/pin.ts` (รันผ่าน tsx react-server)

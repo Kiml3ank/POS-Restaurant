@@ -335,6 +335,30 @@ Sơ đồ trên phân rã hệ thống thành 9 nhóm chức năng chính, tươ
   - Nhà hàng không có hóa đơn trong khoảng vẫn hiển thị với giá trị 0. Quản lý nhà hàng (không phải chủ chuỗi) mở trang này sẽ được
     chuyển về trang tổng quan.
 
+#### 2.5.9. Chức năng khuyến mãi tự động theo giờ và món
+
+**a) Tác nhân:**
+
+- Chủ chuỗi: tạo, sửa, bật/tắt, xóa khuyến mãi. Các vai trò khác trong trang quản trị chỉ xem danh sách.
+- Khách hàng và nhân viên: thấy giá khuyến mãi khi gọi món (không cần thao tác gì).
+
+**b) Luồng sự kiện chính:**
+
+1. Chủ chuỗi mở "Khuyến mãi" → "Thêm khuyến mãi", nhập tên (tiếng Việt, tiếng Anh), mức giảm (theo % hoặc số tiền mỗi món), chọn danh
+   mục và/hoặc món, nhà hàng áp dụng, khoảng ngày, ngày trong tuần và khung giờ (ví dụ "Giờ vàng đồ uống −20%, 14:00–17:00").
+2. Hệ thống kiểm tra quyền, kiểm tra dữ liệu và kiểm tra các món/danh mục/nhà hàng thuộc đúng chuỗi, lưu khuyến mãi và ghi nhật ký.
+3. Trong khung giờ, thực đơn trên điện thoại khách và trên POS hiện giá gốc gạch ngang, giá khuyến mãi và nhãn tên khuyến mãi.
+4. Khi món được thêm vào giỏ, mức giảm được lưu vào dòng đơn; giỏ hàng, hóa đơn và phiếu thanh toán hiện số tiền giảm của từng dòng
+   và tổng khuyến mãi.
+5. Báo cáo doanh thu hiện mục "Khuyến mãi": số phần được giảm và tổng số tiền giảm của từng khuyến mãi.
+
+**c) Luồng sự kiện phụ:**
+
+- Hết khung giờ khi khách đang mở thực đơn: trang tự tải lại đúng lúc khuyến mãi kết thúc và giá trở về bình thường; món đã thêm vào
+  giỏ trước đó vẫn giữ giá khuyến mãi.
+- Xóa khuyến mãi đã từng được dùng trong hóa đơn: hệ thống tắt khuyến mãi thay vì xóa, để lịch sử dễ tra cứu.
+- Nhân viên không phải chủ chuỗi gửi yêu cầu tạo/sửa trực tiếp (không qua giao diện): hệ thống từ chối.
+
 ### 2.6. Use case tổng quát
 
 Từ các yêu cầu về chức năng của hệ thống, có thể mô hình hóa các chức năng của hệ thống bởi biểu đồ use case tổng quát sau:
@@ -796,6 +820,10 @@ entity "ORDER_ITEM" as OITEM {
   stationId : string <<FK>>
   nameSnapshot : string
   unitPriceSnapshot : int
+  promotionId : string <<FK>>
+  promotionNameSnapshot : string
+  unitDiscount : int
+  lineTotal : int
   status : enum
 }
 
@@ -845,6 +873,36 @@ entity "RECEIPT" as RECEIPT {
   sellerName : string
 }
 
+entity "PROMOTION" as PROMO {
+  * id : string <<PK>>
+  --
+  * tenantId : string <<FK>>
+  name : string
+  kind : enum
+  value : int
+  startDay : string
+  endDay : string
+  weekdays : int
+  startMinute : int
+  endMinute : int
+  isActive : boolean
+}
+
+entity "PROMOTION_ITEM" as PITEM {
+  * promotionId : string <<PK, FK>>
+  * menuItemId : string <<PK, FK>>
+}
+
+entity "PROMOTION_CATEGORY" as PCAT {
+  * promotionId : string <<PK, FK>>
+  * categoryId : string <<PK, FK>>
+}
+
+entity "PROMOTION_BRANCH" as PBRANCH {
+  * promotionId : string <<PK, FK>>
+  * branchId : string <<PK, FK>>
+}
+
 entity "CUSTOMER_DEVICE" as CDEVICE {
   * id : string <<PK>>
   --
@@ -888,6 +946,14 @@ PAYMENT ||--o| RECEIPT
 STAFF ||--o{ AUDIT
 TENANT ||--o{ CDEVICE
 CDEVICE |o--o{ ORDER_
+TENANT ||--o{ PROMO
+PROMO ||--o{ PITEM
+PROMO ||--o{ PCAT
+PROMO ||--o{ PBRANCH
+PROMO |o--o{ OITEM
+ITEM ||--o{ PITEM
+CATEGORY ||--o{ PCAT
+BRANCH ||--o{ PBRANCH
 @enduml
 ```
 
@@ -959,6 +1025,28 @@ không thay đổi. Thiết kế theo hướng "hỏi trước khi lưu" tham kh
 **Giới hạn.** Một "thiết bị" là một trình duyệt, không phải một người: khách dùng chế độ ẩn danh hoặc xóa cookie sẽ được xem là
 thiết bị mới, và một điện thoại gọi món cho cả bàn sẽ gắn toàn bộ đơn của bàn với một thiết bị. Dữ liệu này đủ cho gợi ý món theo
 thiết bị và món bán chạy, nhưng không dùng để đếm số khách.
+
+#### 2.9.10. Mối quan hệ PROMOTION – MENU_ITEM / MENU_CATEGORY / BRANCH – ORDER_ITEM
+
+Kiểu quan hệ: Một-nhiều (1:N) giữa `TENANT` và `PROMOTION`; Nhiều-nhiều (N:N) giữa `PROMOTION` và `MENU_ITEM`, `MENU_CATEGORY`,
+`BRANCH` (qua ba bảng trung gian); Không-hoặc-một – nhiều (0..1:N) giữa `PROMOTION` và `ORDER_ITEM`.
+Ý nghĩa: khuyến mãi là của **chuỗi**; áp dụng cho các món và/hoặc cả danh mục được chọn, tại các nhà hàng được chọn (không chọn nhà
+hàng nào = mọi nhà hàng, kể cả nhà hàng mở sau). Điều kiện thời gian gồm khoảng ngày, ngày trong tuần và khung giờ, tính theo giờ địa
+phương của từng nhà hàng.
+Thể hiện: Khóa ngoại `tenantId` trong `PROMOTION`; khóa chính ghép trong ba bảng trung gian; khóa ngoại `promotionId` (được phép
+rỗng) trong `ORDER_ITEM` với quy tắc `SET NULL` khi xóa.
+
+**Mức giảm được lưu vào từng dòng đơn tại thời điểm gọi món.** Khi món được thêm vào giỏ, hệ thống ghi lại khuyến mãi đang áp dụng,
+tên của khuyến mãi (`promotionNameSnapshot`) và số tiền giảm cho mỗi phần (`unitDiscount`); `unitPriceSnapshot` vẫn là giá gốc và
+`lineTotal = (unitPriceSnapshot − unitDiscount + tiền tùy chọn) × số lượng`. Nhờ đó hóa đơn, thanh toán, đóng ca và báo cáo — vốn cộng
+`lineTotal` — tự động đúng; sửa hoặc xóa khuyến mãi về sau không làm thay đổi hóa đơn đã gọi, và phiếu in lại vẫn cho kết quả như cũ.
+Hai phương án khác đã được cân nhắc và không chọn: tính khuyến mãi lúc thanh toán (khuyến mãi bị sửa giữa ngày làm hóa đơn đang mở
+thay đổi âm thầm, khách thấy một giá nhưng trả giá khác) và ghi đè giá đã giảm vào `unitPriceSnapshot` (mất dấu số tiền đã giảm, báo
+cáo không biết khuyến mãi mang lại bao nhiêu).
+
+**Quy tắc.** Không cộng dồn khuyến mãi — nếu nhiều khuyến mãi cùng khớp, chọn cái giảm nhiều nhất; chỉ giảm giá gốc của món, không
+giảm tiền tùy chọn; giá sau giảm không âm; khuyến mãi theo số tiền chỉ áp dụng ở nhà hàng cùng đơn vị tiền với thực đơn chuỗi. Giá
+được quyết định tại **một chỗ duy nhất** (cùng chỗ quyết định giá theo nhà hàng), dùng chung cho màn hình khách, POS và giỏ hàng.
 
 ### 2.10. Biểu đồ tuần tự
 

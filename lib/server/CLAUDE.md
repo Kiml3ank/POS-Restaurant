@@ -77,6 +77,18 @@
 - ส่วนลดพนักงาน: `ServiceSession` เก็บแค่ "ใครกิน" อัตราอ่านสดจาก `Branch.staffMealDiscountBp` แล้ว snapshot ลง `Payment`
   (`discountBp` + `staffCustomerId`) · ทุกตำแหน่งติดธงได้ แต่ AuditLog **ทั้งตอนติดและตอนปลด** · หนึ่งคนหนึ่งบิลที่เปิดอยู่
 
+## โปรโมชัน (2026-09-29 · spec `archive/report/2026-09-29-plan-promotions-design.md`)
+
+- **ราคาโปรตัดสินใน `menu-resolve.ts` ที่เดียว** (`promotion` + `promoPrice` ต่อเมนู คิด ณ `now` ตามเวลาร้าน) · `promotions.ts` แค่โหลดโปรของร้าน
+  (ไม่มีแถว `PromotionBranch` = ทุกร้าน) กับหา `nextPromotionChangeAt()` · กติกาบริสุทธิ์อยู่ `lib/promotion.ts` · นาฬิการ้าน `lib/branch-clock.ts`
+- **ส่วนลดล็อกบนบรรทัดตอนใส่ตะกร้า** (`promotionId` · `promotionNameSnapshot` · `unitDiscount`) · `unitPriceSnapshot` = ราคาก่อนลด ·
+  `lineTotalOf(..., unitDiscount)` **บังคับส่ง** · รวมบรรทัดเฉพาะเมื่อโปรตรงกันด้วย · แก้จำนวนไม่คิดโปรใหม่
+- ไม่ซ้อนโปร (ลดมากสุด · เสมอ = สร้างก่อน) · ลดเฉพาะราคาฐาน · ไม่ติดลบ · AMOUNT ใช้ได้เฉพาะร้านสกุลเดียวกับ `Tenant.menuCurrency`
+- `promotionTotal` ของบิล/ใบเสร็จเป็น **ข้อมูลแสดงผล** — subtotal หักไปแล้วในแต่ละ `lineTotal` **ห้ามส่งเข้า `calculateBill()` ซ้ำ** ·
+  มื้อพนักงานคิดบนยอดหลังโปร
+- หลังร้าน `promotion-admin.ts`: `canManagePromotions()` (OWNER) ตรวจเองทุกฟังก์ชัน · id ทุกตัวต้องเป็นของเชน · AuditLog `promotion.*` ·
+  เคยถูกใช้ = ปิดแทนลบ · ประกาศ `announceMenuChanged(staff, "chain")` หลัง commit
+
 ## ใบเสร็จ
 
 - `Receipt` แยกจาก `Payment` และ **snapshot ตัวตนผู้ขาย + ข้อความท้ายใบ** ห้าม join `Tenant`/`Branch` สดตอนพิมพ์ซ้ำ

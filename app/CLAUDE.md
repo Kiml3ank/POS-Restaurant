@@ -69,6 +69,13 @@
 - **ปุ่มใน `.ink-row` ต้องมีพื้นของตัวเอง** (`.btn` พื้นโปร่งใส) — มีกฎ `.ink-row > .btn-secondary` แล้ว ·
   **`audit:screens` ไม่จับปุ่มล้นหัวจอ 390px และไม่จับแถวที่ถูกตัดใน container ที่เลื่อนได้** — ดูภาพเสมอ
 
+## ราคาโปร (2026-09-29)
+
+- ราคาบนเมนูใช้ `components/price-tag.tsx` (~~ราคาเดิม~~ + ราคาโปร + ป้าย) · บรรทัดตะกร้า/บิล/ใบเสร็จใช้ `components/promo-line-note.tsx`
+  (อ่าน snapshot ของบรรทัด) · **ห้ามคิดส่วนลดบนจอ** — `basePrice` จาก `lib/server/menu.ts` เป็นราคาหลังโปรแล้ว (`listPrice` = ราคาก่อนลด)
+- จอเมนูลูกค้า + หน้าโต๊ะ/ซื้อกลับ POS มี `<RefreshAt at={nextPromotionChangeAt}>` — โหลดใหม่ตอนโปรเริ่ม/จบ (ไม่มี event ตอน 17:00)
+- ตัวเงินในบรรทัดเล็กต้อง `whitespace-nowrap` ("₫" เคยตกบรรทัดในตะกร้า POS)
+
 ## ภาษา / วันที่ / ฟอนต์
 
 - `intlLocale()` ใช้ได้เฉพาะวันที่ที่ render บน server รูปแบบที่มีชื่อเดือน (dd/mm/yyyy ใช้ `"en-GB"`) · client component ห้ามใช้ `Intl`
