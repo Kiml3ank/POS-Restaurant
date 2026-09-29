@@ -1,8 +1,10 @@
 import "server-only";
 
 import type { Prisma } from "@/lib/generated/prisma/client";
+import { pickPromotion } from "@/lib/promotion";
 import { prisma } from "@/lib/server/db";
 import { menuScopeFor, ownerOf, type MenuBranch, type MenuOwner } from "@/lib/server/menu-scope";
+import { livePromotionsAt, loadBranchPromotions, type LoadedPromotion } from "@/lib/server/promotions";
 
 /**
  * ด่านเดียวที่ตัดสิน "ร้านนี้ขายเมนูนี้ได้ไหม ราคาเท่าไหร่ ส่งครัวไหน" (spec เมนูกลางของเชน §4)
@@ -10,6 +12,9 @@ import { menuScopeFor, ownerOf, type MenuBranch, type MenuOwner } from "@/lib/se
  * ทุกทางที่อ่านเมนูผ่านที่นี่: หน้าลูกค้า · POS · ตะกร้า · หลังร้าน · หน้าเชน
  * — ที่เดียวที่อ่านค่าตั้งต่อร้าน · ที่เดียวที่เลือกราคา · ที่เดียวที่หาสถานีจากรหัส
  * ถ้ามีสองที่คิดราคา หน้าจอจะโชว์ราคาหนึ่งแต่ตะกร้าเก็บอีกราคา (บทเรียนเดียวกับ calculateBill())
+ *
+ * **ราคาโปรโมชันตัดสินที่นี่ด้วย** (spec โปรโมชัน 2026-09-29 §4.3): `promotion` + `promoPrice` ต่อเมนู
+ * คิด ณ `now` ตามเวลาของร้าน · ห้ามจอไหนคิดส่วนลดเอง
  */
 export type SellReason = "chain_stopped" | "not_offered" | "sold_out" | "no_price" | "no_station";
 
@@ -39,20 +44,27 @@ function itemInclude(branchId: string) {
 type ItemRow = Prisma.MenuItemGetPayload<{ include: ReturnType<typeof itemInclude> }>;
 type ModifierRow = ItemRow["modifierGroups"][number]["modifierGroup"]["modifiers"][number];
 
-type Context = { sameCurrency: boolean; stations: Map<string, string> };
+type Context = { sameCurrency: boolean; stations: Map<string, string>; promotions: LoadedPromotion[] };
 
-async function loadContext(branch: MenuBranch, db: Db): Promise<Context> {
-  const [tenant, stations] = await Promise.all([
+async function loadContext(branch: MenuBranch, db: Db, now: Date): Promise<Context> {
+  const [tenant, stations, branchRow, promotions] = await Promise.all([
     db.tenant.findUniqueOrThrow({ where: { id: branch.tenantId }, select: { menuCurrency: true } }),
     db.station.findMany({
       where: { branchId: branch.id, isActive: true },
       select: { id: true, code: true },
     }),
+    db.branch.findUniqueOrThrow({ where: { id: branch.id }, select: { timezone: true } }),
+    loadBranchPromotions(branch, db),
   ]);
+  const sameCurrency = tenant.menuCurrency === branch.currency;
 
   return {
-    sameCurrency: tenant.menuCurrency === branch.currency,
+    sameCurrency,
     stations: new Map(stations.map((station) => [station.code, station.id])),
+    // โปรจำนวนเงินอยู่ในสกุลของเชน — ร้านคนละสกุลใช้ไม่ได้ (กติกาเดียวกับราคาเชน · ไม่แปลงอัตราแลกเปลี่ยน)
+    promotions: livePromotionsAt(promotions, branchRow.timezone, now).filter(
+      (promotion) => promotion.kind === "PERCENT" || sameCurrency,
+    ),
   };
 }
 
@@ -147,6 +159,17 @@ function resolveItem(row: ItemRow, ctx: Context) {
   const priceSource: "chain" | "branch" | "own" =
     owner === "branch" ? "own" : setting?.price != null ? "branch" : "chain";
 
+  // โปร: เป้าเป็นเมนูรายตัวหรือทั้งหมวด · ลดเฉพาะราคาฐาน (ตัวเลือกไม่ลด) · ไม่มีราคา = ไม่มีโปร
+  const picked =
+    price === null
+      ? null
+      : pickPromotion(
+          ctx.promotions.filter(
+            (promotion) => promotion.itemIds.has(row.id) || promotion.categoryIds.has(row.categoryId),
+          ),
+          price,
+        );
+
   return {
     id: row.id,
     name: row.name,
@@ -164,6 +187,16 @@ function resolveItem(row: ItemRow, ctx: Context) {
     setting: setting ? { offered: setting.offered, soldOut: setting.soldOut, price: setting.price } : null,
     price,
     priceSource,
+    promotion: picked
+      ? {
+          id: picked.promotion.id,
+          name: picked.promotion.name,
+          translations: picked.promotion.translations,
+          unitDiscount: picked.unitDiscount,
+        }
+      : null,
+    /** ราคาที่คิดจริงเมื่อมีโปร (ราคา − ส่วนลดต่อชิ้น) · null = ไม่มีโปร ใช้ `price` */
+    promoPrice: picked && price !== null ? price - picked.unitDiscount : null,
     stationId,
     sellable: reasons.length === 0,
     reasons,
@@ -182,9 +215,9 @@ const ORDER = [
 ] satisfies Prisma.MenuItemOrderByWithRelationInput[];
 
 /** ทั้งเมนูของร้าน (รวมของที่ขายไม่ได้ — หลังร้านต้องเห็น · หน้าลูกค้ากรอง `sellable` เอง) */
-export async function resolveBranchMenu(branch: MenuBranch, db: Db = prisma) {
+export async function resolveBranchMenu(branch: MenuBranch, db: Db = prisma, now: Date = new Date()) {
   const [ctx, categories] = await Promise.all([
-    loadContext(branch, db),
+    loadContext(branch, db, now),
     db.menuCategory.findMany({
       where: menuScopeFor(branch),
       orderBy: ORDER,
@@ -208,9 +241,14 @@ export async function resolveBranchMenu(branch: MenuBranch, db: Db = prisma) {
 export type ResolvedCategory = Awaited<ReturnType<typeof resolveBranchMenu>>[number];
 
 /** เมนูรายการเดียว — null เมื่อร้านนี้มองไม่เห็นแถวนั้น (id ของร้านอื่น/เชนอื่น) */
-export async function resolveBranchMenuItem(branch: MenuBranch, menuItemId: string, db: Db = prisma) {
+export async function resolveBranchMenuItem(
+  branch: MenuBranch,
+  menuItemId: string,
+  db: Db = prisma,
+  now: Date = new Date(),
+) {
   const [ctx, row] = await Promise.all([
-    loadContext(branch, db),
+    loadContext(branch, db, now),
     db.menuItem.findFirst({
       where: { id: menuItemId, ...menuScopeFor(branch) },
       include: itemInclude(branch.id),

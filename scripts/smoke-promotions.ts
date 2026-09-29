@@ -7,6 +7,9 @@ import { lineTotalOf } from "@/lib/money";
 import { bpToPercentText, percentToBp } from "@/lib/percent";
 import { isPromotionLive, pickPromotion, promotionStatus, promotionUnitDiscount, type PromotionRule } from "@/lib/promotion";
 import { prisma } from "@/lib/server/db";
+import { getCustomerMenu, getCustomerMenuItem } from "@/lib/server/menu";
+import { resolveBranchMenuItem } from "@/lib/server/menu-resolve";
+import { nextPromotionChangeAt } from "@/lib/server/promotions";
 import { stopRealtime } from "@/lib/server/realtime";
 
 /**
@@ -106,6 +109,204 @@ function sectionA() {
   check("ราคา 0 = ไม่มีโปร", pickPromotion([rule()], 0) === null);
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// ข้อมูลทดสอบ: เชน smk-promo (VND) · ร้าน VN (โฮจิมินห์) · JP (โตเกียว · VND) · TH (THB) + เชนอื่นหนึ่งร้าน
+// ─────────────────────────────────────────────────────────────────────────────
+
+const SLUG = "smk-promo";
+const OTHER_SLUG = "smk-promo-other";
+
+async function cleanup() {
+  const tenants = await prisma.tenant.findMany({ where: { slug: { in: [SLUG, OTHER_SLUG] } }, select: { id: true } });
+  const tenantIds = tenants.map((tenant) => tenant.id);
+  const branchIds = (await prisma.branch.findMany({ where: { tenantId: { in: tenantIds } }, select: { id: true } })).map(
+    (branch) => branch.id,
+  );
+  // ลำดับตาม FK: ออร์เดอร์ → ใบเสร็จ → การรับเงิน → รอบ (scripts/CLAUDE.md)
+  await prisma.order.deleteMany({ where: { branchId: { in: branchIds } } });
+  await prisma.receipt.deleteMany({ where: { branchId: { in: branchIds } } });
+  await prisma.payment.deleteMany({ where: { branchId: { in: branchIds } } });
+  await prisma.serviceSession.deleteMany({ where: { branchId: { in: branchIds } } });
+  await prisma.auditLog.deleteMany({ where: { branchId: { in: branchIds } } });
+  await prisma.promotion.deleteMany({ where: { tenantId: { in: tenantIds } } });
+  await prisma.staffSession.deleteMany({ where: { branchId: { in: branchIds } } });
+  await prisma.staff.deleteMany({ where: { tenantId: { in: tenantIds } } });
+  await prisma.menuItem.deleteMany({ where: { tenantId: { in: tenantIds } } });
+  await prisma.modifierGroup.deleteMany({ where: { tenantId: { in: tenantIds } } });
+  await prisma.menuCategory.deleteMany({ where: { tenantId: { in: tenantIds } } });
+  await prisma.tenant.deleteMany({ where: { id: { in: tenantIds } } });
+}
+
+async function seedFixture() {
+  const tenant = await prisma.tenant.create({ data: { slug: SLUG, name: "Smoke promo", menuCurrency: "VND" } });
+  const other = await prisma.tenant.create({ data: { slug: OTHER_SLUG, name: "Other chain", menuCurrency: "VND" } });
+  const mk = (code: string, currency: "VND" | "THB", timezone: string, tenantId = tenant.id) =>
+    prisma.branch.create({
+      data: { tenantId, code, name: code, currency, timezone, stations: { create: { code: "HOT", name: "Hot" } } },
+    });
+  const vn = await mk("SMK-PROMO-VN", "VND", "Asia/Ho_Chi_Minh");
+  const jp = await mk("SMK-PROMO-JP", "VND", "Asia/Tokyo");
+  const th = await mk("SMK-PROMO-TH", "THB", "Asia/Ho_Chi_Minh");
+  const foreignBranch = await mk("SMK-PROMO-X", "VND", "Asia/Ho_Chi_Minh", other.id);
+  const drinks = await prisma.menuCategory.create({ data: { tenantId: tenant.id, name: "Drinks" } });
+  const food = await prisma.menuCategory.create({ data: { tenantId: tenant.id, name: "Food" } });
+  const topping = await prisma.modifierGroup.create({
+    data: {
+      tenantId: tenant.id,
+      name: "Topping",
+      maxSelect: 1,
+      modifiers: { create: { tenantId: tenant.id, name: "Pearl", priceDelta: 10_000 } },
+    },
+    include: { modifiers: true },
+  });
+  const tea = await prisma.menuItem.create({
+    data: {
+      tenantId: tenant.id,
+      categoryId: drinks.id,
+      name: "Tea",
+      basePrice: 29_000,
+      stationCode: "HOT",
+      modifierGroups: { create: { modifierGroupId: topping.id } },
+    },
+  });
+  const rice = await prisma.menuItem.create({
+    data: { tenantId: tenant.id, categoryId: food.id, name: "Rice", basePrice: 65_000, stationCode: "HOT" },
+  });
+  const bun = await prisma.menuItem.create({
+    data: { tenantId: tenant.id, categoryId: food.id, name: "Bun", basePrice: 5_000, stationCode: "HOT" },
+  });
+  const foreignCat = await prisma.menuCategory.create({ data: { tenantId: other.id, name: "X" } });
+  const foreignItem = await prisma.menuItem.create({
+    data: { tenantId: other.id, categoryId: foreignCat.id, name: "X", basePrice: 1_000 },
+  });
+  const point = await prisma.salePoint.create({
+    data: { branchId: vn.id, name: "T1", tableCode: `smk-promo-${Date.now()}` },
+  });
+
+  return { tenant, vn, jp, th, foreignBranch, drinks, food, tea, rice, bun, pearl: topping.modifiers[0], foreignItem, point };
+}
+
+type Fixture = Awaited<ReturnType<typeof seedFixture>>;
+
+type PromoOptions = Partial<{
+  name: string;
+  kind: "PERCENT" | "AMOUNT";
+  value: number;
+  startMinute: number | null;
+  endMinute: number | null;
+  itemIds: string[];
+  categoryIds: string[];
+  branchIds: string[];
+  isActive: boolean;
+}>;
+
+/** โปรทดสอบ — ค่าเริ่มต้น: −20% หมวด Drinks ทุกวัน 14:00–17:00 ทุกร้าน */
+async function promo(fx: Fixture, over: PromoOptions = {}) {
+  return prisma.promotion.create({
+    data: {
+      tenantId: fx.tenant.id,
+      name: over.name ?? "Happy hour",
+      kind: over.kind ?? "PERCENT",
+      value: over.value ?? 2_000,
+      startDay: "2026-01-01",
+      startMinute: over.startMinute === undefined ? 14 * 60 : over.startMinute,
+      endMinute: over.endMinute === undefined ? 17 * 60 : over.endMinute,
+      isActive: over.isActive ?? true,
+      items: { create: (over.itemIds ?? []).map((menuItemId) => ({ menuItemId })) },
+      categories: { create: (over.categoryIds ?? [fx.drinks.id]).map((categoryId) => ({ categoryId })) },
+      branches: { create: (over.branchIds ?? []).map((branchId) => ({ branchId })) },
+    },
+  });
+}
+
+async function offAll(fx: Fixture) {
+  await prisma.promotion.updateMany({ where: { tenantId: fx.tenant.id }, data: { isActive: false } });
+}
+
+async function sectionB(fx: Fixture) {
+  console.log("\n── B. resolver ───────────────────────────────────────────────────\n");
+  const T15 = at("2026-01-15", "15:00", "+07:00");
+  const T18 = at("2026-01-15", "18:00", "+07:00");
+  const T13 = at("2026-01-15", "13:00", "+07:00"); // = 15:00 ที่โตเกียว
+  const vnClockRef = { id: fx.vn.id, tenantId: fx.tenant.id, timezone: fx.vn.timezone };
+
+  const hh = await promo(fx);
+  const teaAt15 = await resolveBranchMenuItem(fx.vn, fx.tea.id, prisma, T15);
+  check("เป้าหมวด: Tea ได้โปร 15:00", teaAt15?.promotion?.id === hh.id && teaAt15.promoPrice === 23_200, `${teaAt15?.promoPrice}`);
+  check("ราคาเดิมยังอยู่ใน price", teaAt15?.price === 29_000);
+  check("unitDiscount = 5.800", teaAt15?.promotion?.unitDiscount === 5_800);
+  check("18:00 ไม่มีโปร", (await resolveBranchMenuItem(fx.vn, fx.tea.id, prisma, T18))?.promotion === null);
+  check("หมวดอื่นไม่ได้โปร", (await resolveBranchMenuItem(fx.vn, fx.rice.id, prisma, T15))?.promotion === null);
+  check("ตัวเลือกไม่ถูกลด (ราคา Pearl คงเดิม)", teaAt15?.groups[0].modifiers[0].price === 10_000);
+  check(
+    "ร้านโตเกียว: 15:00 HCM = 17:00 โตเกียว = หมดแล้ว",
+    (await resolveBranchMenuItem(fx.jp, fx.tea.id, prisma, T15))?.promotion === null,
+  );
+  check(
+    "ร้านโตเกียว: 13:00 HCM = 15:00 โตเกียว = ได้",
+    (await resolveBranchMenuItem(fx.jp, fx.tea.id, prisma, T13))?.promotion?.id === hh.id,
+  );
+  await prisma.menuItemBranchSetting.create({ data: { menuItemId: fx.tea.id, branchId: fx.th.id, price: 300 } });
+  const teaTh = await resolveBranchMenuItem(fx.th, fx.tea.id, prisma, T15);
+  check("PERCENT ใช้ได้ในร้านคนละสกุล (THB 300 → 240)", teaTh?.promotion?.id === hh.id && teaTh.promoPrice === 240);
+  await offAll(fx);
+
+  const onlyVn = await promo(fx, { name: "VN only", branchIds: [fx.vn.id] });
+  check("จำกัดร้าน: VN ได้", (await resolveBranchMenuItem(fx.vn, fx.tea.id, prisma, T15))?.promotion?.id === onlyVn.id);
+  check("จำกัดร้าน: JP ไม่ได้", (await resolveBranchMenuItem(fx.jp, fx.tea.id, prisma, T13))?.promotion === null);
+  await offAll(fx);
+
+  const amount = await promo(fx, { name: "−9.000", kind: "AMOUNT", value: 9_000, categoryIds: [], itemIds: [fx.bun.id, fx.rice.id] });
+  const bunAt15 = await resolveBranchMenuItem(fx.vn, fx.bun.id, prisma, T15);
+  check("AMOUNT มากกว่าราคา = ราคา 0 ไม่ติดลบ", bunAt15?.promoPrice === 0 && bunAt15.promotion?.unitDiscount === 5_000);
+  const riceVn = await resolveBranchMenuItem(fx.vn, fx.rice.id, prisma, T15);
+  check("เป้าเมนูรายตัว: Rice ได้ 9.000", riceVn?.promotion?.id === amount.id && riceVn.promoPrice === 56_000);
+  await prisma.menuItemBranchSetting.create({ data: { menuItemId: fx.rice.id, branchId: fx.th.id, price: 300 } });
+  const riceTh = await resolveBranchMenuItem(fx.th, fx.rice.id, prisma, T15);
+  check("AMOUNT ถูกตัดทิ้งในร้านคนละสกุล (THB)", riceTh?.price === 300 && riceTh.promotion === null);
+
+  const bigger = await promo(fx, { name: "−20% rice", itemIds: [fx.rice.id], categoryIds: [] });
+  check(
+    "สองโปรตรง = ลดมากสุด (20% = 13.000 > 9.000)",
+    (await resolveBranchMenuItem(fx.vn, fx.rice.id, prisma, T15))?.promotion?.id === bigger.id,
+  );
+  await offAll(fx);
+
+  await prisma.menuItemBranchSetting.create({ data: { menuItemId: fx.tea.id, branchId: fx.vn.id, soldOut: true } });
+  await promo(fx, { name: "sold out test" });
+  check("เมนูหมด = sellable false (หน้าลูกค้ากรองทิ้ง)", (await resolveBranchMenuItem(fx.vn, fx.tea.id, prisma, T15))?.sellable === false);
+  await prisma.menuItemBranchSetting.deleteMany({ where: { menuItemId: fx.tea.id, branchId: fx.vn.id } });
+
+  const next = await nextPromotionChangeAt(vnClockRef, T15);
+  check("เวลาเปลี่ยนถัดไปตอน 15:00 = 17:00 เวลาร้าน", next?.toISOString() === at("2026-01-15", "17:00", "+07:00").toISOString(), next?.toISOString());
+  const nextEvening = await nextPromotionChangeAt(vnClockRef, T18);
+  check(
+    "หลังโปรจบ = 14:00 วันถัดไป (ข้ามเที่ยงคืนที่ไม่มีอะไรเปลี่ยน)",
+    nextEvening?.toISOString() === at("2026-01-16", "14:00", "+07:00").toISOString(),
+    nextEvening?.toISOString(),
+  );
+  const allDay = await promo(fx, { name: "all day", startMinute: null, endMinute: null, categoryIds: [fx.food.id] });
+  check(
+    "โปรทั้งวันไม่ทำให้เที่ยงคืนเป็นจุดเปลี่ยน (18:00 → ยัง 14:00 พรุ่งนี้)",
+    (await nextPromotionChangeAt(vnClockRef, T18))?.toISOString() === at("2026-01-16", "14:00", "+07:00").toISOString(),
+  );
+  await prisma.promotion.delete({ where: { id: allDay.id } });
+  await offAll(fx);
+  check("ไม่มีโปรเปิด = null", (await nextPromotionChangeAt(vnClockRef, T15)) === null);
+
+  // menu.ts: basePrice = ราคาที่คิดจริง · listPrice = ราคาก่อนลด · ชื่อโปรตามภาษา
+  const shown = await promo(fx, { name: "Giờ vàng", startMinute: null, endMinute: null });
+  await prisma.promotion.update({ where: { id: shown.id }, data: { translations: { en: { name: "Happy hour" } } } });
+  const teaVi = await getCustomerMenuItem(fx.vn, fx.tea.id, "vi");
+  check("เมนูลูกค้า: basePrice = ราคาหลังโปร", teaVi?.basePrice === 23_200);
+  check("เมนูลูกค้า: listPrice = ราคาก่อนลด", teaVi?.listPrice === 29_000);
+  check("เมนูลูกค้า: ชื่อโปร vi", teaVi?.promotionName === "Giờ vàng");
+  check("เมนูลูกค้า: ชื่อโปร en", (await getCustomerMenuItem(fx.vn, fx.tea.id, "en"))?.promotionName === "Happy hour");
+  const riceRow = (await getCustomerMenu(fx.vn, "vi")).flatMap((c) => c.items).find((i) => i.id === fx.rice.id);
+  check("เมนูลูกค้า: ไม่มีโปร = listPrice null", riceRow?.listPrice === null && riceRow.basePrice === 65_000);
+  await offAll(fx);
+}
+
 async function main() {
   console.log("\n── 0. สูตรพื้นฐาน ────────────────────────────────────────────────\n");
   check("lineTotalOf หักส่วนลดต่อชิ้นก่อนคูณจำนวน", lineTotalOf(29_000, 10_000, 2, 5_800) === 66_400);
@@ -128,6 +329,15 @@ async function main() {
   );
 
   sectionA();
+
+  await cleanup();
+  const fx = await seedFixture();
+
+  try {
+    await sectionB(fx);
+  } finally {
+    await cleanup();
+  }
 }
 
 main()

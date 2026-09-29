@@ -20,6 +20,7 @@ import type { MenuBranch } from "@/lib/server/menu-scope";
  *
  * **รูปผลลัพธ์คงเดิม** (`basePrice` · `modifierGroups[].modifierGroup.modifiers[].priceDelta`)
  * แต่ค่าเป็น "ราคาที่ร้านนี้คิดจริง" แล้ว — หน้าจอที่ใช้อยู่จึงไม่ต้องรู้เรื่องราคาของเชน/ของร้าน
+ * · มีโปร (2026-09-29): `basePrice` = ราคาหลังโปร · `listPrice` = ราคาก่อนลด (null = ไม่มีโปร) · `promotionName` ตามภาษา
  */
 
 export type CustomerMenu = Awaited<ReturnType<typeof getCustomerMenu>>;
@@ -45,8 +46,12 @@ export async function getCustomerMenu(branch: MenuBranch, locale?: Locale) {
           name: localizedMenuText(item.name, item.translations, locale),
           description: localizedMenuText(item.description, item.translations, locale, "description"),
           imageUrl: item.imageUrl,
-          // sellable ⇒ มีราคา (ไม่มีราคา = เหตุผล no_price)
-          basePrice: item.price!,
+          // sellable ⇒ มีราคา (ไม่มีราคา = เหตุผล no_price) · ราคาที่คิดจริงหลังโปร — จอเดิมที่อ่าน basePrice ได้ราคาถูกเอง
+          basePrice: item.promoPrice ?? item.price!,
+          listPrice: item.promotion ? item.price! : null,
+          promotionName: item.promotion
+            ? localizedMenuText(item.promotion.name, item.promotion.translations, locale)
+            : null,
           hasOptions: item.groups.length > 0,
         })),
     }))
@@ -71,7 +76,9 @@ export async function getCustomerMenuItem(branch: MenuBranch, menuItemId: string
     name: localizedMenuText(item.name, item.translations, locale),
     description: localizedMenuText(item.description, item.translations, locale, "description"),
     imageUrl: item.imageUrl,
-    basePrice: item.price!,
+    basePrice: item.promoPrice ?? item.price!,
+    listPrice: item.promotion ? item.price! : null,
+    promotionName: item.promotion ? localizedMenuText(item.promotion.name, item.promotion.translations, locale) : null,
     category: { id: item.categoryId, name: localizedMenuText(item.categoryName, item.categoryTranslations, locale) },
     modifierGroups: item.groups.map((group) => ({
       modifierGroupId: group.id,
