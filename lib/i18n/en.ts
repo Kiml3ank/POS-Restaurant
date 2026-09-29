@@ -176,6 +176,7 @@ export const en: Dictionary = {
   "error.promo_name_required": "Enter a promotion name (up to 80 characters)",
   "error.promo_value_invalid": "Invalid discount (1–100% or an amount above 0)",
   "error.promo_target_required": "Choose at least one category or dish",
+  "error.promo_branches_required": "Choose at least one restaurant, or tick \"All restaurants\"",
   "error.promo_weekdays_required": "Choose at least one day of the week",
   "error.promo_dates_invalid": "Invalid dates (the end date cannot be before the start date)",
   "error.promo_time_invalid": "Enter both a start and an end time with the end after the start — or leave both empty",

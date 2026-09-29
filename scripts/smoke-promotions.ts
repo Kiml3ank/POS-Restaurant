@@ -456,6 +456,7 @@ async function sectionD(fx: Fixture, usedPromotionId: string) {
     endMinute: 1020,
     menuItemIds: [],
     categoryIds: [fx.drinks.id],
+    allBranches: true,
     branchIds: [],
     ...over,
   });
@@ -487,9 +488,17 @@ async function sectionD(fx: Fixture, usedPromotionId: string) {
   await bad({ startMinute: 840, endMinute: null }, "error.promo_time_invalid", "มีเวลาเดียว");
   await bad({ startMinute: Number.NaN, endMinute: 900 }, "error.promo_time_invalid", "เวลาอ่านไม่ออก (NaN)");
   await bad({ menuItemIds: [fx.foreignItem.id] }, "error.promo_target_not_found", "เมนูของเชนอื่น");
-  await bad({ branchIds: [fx.foreignBranch.id] }, "error.promo_target_not_found", "ร้านของเชนอื่น");
+  await bad({ allBranches: false, branchIds: [fx.foreignBranch.id] }, "error.promo_target_not_found", "ร้านของเชนอื่น");
+  // รีวิว (Important 1): ปิด "ทุกร้าน" แต่ไม่เลือกร้านเลย ต้องไม่กลายเป็นโปรทั้งเชนเงียบ ๆ
+  await bad({ allBranches: false, branchIds: [] }, "error.promo_branches_required", "ไม่ใช่ทุกร้านแต่ไม่เลือกร้าน = ปฏิเสธ");
+  const allWithList = await createPromotion(fx.owner, input({ allBranches: true, branchIds: [fx.vn.id] }));
+  check(
+    "ทุกร้าน = ไม่เก็บรายการร้าน (ไม่สนรายการที่ติดมา)",
+    allWithList.ok && (await prisma.promotionBranch.count({ where: { promotionId: allWithList.id } })) === 0,
+  );
+  if (allWithList.ok) await prisma.promotion.delete({ where: { id: allWithList.id } });
 
-  const updated = await updatePromotion(fx.owner, id, input({ value: 3_000, branchIds: [fx.vn.id] }));
+  const updated = await updatePromotion(fx.owner, id, input({ value: 3_000, allBranches: false, branchIds: [fx.vn.id] }));
   const log = await prisma.auditLog.findFirst({ where: { action: "promotion.update", entityId: id } });
   const meta = log?.metadata as { before?: { value?: number }; after?: { value?: number } } | null;
   check("แก้ได้ + AuditLog มีค่าก่อน/หลัง", updated.ok && meta?.before?.value === 2_000 && meta.after?.value === 3_000);
@@ -499,6 +508,16 @@ async function sectionD(fx: Fixture, usedPromotionId: string) {
       (await prisma.promotionCategory.count({ where: { promotionId: id } })) === 1,
   );
   check("ผู้จัดการแก้ไม่ได้", !(await updatePromotion(fx.manager, id, input())).ok);
+  // รีวิว (Important 1): ร้านที่ถูกปิดใช้งานทีหลังต้องคงอยู่ในโปรเมื่อแก้ ไม่ใช่ทำให้โปรขยายเป็นทั้งเชน
+  await prisma.branch.update({ where: { id: fx.vn.id }, data: { isActive: false } });
+  const keepInactive = await updatePromotion(fx.owner, id, input({ value: 3_000, allBranches: false, branchIds: [fx.vn.id] }));
+  check(
+    "แก้โปรที่ผูกร้านที่ปิดแล้ว = ยังผูกร้านนั้น",
+    keepInactive.ok &&
+      (await prisma.promotionBranch.findMany({ where: { promotionId: id } })).map((row) => row.branchId).join() === fx.vn.id,
+    keepInactive.ok ? "" : keepInactive.errorKey,
+  );
+  await prisma.branch.update({ where: { id: fx.vn.id }, data: { isActive: true } });
   const otherTenantPromo = await prisma.promotion.create({
     data: { tenantId: fx.foreignBranch.tenantId, name: "x", kind: "PERCENT", value: 1_000, startDay: "2026-01-01" },
   });

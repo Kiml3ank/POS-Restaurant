@@ -185,6 +185,7 @@ export const vi = {
   "error.promo_name_required": "Nhập tên khuyến mãi (tối đa 80 ký tự)",
   "error.promo_value_invalid": "Mức giảm không hợp lệ (1–100% hoặc số tiền lớn hơn 0)",
   "error.promo_target_required": "Chọn ít nhất một danh mục hoặc một món",
+  "error.promo_branches_required": "Chọn ít nhất một nhà hàng, hoặc chọn \"Tất cả nhà hàng\"",
   "error.promo_weekdays_required": "Chọn ít nhất một ngày trong tuần",
   "error.promo_dates_invalid": "Ngày không hợp lệ (ngày kết thúc không được trước ngày bắt đầu)",
   "error.promo_time_invalid": "Nhập đủ giờ bắt đầu và kết thúc, giờ kết thúc sau giờ bắt đầu — hoặc để trống cả hai",

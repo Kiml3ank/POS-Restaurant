@@ -33,6 +33,11 @@ export type PromotionInput = {
   endMinute: number | null;
   menuItemIds: string[];
   categoryIds: string[];
+  /**
+   * ขอบเขตร้านแบบชัดเจน (รีวิว 2026-09-29) — true = ทุกร้านในเชน (ไม่สนรายการ) · false = เฉพาะ `branchIds` ซึ่งห้ามว่าง
+   * เดิมใช้ "รายการว่าง = ทุกร้าน" อย่างเดียว → ปิด "ทุกร้าน" แล้วไม่ติ๊กร้านไหน = โปรทั้งเชนแบบเงียบ ๆ
+   */
+  allBranches: boolean;
   branchIds: string[];
 };
 
@@ -83,6 +88,10 @@ function invalidReason(input: PromotionInput): MessageKey | null {
     return "error.promo_target_required";
   }
 
+  if (!input.allBranches && input.branchIds.length === 0) {
+    return "error.promo_branches_required";
+  }
+
   if (!Number.isInteger(input.weekdays) || input.weekdays <= 0 || input.weekdays > 127) {
     return "error.promo_weekdays_required";
   }
@@ -110,18 +119,24 @@ function invalidReason(input: PromotionInput): MessageKey | null {
 
 const unique = (ids: string[]) => [...new Set(ids)];
 
-/** id ทุกตัวต้องเป็นของเชนนี้ (เมนู/หมวดของเชนหรือของร้านในเชน · ร้านที่เปิดอยู่) */
+/** ร้านที่จะเก็บจริง — ทุกร้าน = ไม่เก็บรายการ (ไม่มีแถว PromotionBranch = ทุกร้าน) */
+const branchIdsOf = (input: PromotionInput) => (input.allBranches ? [] : unique(input.branchIds));
+
+/**
+ * id ทุกตัวต้องเป็นของเชนนี้ (เมนู/หมวดของเชนหรือของร้านในเชน · ร้านในเชน)
+ * ร้านที่ปิดใช้งานแล้วยังรับได้ — แก้โปรที่เคยผูกร้านนั้นต้องไม่ถูกบังคับให้ทิ้งร้าน (ทิ้งแล้วโปรอาจกลายเป็นทั้งเชน)
+ */
 async function targetsBelongToChain(tenantId: string, input: PromotionInput): Promise<boolean> {
   const [items, categories, branches] = await Promise.all([
     prisma.menuItem.count({ where: { id: { in: unique(input.menuItemIds) }, tenantId } }),
     prisma.menuCategory.count({ where: { id: { in: unique(input.categoryIds) }, tenantId } }),
-    prisma.branch.count({ where: { id: { in: unique(input.branchIds) }, tenantId, isActive: true } }),
+    prisma.branch.count({ where: { id: { in: branchIdsOf(input) }, tenantId } }),
   ]);
 
   return (
     items === unique(input.menuItemIds).length &&
     categories === unique(input.categoryIds).length &&
-    branches === unique(input.branchIds).length
+    branches === branchIdsOf(input).length
   );
 }
 
@@ -163,12 +178,12 @@ function linkData(input: PromotionInput) {
   return {
     items: { create: unique(input.menuItemIds).map((menuItemId) => ({ menuItemId })) },
     categories: { create: unique(input.categoryIds).map((categoryId) => ({ categoryId })) },
-    branches: { create: unique(input.branchIds).map((branchId) => ({ branchId })) },
+    branches: { create: branchIdsOf(input).map((branchId) => ({ branchId })) },
   };
 }
 
 /** ค่าที่ลง AuditLog — ไม่ใช่ทั้งแถว (metadata ต้องเป็น Json ธรรมดา) */
-function auditSnapshot(input: Omit<PromotionInput, "nameEn">) {
+function auditSnapshot(input: Omit<PromotionInput, "nameEn" | "allBranches"> & { allBranches?: boolean }) {
   return {
     name: input.name.trim(),
     kind: input.kind,
@@ -180,7 +195,7 @@ function auditSnapshot(input: Omit<PromotionInput, "nameEn">) {
     endMinute: input.endMinute,
     menuItemIds: input.menuItemIds,
     categoryIds: input.categoryIds,
-    branchIds: input.branchIds,
+    branchIds: input.allBranches === false || input.allBranches === undefined ? input.branchIds : [],
   };
 }
 
@@ -336,6 +351,7 @@ export async function getPromotionForEdit(staff: CurrentStaff, id: string) {
     isActive: row.isActive,
     menuItemIds: row.items.map((item) => item.menuItemId),
     categoryIds: row.categories.map((category) => category.categoryId),
+    allBranches: row.branches.length === 0,
     branchIds: row.branches.map((branch) => branch.branchId),
   };
 }

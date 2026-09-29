@@ -81,6 +81,8 @@ export function PromotionForm({
   const [kind, setKind] = useState<"PERCENT" | "AMOUNT">(promotion?.kind ?? "PERCENT");
   const [allBranches, setAllBranches] = useState((promotion?.branchIds.length ?? 0) === 0);
   const weekdays = promotion?.weekdays ?? ALL_WEEKDAYS;
+  // ร้านที่ผูกไว้แต่ปิดใช้งานแล้ว (ไม่อยู่ในรายการให้ติ๊ก) — ส่งกลับไปเงียบ ๆ ไม่งั้นบันทึกแล้วโปรหลุดจากร้านนั้น (รีวิว 2026-09-29)
+  const keptBranchIds = (promotion?.branchIds ?? []).filter((id) => !options.branches.some((branch) => branch.id === id));
   const valueDefault = promotion
     ? promotion.kind === "PERCENT"
       ? bpToPercentText(promotion.value)
@@ -180,6 +182,9 @@ export function PromotionForm({
           </label>
           {allBranches ? null : (
             <div className="flex flex-wrap gap-2">
+              {keptBranchIds.map((id) => (
+                <input key={id} type="hidden" name="branchIds" value={id} />
+              ))}
               {options.branches.map((branch) => (
                 <Chip
                   key={branch.id}

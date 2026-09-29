@@ -4,6 +4,7 @@ import { LiveRefresh } from "@/components/live-refresh";
 import { PriceTag } from "@/components/price-tag";
 import { PromoLineNote } from "@/components/promo-line-note";
 import { RefreshAt } from "@/components/refresh-at";
+import { refreshDelay } from "@/lib/refresh-delay";
 import type { Currency } from "@/lib/generated/prisma/enums";
 import { formatMoney } from "@/lib/money";
 import { dailyOrderNumber } from "@/lib/order-number";
@@ -155,7 +156,7 @@ export async function SalePointScreen({
             <div className="hidden sm:block">
               <LiveRefresh src="/api/realtime?screen=pos" className="text-[var(--color-accent-700)]" />
             </div>
-            <RefreshAt at={nextPromotionChange?.toISOString() ?? null} />
+            <RefreshAt delayMs={refreshDelay(nextPromotionChange)} />
 
             {session ? (
               <>

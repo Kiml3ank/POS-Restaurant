@@ -6,6 +6,7 @@ import { LiveRefresh } from "@/components/live-refresh";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { PriceTag } from "@/components/price-tag";
 import { RefreshAt } from "@/components/refresh-at";
+import { refreshDelay } from "@/lib/refresh-delay";
 import { getCart } from "@/lib/server/cart";
 import { currentGuestDeviceId, getGuestConsent } from "@/lib/server/guest-device";
 import { getT } from "@/lib/server/locale";
@@ -127,7 +128,7 @@ export default async function CustomerMenuPage({
           ต่างจากจอครัวที่ไฟ "สดอยู่" คือข้อมูลสำคัญของคนทำงาน
         */}
         <LiveRefresh src={`/api/realtime?table=${tableCode}`} className="sr-only" />
-        <RefreshAt at={nextPromotionChange?.toISOString() ?? null} />
+        <RefreshAt delayMs={refreshDelay(nextPromotionChange)} />
 
         {/*
           พนักงานย้าย/รวมโต๊ะให้แล้ว — ต้องบอกตรง ๆ ว่าของที่สั่งต่อจากนี้เข้าบิลไหน

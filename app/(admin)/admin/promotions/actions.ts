@@ -63,6 +63,7 @@ async function inputFromForm(formData: FormData, tenantId: string): Promise<Prom
     endMinute: minuteFromTime(String(formData.get("endTime") ?? "")),
     menuItemIds: formData.getAll("menuItemIds").map(String),
     categoryIds: formData.getAll("categoryIds").map(String),
+    allBranches,
     branchIds: allBranches ? [] : formData.getAll("branchIds").map(String),
   };
 }
