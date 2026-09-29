@@ -122,6 +122,157 @@ const MODIFIER_GROUPS = [
   },
 ];
 
+/**
+ * ชื่อ/คำอธิบายภาษาอังกฤษของเมนู dev (2026-09-28 · ผู้ใช้กด EN บนมือถือแล้วชื่อเมนูยังเป็นเวียดนาม — คอลัมน์ `translations` ว่างทุกแถว)
+ * ผูกด้วย id · ชื่อหลัก (`name`) ยังเป็นเวียดนามและเป็นค่าที่ snapshot ลงบิล/ตั๋วครัว · จออ่านผ่าน `localizedMenuText()` เท่านั้น
+ * id ที่ไม่มีในนี้ = ไม่มีคำแปล (จอใช้ชื่อหลัก)
+ */
+const MENU_EN: Record<string, { name: string; description?: string }> = {
+  "seed-cat-rice": { name: "Main dishes" },
+  "seed-cat-soup": { name: "Phở & noodle soups" },
+  "seed-cat-appetizer": { name: "Starters" },
+  "seed-cat-drink": { name: "Drinks" },
+  "seed-cat-dessert": { name: "Desserts" },
+
+  "seed-mg-spice": { name: "Spice level" },
+  "seed-mg-size": { name: "Size" },
+  "seed-mg-sweetness": { name: "Sweetness" },
+  "seed-mg-topping": { name: "Extra toppings" },
+  "seed-mg-dessert-topping": { name: "Dessert toppings" },
+
+  "seed-mod-spice-none": { name: "Not spicy" },
+  "seed-mod-spice-mild": { name: "Mild" },
+  "seed-mod-spice-medium": { name: "Medium" },
+  "seed-mod-spice-hot": { name: "Hot" },
+  "seed-mod-size-regular": { name: "Regular" },
+  "seed-mod-size-large": { name: "Large" },
+  "seed-mod-sweet-0": { name: "No sugar" },
+  "seed-mod-sweet-50": { name: "Less sweet" },
+  "seed-mod-sweet-100": { name: "Normal sweet" },
+  "seed-mod-sweet-150": { name: "Extra sweet" },
+  "seed-mod-top-egg": { name: "Fried egg" },
+  "seed-mod-top-rice": { name: "Extra rice" },
+  "seed-mod-top-nomeat": { name: "No meat" },
+  "seed-mod-top-cheese": { name: "Cheese" },
+  "seed-mod-top-chicken": { name: "Extra chicken" },
+  "seed-mod-top-shrimp": { name: "Extra shrimp" },
+  "seed-mod-dtop-whipped": { name: "Whipped cream" },
+  "seed-mod-dtop-chocolate": { name: "Chocolate sauce" },
+  "seed-mod-dtop-condensed": { name: "Condensed milk" },
+  "seed-mod-dtop-banana": { name: "Banana" },
+  "seed-mod-dtop-icecream": { name: "Ice cream scoop" },
+
+  "seed-item-krapao": {
+    name: "Broken rice with grilled pork chop",
+    description: "Charcoal-grilled pork chop with broken rice, pickles and dipping fish sauce.",
+  },
+  "seed-item-fried-rice": {
+    name: "Seafood fried rice",
+    description: "Fried rice with shrimp, squid and egg, topped with crispy shallots.",
+  },
+  "seed-item-chicken-fried-rice": {
+    name: "Hội An chicken rice",
+    description: "Rice cooked in chicken broth, with shredded chicken, Vietnamese coriander and onion.",
+  },
+  "seed-item-garlic-pork-rice": {
+    name: "Caramelised pork & egg with rice",
+    description: "Pork belly braised in coconut water with duck eggs, served with pickled mustard greens.",
+  },
+  "seed-item-thai-omelette-rice": {
+    name: "Egg fried rice",
+    description: "Simple egg fried rice, fluffy and fragrant.",
+  },
+  "seed-item-chicken-cashew": {
+    name: "Lemongrass chilli chicken",
+    description: "Wok-fried chicken with lemongrass and chilli, served with steamed rice.",
+  },
+  "seed-item-pad-thai-shrimp": {
+    name: "Seafood stir-fried noodles",
+    description: "Crispy egg noodles with shrimp, squid and greens.",
+  },
+  "seed-item-chicken-basil-fried-rice": {
+    name: "Yangzhou fried rice",
+    description: "Fried rice with Chinese sausage, shrimp, green peas and egg.",
+  },
+  "seed-item-tomyum": {
+    name: "Rare beef phở",
+    description: "Soft rice noodles and rare beef in a bone broth simmered for eight hours.",
+  },
+  "seed-item-clear-tomyum": {
+    name: "Chicken phở",
+    description: "Shredded free-range chicken in a clear, light broth.",
+  },
+  "seed-item-tom-kha-gai": {
+    name: "Huế spicy beef noodle soup",
+    description: "Thick rice noodles, pork hock and beef in a rich lemongrass-chilli broth.",
+  },
+  "seed-item-green-curry-chicken": {
+    name: "Hanoi grilled pork with noodles",
+    description: "Charcoal-grilled pork patties, fresh vermicelli, herbs and sweet-sour dipping sauce.",
+  },
+  "seed-item-red-curry-chicken": {
+    name: "Chicken curry",
+    description: "Chicken curry with coconut milk and sweet potato, served with bread.",
+  },
+  "seed-item-fried-spring-rolls": {
+    name: "Fried spring rolls",
+    description: "Crispy rolls filled with pork, glass noodles and wood-ear mushroom.",
+  },
+  "seed-item-chicken-wings": {
+    name: "Fish sauce chicken wings",
+    description: "Crispy fried wings glazed with garlic fish sauce.",
+  },
+  "seed-item-fried-tofu": {
+    name: "Fresh shrimp & pork rolls",
+    description: "Rice paper rolls with shrimp, pork, vermicelli and herbs, with peanut dipping sauce.",
+  },
+  "seed-item-shrimp-cakes": {
+    name: "Shrimp paste on sugarcane",
+    description: "Grilled shrimp paste wrapped around sugarcane sticks.",
+  },
+  "seed-item-french-fries": { name: "French fries", description: "Crispy fries with a sprinkle of salt." },
+  "seed-item-thai-tea": {
+    name: "Iced milk coffee",
+    description: "Phin-dripped coffee with condensed milk, poured over ice.",
+  },
+  "seed-item-water": { name: "Mineral water" },
+  "seed-item-thai-green-tea": {
+    name: "Peach, orange & lemongrass tea",
+    description: "Cold-brewed black tea with peach slices, fresh orange and lemongrass.",
+  },
+  "seed-item-iced-coffee": { name: "Iced black coffee", description: "Pure phin-dripped coffee, strong and aromatic." },
+  "seed-item-lemon-tea": { name: "Lime tea", description: "Green tea with fresh lime, served chilled." },
+  "seed-item-lime-soda": { name: "Lime soda", description: "Fresh lime soda with mint leaves." },
+  "seed-item-coke": { name: "Coca-Cola" },
+  "seed-item-orange-juice": { name: "Fresh orange juice", description: "Oranges squeezed fresh every day." },
+  "seed-item-bingsu": {
+    name: "Three-colour sweet soup",
+    description: "Mung bean, red bean, pandan jelly and coconut milk over shaved ice.",
+  },
+  "seed-item-mango-sticky-rice": {
+    name: "Almond milk jelly dessert",
+    description: "Almond milk jelly with longan and lychee in light syrup.",
+  },
+  "seed-item-coconut-ice-cream": {
+    name: "Coconut ice cream",
+    description: "Chilled coconut ice cream served in a whole coconut.",
+  },
+  "seed-item-thai-tea-toast": {
+    name: "Crème caramel",
+    description: "Egg and milk flan with caramel and a touch of coffee.",
+  },
+  "seed-item-banana-roti": {
+    name: "Grilled banana with coconut milk",
+    description: "Grilled banana topped with coconut milk and roasted peanuts.",
+  },
+};
+
+/** ค่าที่เขียนลงคอลัมน์ `translations` — รูปเดียวกับ `buildMenuTranslations()` ใน `lib/menu-i18n.ts` */
+function menuEn(id: string) {
+  const en = MENU_EN[id];
+  return en ? { en } : undefined;
+}
+
 const MENU_ITEMS = [
   // ── Món chính ────────────────────────────────────────────────────────────
   {
@@ -604,9 +755,9 @@ async function main() {
   for (const category of CATEGORIES) {
     await prisma.menuCategory.upsert({
       where: { id: category.id },
-      update: { name: category.name, sortOrder: category.sortOrder, branchId: null },
+      update: { name: category.name, sortOrder: category.sortOrder, branchId: null, translations: menuEn(category.id) },
       // เมนูทั้งหมดเป็นของเชน (branchId: null) — ทุกร้านในเชนใช้ร่วมกัน (spec เมนูกลางของเชน)
-      create: { ...category, tenantId: tenant.id, branchId: null },
+      create: { ...category, tenantId: tenant.id, branchId: null, translations: menuEn(category.id) },
     });
   }
 
@@ -615,20 +766,27 @@ async function main() {
 
     await prisma.modifierGroup.upsert({
       where: { id: groupData.id },
-      update: { ...groupData, branchId: null },
-      create: { ...groupData, tenantId: tenant.id, branchId: null },
+      update: { ...groupData, branchId: null, translations: menuEn(groupData.id) },
+      create: { ...groupData, tenantId: tenant.id, branchId: null, translations: menuEn(groupData.id) },
     });
 
     for (const [index, modifier] of modifiers.entries()) {
       await prisma.modifier.upsert({
         where: { id: modifier.id },
-        update: { name: modifier.name, priceDelta: modifier.priceDelta, sortOrder: index, branchId: null },
+        update: {
+          name: modifier.name,
+          priceDelta: modifier.priceDelta,
+          sortOrder: index,
+          branchId: null,
+          translations: menuEn(modifier.id),
+        },
         create: {
           ...modifier,
           sortOrder: index,
           tenantId: tenant.id,
           branchId: null,
           modifierGroupId: groupData.id,
+          translations: menuEn(modifier.id),
         },
       });
     }
@@ -647,8 +805,9 @@ async function main() {
         categoryId: itemData.categoryId,
         stationCode: itemData.stationCode,
         branchId: null,
+        translations: menuEn(itemData.id),
       },
-      create: { ...itemData, tenantId: tenant.id, branchId: null },
+      create: { ...itemData, tenantId: tenant.id, branchId: null, translations: menuEn(itemData.id) },
     });
 
     for (const [index, modifierGroupId] of groupIds.entries()) {

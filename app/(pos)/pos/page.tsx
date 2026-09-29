@@ -44,9 +44,8 @@ export default async function PosTableMapPage() {
     getOpenShift(staff.branchId),
   ]);
   const takeawayReady = takeawayQueue.filter((entry) => entry.readyItems > 0).length;
-  const openTables = tables.filter((table) => table.session !== null);
-  const totalOnFloor = openTables.reduce((sum, table) => sum + table.runningTotal, 0);
   const needAttention = tables.filter((table) => table.readyItems > 0).length;
+  const billRequests = tables.filter((table) => table.billRequestedAt !== null).length;
 
   return (
     <main className="flex min-h-0 flex-1 flex-col gap-5 overflow-auto p-4 lg:gap-6 lg:p-8">
@@ -54,29 +53,21 @@ export default async function PosTableMapPage() {
         <div className="flex flex-col gap-2">
           <p className="kicker kicker-accent">
             {needAttention > 0 ? tc("pos.map.waiting", needAttention) : t("pos.map.nothingWaiting")}
+            {billRequests > 0 ? ` · ${tc("pos.map.billRequests", billRequests)}` : ""}
           </p>
           {/* หัวเรื่องย่อลงบนจอแคบ เพราะ 40px กินความสูงไปหนึ่งแถวโต๊ะเต็ม ๆ */}
           <h1 className="display text-[28px] lg:text-[40px]">{t("pos.map.title")}</h1>
         </div>
 
-        <div className="flex flex-wrap items-end gap-4 lg:gap-8">
+        <div className="flex items-end">
           {/*
             ผังโต๊ะรับ event เดียวกับจอครัว (บทที่ 8) — โต๊ะที่ลูกค้าเพิ่งสแกน QR เปิดเอง
             และตัวเลข "พร้อมเสิร์ฟ" ที่ครัวเพิ่งกด จะขึ้นเองโดยพนักงานไม่ต้องกดโหลดใหม่
             ซึ่งเป็นเหตุผลทั้งหมดที่หน้านี้มีอยู่: พนักงานเดินผ่านแล้วเหลือบมอง ไม่ได้มายืนกด
           */}
+          {/* สถิติ "โต๊ะเปิด/ยอดบนโต๊ะ" ตัดออก (งาน UI ชิ้นที่ 2) — การ์ดบอกยอดรายโต๊ะอยู่แล้ว
+              ยอดรวมทั้งร้านเป็นเรื่องของหลังร้าน ไม่ใช่ของพนักงานเสิร์ฟ */}
           <LiveRefresh src="/api/realtime?screen=pos" className="text-[var(--color-accent-700)]" />
-
-          <div className="flex flex-col gap-1">
-            <span className="kicker">{t("pos.map.open")}</span>
-            <span className="display text-[22px]">
-              {t("pos.map.openCount", { open: openTables.length, total: tables.length })}
-            </span>
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="kicker">{t("pos.map.totalOnTables")}</span>
-            <span className="display text-[22px]">{formatMoney(totalOnFloor, currency)}</span>
-          </div>
         </div>
       </div>
 
@@ -109,14 +100,14 @@ export default async function PosTableMapPage() {
       */}
       <Link
         href="/pos/counter"
-        className={`flex items-center justify-between gap-4 border-2 border-[var(--color-text)] px-5 py-4 transition-colors ${
+        className={`flex items-center justify-between gap-4 rounded-[var(--radius-lg)] border border-[var(--color-line)] px-6 py-4 shadow-[var(--shadow-sm)] transition-colors ${
           takeawayReady > 0
             ? "bg-[var(--color-accent)] text-white hover:bg-[var(--color-accent-600)]"
-            : "hover:bg-[var(--color-accent-100)]"
+            : "bg-[var(--color-bg)] hover:bg-[var(--color-accent-100)]"
         }`}
       >
         <span className="flex min-w-0 flex-col gap-1">
-          <span className={`kicker ${takeawayReady > 0 ? "text-white/80" : "kicker-accent"}`}>
+          <span className={takeawayReady > 0 ? "text-[12.5px] font-semibold text-white/75" : "kicker kicker-accent"}>
             {t(salePointKey("COUNTER"))}
           </span>
           <span className="display text-[19px]">
@@ -162,7 +153,9 @@ function TableCard({
   i18n: Translator;
 }) {
   const isOpen = table.session !== null;
-  const needsAttention = table.readyItems > 0;
+  // ลูกค้ากด "Gọi thanh toán" จากมือถือ — เร่งพอ ๆ กับของพร้อมเสิร์ฟ (ลูกค้ารออยู่ที่โต๊ะ)
+  const billRequested = table.billRequestedAt !== null;
+  const needsAttention = table.readyItems > 0 || billRequested;
 
   return (
     <Link
@@ -175,11 +168,11 @@ function TableCard({
     >
       <div className="flex items-start justify-between gap-3">
         <span className="display text-[28px]">{table.name}</span>
-        {needsAttention ? (
+        {billRequested ? (
+          <span className="tag tag-solid">{t("pos.card.billRequested")}</span>
+        ) : table.readyItems > 0 ? (
           <span className="tag tag-solid">{t("pos.card.ready", { count: table.readyItems })}</span>
-        ) : isOpen ? (
-          <span className="tag tag-outline">{tc("common.guests", table.session?.pax ?? 0)}</span>
-        ) : (
+        ) : isOpen ? null : (
           <span className="kicker">{tc("pos.card.seats", table.seats)}</span>
         )}
       </div>

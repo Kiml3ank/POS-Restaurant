@@ -2,17 +2,25 @@
 
 โหลดเมื่อทำงานในโฟลเดอร์นี้ · กฎทั้งระบบอยู่ที่ `CLAUDE.md` ราก · วิธีวัดจอจริงอยู่ที่ `scripts/CLAUDE.md`
 
-## design system "Modernist" (จอพนักงาน/ครัว/หลังร้าน)
+## design system "Organic / monochrome" (2026-09-26 · แทน "Modernist")
 
 - token + คลาส (`.btn` `.input` `.ink-grid` `.ink-row` `.panel` `.kicker` `.display` `.alert` `.modal` `.stepper` `.tag`)
   ผูกกับ **`.pos-skin` ไม่ใช่ `:root`** · แปะที่ layout ของ route group จุดเดียว · ครัวใช้ `class="pos-skin kds-skin"` (โหมดกลับสี)
-  · หน้าลูกค้าไม่ใช้ design system นี้
-- ที่มา: Claude Design project `Cafe POS system UI` (MCP `DesignSync`) · **ชื่อตัวแปรตรงกับไฟล์ design ต้นทางเป๊ะ** เพื่อก๊อป snippet มาวางได้
-- radius 0 ทุกจุด (`.pos-skin *{border-radius:0}` — อยากได้มุมมนที่ไหนต้องลบกฎนี้ก่อน) · เส้นหมึก 2px เป็นตัวแบ่ง · accent `#ec3013` สีเดียว · สถานะสื่อด้วยความเข้ม ไม่ใช่หลายสี
-- **⚠ specificity: `.pos-skin .xxx` (0-2-0) ชนะ utility คลาสเดียว (0-1-0)** — `<nav className="ink-row lg:hidden">` ไม่ถูกซ่อน
-  แบบเงียบ ๆ (เกิดแล้วสามครั้ง รวม `<LocaleSwitcher>`) → **ซ่อน/แสดงตามขนาดจอที่ `<div>` ครอบเสมอ**
-- `.ink-grid-sparse` เป็น opt-in สำหรับกริดแถวสุดท้ายไม่เต็ม **ห้ามแก้ `.ink-grid` เดิม** (`.btn-tile` มี `all: unset` ที่ล้าง box-shadow)
+  · หน้าลูกค้ายังไม่ใช้ design system นี้ (ขั้น B ของ `archive/report/2026-09-26-plan-organic-style.md`)
+- ค่า: พื้นจอ `--color-page` #F1F0EE · **`--color-bg` = พื้นของ "สิ่งของ"** (การ์ด แพเนล ช่องกรอก) #FAFAF9 · ตัวอักษร #2B2B2B / รอง #5C5B58 ·
+  เส้น `--color-line` #D9D8D5 · **`--color-accent` = ถ่าน #383838** (ชื่อเดิมคงไว้ให้ JSX ใช้ต่อ) · มุม `--radius-*` · เงา `--shadow-*`
+- **สีแดงมีไว้ให้ error เท่านั้น** (`--color-danger*` · `.alert`) · สถานะ/ที่เลือก/ปุ่มหลัก = ถ่านทึบ
+- ฟอนต์: **Fraunces** (แกน SOFT) เฉพาะหัวเรื่อง/ตัวเลขใหญ่ · **Nunito** ที่เหลือ · Noto Sans Lao Looped สำรองท้ายสแตก ·
+  **`.display` = Nunito 800** — กลายเป็น Fraunces เองเมื่อเป็น h1/h2 หรือมีคลาส `text-[20px]` ขึ้นไป (ตัดสินที่ `globals.css`)
+  · ผู้ใช้ขอ Caprasimo/Figtree แต่ **ทั้งสองไม่มี subset ภาษาเวียดนาม** — ห้ามเปลี่ยนกลับโดยไม่ตรวจ
+- ปุ่ม/ชิป/ช่องกรอกบรรทัดเดียว = pill · การ์ด 20px · `.btn` สูง ≥ 44px · `.btn-primary.btn-block` 56px
+- `.ink-grid` = กริดการ์ด (ช่องละการ์ด มีมุม+เงา) · `.ink-row` = แถวชิป (แต่ละตัว pill มีกรอบ) — ชื่อเก่าจาก Modernist ไม่ใช่เส้นหมึกแล้ว
+- **⚠ กฎใน `.pos-skin` อยู่นอก `@layer` → utility ของ Tailwind ทับไม่ได้เลยไม่ว่า specificity** (`px-3` บน `.btn` ไม่มีผล ·
+  `lg:hidden` บน `.ink-row` ไม่ซ่อน) → **ซ่อน/แสดงตามขนาดจอที่ `<div>` ครอบเสมอ** · ค่าที่ต้องต่างต้องเขียนใน `globals.css`
+  (`.btn` padding กว้างเกินเคยทำให้แถวปุ่มหลังร้านล้นจอ 390px)
 - **ห้ามลบ `position: relative` ที่ `.pos-skin`** — ไม่มีแล้ว `sr-only` (absolute) ทะลุ `overflow: hidden` ดันทั้งหน้าให้เลื่อนได้
+- ของที่ทำหน้าตาเองใน JSX (แถบข้าง · แถบล่างมือถือ · แท็บหมวด · แป้น PIN) ใช้ `rounded-full` หรือ rounded ที่ชี้ตัวแปร `--radius-sm/md/lg` +
+  `border-[var(--color-line)]` เส้น 1px — **ห้ามกลับไปใช้เส้น 2px สีตัวอักษร**
 
 ## layout
 
@@ -22,6 +30,9 @@
 - หน้าโต๊ะ `/pos/table/[tableId]` = เมนู + ตะกร้าจอเดียว **ห้ามแยกเมนูเป็นหน้าใหม่** · `cart-panel.tsx` เป็น element เดียวที่เปลี่ยนคลาส
   **ห้าม render สองชุดสลับกัน** (มี `<form>` หลายใบ `useActionState` จะเดินซ้อน) · จุดตัด: ตะกร้า `xl` · แถบข้าง `lg` · หน้าล็อกอินสองคอลัมน์ `xl`
 - แพเนลขวาของหน้าโต๊ะ/หน้าคิดเงิน `xl:w-1/3 xl:min-w-[412px] xl:max-w-[560px]` (ต้องกว้างเท่ากัน)
+- **ลูกลอยโต๊ะเรียกเช็คบิล** (`bill-request-bubble.tsx`) อยู่ที่ `app/(pos)/layout.tsx` = ทุกหน้า POS · จอกว้างซ้ายล่าง `bottom-28`
+  (เหนือกล่อง "ตำแหน่ง" ของแถบข้าง) · จอแคบชิดขวากลางจอ · ของลอยใหม่ต้องไม่ทับ: แถบตะกร้า/ปุ่มส่งครัว (ขวา) · หัวจอ · แถบล่าง
+  · นาทีที่รอใช้ `components/elapsed.tsx` (ตัวเดียวกับจอครัว) · แถวชิปที่เลื่อนแนวนอนใส่ `[scrollbar-width:none]`
 - **จอที่หลายเส้นทางใช้ร่วมกัน ห้ามก๊อปเป็นชุดที่สอง:** `sale-point-screen.tsx` · `bill-screen.tsx` · `components/receipt-document.tsx` ·
   `components/shift-summary.tsx` · `components/item-options-form.tsx` (`skin` แยกแค่การจัดวาง กฎการเลือกเป็นโค้ดชุดเดียว)
 - แถบข้าง POS มีเฉพาะโมดูลที่มีหน้าแล้ว (ไม่มีเลขโมดูล ไม่มีแถวรอ) · แถบล่างหลังร้านมีเจ็ดช่อง ใช้ป้าย `short` + `overflow-x-auto` — เพิ่มโมดูลต้องคิดใหม่
@@ -29,6 +40,9 @@
 
 ## พฤติกรรม
 
+- **`<LiveRefresh>` นับว่า "สด" จาก event `pos-ready` ไม่ใช่ `open`** (proxy/tunnel ที่กักข้อมูลส่ง header มาครบแต่ body ไม่มา) ·
+  ไม่ได้ `pos-ready` ใน 8 วิ → โหมด "Tự tải lại" `router.refresh()` ทุก 10 วิ (เฉพาะแท็บที่มองเห็น) · `pos-ready` มาทีหลัง = กลับเป็นสด
+  · Cloudflare **Quick** Tunnel ไม่รองรับ SSE (เอกสาร Cloudflare · วัดแล้ว body 0 ไบต์) — ใช้ได้ด้วยโหมดนี้ · named tunnel/โฮสต์จริงใช้ SSE ได้
 - **`<LiveRefresh>` ของจอพนักงานต้องส่ง `?screen=pos|kds|admin`** ไม่งั้นได้ 401 แล้วจอไม่ refresh เองแบบเงียบ
   · ไล่จุดใช้งานด้วย `grep "<LiveRefresh"` ทั้ง `app/` (คอมโพเนนต์ที่ใช้ร่วมไม่ได้อยู่ใน `page.tsx`) · SSE ตอบ 401 ไม่ใช่ redirect
 - Server Action ทุกตัวตรวจสิทธิ์เองก่อนเสมอ (ยิง POST ตรงได้) · กันกดซ้ำสองชั้น: ปุ่ม disable ด้วย `useFormStatus` + เงื่อนไขที่ server
@@ -50,12 +64,16 @@
   ใบที่พิมพ์ = phiếu (thanh toán) / receipt (**อย่าเรียกใบเสร็จว่า hóa đơn** — ในเวียดนามชวนเข้าใจเป็นใบกำกับภาษี) ·
   เครื่อง = máy / device — ตรึงด้วย `smoke:i18n` หัวข้อ 6
 - รหัส/PIN ทดลองบนหน้าล็อกอินใช้ `components/demo-login-hint.tsx` เท่านั้น แสดงเมื่อ `POS_DEMO_HINTS=1` (ใน `.env` ของเครื่อง dev)
+- **(ชิ้นที่ 2 · 2026-09-26)** ปุ่ม "การกระทำ" (Tính tiền) ห้ามอยู่แถวเดียวกับ "หมวด/มุมมอง" · **ห้ามใส่ยอดสะสมในปุ่มคิดเงิน**
+  (ตัวเลขในปุ่มจ่ายถูกอ่านเป็นยอดที่ต้องจ่าย แต่ไม่ตรงกับหน้าคิดเงิน) · ของที่ใช้นาน ๆ ครั้งพับหลัง `<details>` (มื้อพนักงาน)
+- **ปุ่มใน `.ink-row` ต้องมีพื้นของตัวเอง** (`.btn` พื้นโปร่งใส) — มีกฎ `.ink-row > .btn-secondary` แล้ว ·
+  **`audit:screens` ไม่จับปุ่มล้นหัวจอ 390px และไม่จับแถวที่ถูกตัดใน container ที่เลื่อนได้** — ดูภาพเสมอ
 
 ## ภาษา / วันที่ / ฟอนต์
 
 - `intlLocale()` ใช้ได้เฉพาะวันที่ที่ render บน server รูปแบบที่มีชื่อเดือน (dd/mm/yyyy ใช้ `"en-GB"`) · client component ห้ามใช้ `Intl`
   (hydration mismatch) · จอแคบกว่า `sm` สลับภาษาที่หน้าล็อกจอ
-- ฟอนต์: Archivo ผ่าน `next/font` ขอ subset `["latin", "vietnamese"]` — **subset vietnamese แบก ₫ (U+20AB)** ถอดแล้วสัญลักษณ์เงินตกไปฟอนต์ระบบ
+- ฟอนต์: Fraunces/Nunito ผ่าน `next/font` ขอ subset `["latin", "vietnamese"]` — **subset vietnamese แบก ₫ (U+20AB)** ถอดแล้วสัญลักษณ์เงินตกไปฟอนต์ระบบ
   · ฟอนต์ที่ไม่มีกลีฟของภาษานั้นห้ามใช้ `var(--font-xxx)` ของ next/font (fallback `local(Arial)` จะรับตัวอักษรไปแทน)
   และ `adjustFontFallback: false` ใช้ไม่ได้กับ Turbopack · **แตะฟอนต์ทุกครั้งต้องตรวจ `@font-face` ที่ emit จริง**
 

@@ -34,11 +34,11 @@ export default async function AdminLayout({
     <div className="pos-skin flex h-dvh flex-col overflow-hidden">
       <header
         data-print-hide
-        className="flex h-[58px] flex-none items-stretch border-b-2 border-[var(--color-text)] lg:h-[66px]"
+        className="flex h-[58px] flex-none items-stretch border-b border-[var(--color-line)] lg:h-[66px]"
       >
         <Link
           href="/admin"
-          className="flex flex-none items-center gap-2 border-r-2 border-[var(--color-text)] px-4 transition-colors hover:bg-[var(--color-accent-100)] lg:gap-3 lg:px-6"
+          className="flex flex-none items-center gap-2 border-r border-[var(--color-line)] px-4 transition-colors hover:bg-[var(--color-accent-100)] lg:gap-3 lg:px-6"
         >
           <span className="size-3.5 flex-none bg-[var(--color-accent)]" />
           <span className="display text-[17px] whitespace-nowrap">{t("admin.brand")}</span>
@@ -57,7 +57,7 @@ export default async function AdminLayout({
             จอที่แคบกว่านั้นเข้าหน้าเชนจากลิงก์บนหน้าสรุปวันนี้ ซึ่งมีอยู่ทุกความกว้าง
         */}
         {canManageChain(staff.role) ? (
-          <div className="hidden min-w-0 items-center border-r-2 border-[var(--color-text)] px-4 xl:flex xl:px-6">
+          <div className="hidden min-w-0 items-center border-r border-[var(--color-line)] px-4 xl:flex xl:px-6">
             <Link href="/admin/chain" className="kicker truncate whitespace-nowrap underline">
               {t("admin.chain.switch")}
             </Link>

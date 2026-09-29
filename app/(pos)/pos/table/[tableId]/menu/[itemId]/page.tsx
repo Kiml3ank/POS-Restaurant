@@ -28,7 +28,7 @@ export default async function PosMenuItemPage({
 }: {
   params: Promise<{ tableId: string; itemId: string }>;
 }) {
-  const { t } = await getT();
+  const { t, locale } = await getT();
   const staff = await getCurrentStaff("pos");
 
   if (!staff || !canAccessScreen(staff.role, "pos")) {
@@ -47,7 +47,7 @@ export default async function PosMenuItemPage({
     redirect(`/pos/table/${tableId}`);
   }
 
-  const item = await getCustomerMenuItem(staff.branch, itemId);
+  const item = await getCustomerMenuItem(staff.branch, itemId, locale);
 
   if (!item) {
     notFound();
@@ -69,7 +69,7 @@ export default async function PosMenuItemPage({
   return (
     <main className="flex min-h-0 flex-1 items-start justify-center overflow-auto p-4 lg:p-8">
       <div className="modal w-full max-w-[640px]">
-        <div className="flex flex-none items-baseline justify-between gap-4 border-b-2 border-[var(--color-text)] p-4 lg:p-6">
+        <div className="flex flex-none items-baseline justify-between gap-4 border-b border-[var(--color-line)] p-4 lg:p-6">
           <div className="flex min-w-0 flex-col gap-1">
             <span className="kicker truncate">
               {t("salePoint.tableNamed", { name: detail.table.name })} · {item.category.name}

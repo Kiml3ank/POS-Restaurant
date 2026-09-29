@@ -44,7 +44,7 @@ export default async function AdminMenuPage() {
 
   return (
     <main className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-[58px] flex-none flex-wrap items-center justify-between gap-3 border-b-2 border-[var(--color-text)] px-4 py-3 lg:px-6">
+      <div className="flex min-h-[58px] flex-none flex-wrap items-center justify-between gap-3 border-b border-[var(--color-line)] px-4 py-3 lg:px-6">
         <div className="flex items-baseline gap-3">
           <span className="display text-[19px]">{t("admin.nav.menu")}</span>
           <span className="kicker">{tc("admin.menu.categories", categories.length)}</span>
@@ -169,7 +169,7 @@ export default async function AdminMenuPage() {
                             </span>
                           </div>
 
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span className="flex w-28 flex-col items-end">
                               <span className="display text-[15px] tabular-nums">
                                 {item.price === null ? t("admin.menu.noPrice") : formatMoney(item.price, currency)}

@@ -7,12 +7,14 @@ import { formatMoney } from "@/lib/money";
 import { orderItemStatusKey, orderStatusKey } from "@/lib/order-status";
 import { getPlacedOrders } from "@/lib/server/cart";
 import { getT } from "@/lib/server/locale";
+import { getLineNameTranslations } from "@/lib/server/menu-i18n-lines";
 import { getGuestConsent } from "@/lib/server/guest-device";
 import { resolveCustomerContext } from "@/lib/server/service-session";
 
 import { ForgetGuestLink } from "../_components/guest-consent";
 
 import { CustomerHeader } from "../_components/customer-header";
+import { requestBillAction } from "../actions";
 
 /**
  * หน้าติดตามออร์เดอร์ของโต๊ะ — ปลายทางหลังกดส่งเข้าครัว (บทที่ 7)
@@ -29,7 +31,7 @@ export default async function TableOrdersPage({
 }: {
   params: Promise<{ tableCode: string }>;
 }) {
-  const { t, tc } = await getT();
+  const { t, tc, locale } = await getT();
   const { tableCode } = await params;
   const context = await resolveCustomerContext(tableCode);
 
@@ -45,6 +47,15 @@ export default async function TableOrdersPage({
   }
 
   const orders = await getPlacedOrders(context.session.id);
+  // ชื่อตามภาษาที่ลูกค้าเลือก (แสดงเท่านั้น — บิลยังเก็บ nameSnapshot ภาษาหลัก)
+  const names = await getLineNameTranslations(
+    context.branch.tenantId,
+    orders.flatMap((order) => order.items),
+    locale,
+  );
+  // มีของส่งครัวแล้ว (ไม่นับที่ยกเลิก) = เรียกเช็คบิลได้ — กติกาเดียวกับ requestBill() ฝั่ง server
+  const canRequestBill = orders.some((order) => order.status !== "CANCELLED");
+  const billRequested = context.session.billRequestedAt !== null;
   const runningTotal = orders
     .filter((order) => order.status !== "CANCELLED")
     .reduce((sum, order) => sum + order.subtotal, 0);
@@ -112,10 +123,12 @@ export default async function TableOrdersPage({
                       <li key={line.id} className="flex items-start justify-between gap-3 text-sm">
                         <span className="min-w-0">
                           <span className="font-medium">{line.quantity}×</span>{" "}
-                          {line.nameSnapshot}
+                          {names.items.get(line.menuItemId) ?? line.nameSnapshot}
                           {line.modifiers.length > 0 ? (
                             <span className="block text-neutral-500">
-                              {line.modifiers.map((modifier) => modifier.nameSnapshot).join(" · ")}
+                              {line.modifiers
+                                .map((modifier) => names.modifiers.get(modifier.modifierId) ?? modifier.nameSnapshot)
+                                .join(" · ")}
                             </span>
                           ) : null}
                         </span>
@@ -138,6 +151,13 @@ export default async function TableOrdersPage({
               <span className="text-sm text-neutral-600">{t("customer.orders.tableTotal")}</span>
               <span className="font-semibold">{formatMoney(runningTotal, currency)}</span>
             </div>
+
+            {/* เรียกเช็คบิลแล้ว — บอกให้ชัดว่าไม่ต้องกดซ้ำ (ปุ่มหายจากแถบล่าง) · หายเองเมื่อพนักงานรับเงินแล้วรอบปิด */}
+            {billRequested ? (
+              <p role="status" className="rounded-xl bg-neutral-900 px-4 py-3 text-sm font-medium text-white">
+                {t("customer.bill.requested")}
+              </p>
+            ) : null}
           </>
         )}
         {(await getGuestConsent(context.branch.tenantId)) === "consented" ? (
@@ -145,13 +165,28 @@ export default async function TableOrdersPage({
         ) : null}
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 mx-auto w-full max-w-md border-t border-neutral-200 bg-white p-3">
+      <nav className="fixed inset-x-0 bottom-0 mx-auto flex w-full max-w-md gap-2 border-t border-neutral-200 bg-white p-3">
         <Link
           href={`/t/${tableCode}`}
-          className="block rounded-lg bg-neutral-900 px-4 py-3 text-center text-sm font-medium text-white"
+          className={`block flex-1 rounded-lg px-4 py-3 text-center text-sm font-medium ${
+            canRequestBill && !billRequested
+              ? "border border-neutral-300 text-neutral-900"
+              : "bg-neutral-900 text-white"
+          }`}
         >
           {t("customer.orders.orderMore")}
         </Link>
+        {canRequestBill && !billRequested ? (
+          <form action={requestBillAction} className="flex-1">
+            <input type="hidden" name="tableCode" value={tableCode} />
+            <button
+              type="submit"
+              className="block w-full rounded-lg bg-neutral-900 px-4 py-3 text-center text-sm font-medium text-white"
+            >
+              {t("customer.bill.request")}
+            </button>
+          </form>
+        ) : null}
       </nav>
     </>
   );

@@ -47,7 +47,7 @@ export default async function AdminModifiersPage() {
 
   return (
     <main className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-[58px] flex-none flex-wrap items-center justify-between gap-3 border-b-2 border-[var(--color-text)] px-4 py-3 lg:px-6">
+      <div className="flex min-h-[58px] flex-none flex-wrap items-center justify-between gap-3 border-b border-[var(--color-line)] px-4 py-3 lg:px-6">
         <div className="flex items-baseline gap-3">
           <span className="display text-[19px]">{t("admin.nav.options")}</span>
           <span className="kicker">{tc("admin.mod.groups", groups.length)}</span>

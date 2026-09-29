@@ -16,8 +16,20 @@ function localIpv4Addresses(): string[] {
     .map((net) => net!.address);
 }
 
+/**
+ * host ของ `APP_ORIGIN` (URL ของ Cloudflare Tunnel ตอนสาธิตผ่าน `next dev`) — ไม่ใส่แล้วหน้าเปิดได้แต่ JS ของ dev
+ * ถูกบล็อก ปุ่มทุกปุ่มกดไม่ติดแบบเงียบ (เจอ 2026-09-28: สแกน QR ผ่าน tunnel แล้วกดสั่งอาหารไม่ไปไหน)
+ */
+function appOriginHost(): string[] {
+  try {
+    return process.env.APP_ORIGIN ? [new URL(process.env.APP_ORIGIN).hostname] : [];
+  } catch {
+    return [];
+  }
+}
+
 const nextConfig: NextConfig = {
-  allowedDevOrigins: localIpv4Addresses(),
+  allowedDevOrigins: [...localIpv4Addresses(), ...appOriginHost()],
   images: {
     /**
      * รูปเมนู (MenuItem.imageUrl) — ตอน dev ยังไม่มีที่เก็บรูปเป็นเรื่องเป็นราว

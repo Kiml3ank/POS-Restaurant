@@ -29,7 +29,7 @@ export default async function StaffListPage() {
   if (!canManageStaff(staff.role)) {
     return (
       <main className="flex min-h-0 flex-1 flex-col">
-        <header className="flex items-center justify-between gap-3 border-b-2 border-[var(--color-text)] px-4 py-3 lg:px-6">
+        <header className="flex items-center justify-between gap-3 border-b border-[var(--color-line)] px-4 py-3 lg:px-6">
           <span className="display text-[19px]">{t("admin.nav.staff")}</span>
         </header>
         <div className="min-h-0 flex-1 overflow-auto p-4 lg:p-6">
@@ -51,7 +51,7 @@ export default async function StaffListPage() {
 
   return (
     <main className="flex min-h-0 flex-1 flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-[var(--color-text)] px-4 py-3 lg:px-6">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-line)] px-4 py-3 lg:px-6">
         <div className="flex items-baseline gap-3">
           <span className="display text-[19px]">{t("admin.nav.staff")}</span>
           <span className="kicker">

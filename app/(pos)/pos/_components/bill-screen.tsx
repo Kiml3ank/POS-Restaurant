@@ -75,16 +75,16 @@ export async function BillScreen({
 
   return (
     <main className="flex min-h-0 flex-1 flex-col">
-      <div className="flex h-[58px] flex-none items-stretch border-b-2 border-[var(--color-text)]">
+      <div className="flex h-[58px] flex-none items-stretch border-b border-[var(--color-line)]">
         <Link
           href={base}
           aria-label={t("common.back")}
-          className="flex w-14 flex-none items-center justify-center border-r-2 border-[var(--color-text)] text-xl leading-none transition-colors hover:bg-[var(--color-accent-100)]"
+          className="flex w-14 flex-none items-center justify-center border-r border-[var(--color-line)] text-xl leading-none transition-colors hover:bg-[var(--color-accent-100)]"
         >
           ‹
         </Link>
 
-        <div className="flex flex-none items-center border-r-2 border-[var(--color-text)] px-4 lg:px-6">
+        <div className="flex flex-none items-center border-r border-[var(--color-line)] px-4 lg:px-6">
           <span className="display text-[19px] whitespace-nowrap">{heading}</span>
         </div>
 
@@ -263,10 +263,9 @@ export async function BillScreen({
           {/* ── ขวา: ยอดที่ต้องจ่าย ───────────────────────────────────── */}
           {/* กว้างเท่าตะกร้าในหน้าโต๊ะเสมอ — สองแพเนลนี้อยู่ตำแหน่งเดียวกันบนจอ
               พนักงานสลับไปมาระหว่างสองหน้านี้ตลอดเวลา ความกว้างที่ขยับไปมาทำให้สายตาเสียจังหวะ */}
-          <aside className="flex flex-none flex-col border-t-2 border-[var(--color-text)] bg-[var(--color-neutral-100)] xl:w-1/3 xl:max-w-[560px] xl:min-w-[412px] xl:border-t-0 xl:border-l-2">
-            <div className="flex flex-none items-center justify-between gap-3 border-b-2 border-[var(--color-text)] px-6 py-4">
+          <aside className="flex flex-none flex-col border-t border-[var(--color-line)] bg-[var(--color-neutral-100)] xl:w-1/3 xl:max-w-[560px] xl:min-w-[412px] xl:border-t-0 xl:border-l">
+            <div className="flex flex-none items-center justify-between gap-3 border-b border-[var(--color-line)] px-6 py-4">
               <span className="display text-[20px]">{t("bill.amountDue")}</span>
-              <span className="kicker">{tc("common.guests", session.pax)}</span>
             </div>
 
             {/*
@@ -282,7 +281,7 @@ export async function BillScreen({
               `overflow-auto` ตรงนี้เป็นตาข่ายรองรับ ไม่ใช่พฤติกรรมปกติ:
               เนื้อหาที่เหลือสูงราว 550px ซึ่งพอดีทุกจอตั้งแต่ 700px ขึ้นไป
             */}
-            <div className="flex flex-col gap-3 border-t-2 border-[var(--color-text)] px-6 py-4 xl:min-h-0 xl:flex-1 xl:overflow-auto">
+            <div className="flex flex-col gap-3 border-t border-[var(--color-line)] px-6 py-4 xl:min-h-0 xl:flex-1 xl:overflow-auto">
               {unservedCount > 0 ? (
                 <p role="status" className="alert">
                   {tc("bill.unserved", unservedCount)}
@@ -322,7 +321,7 @@ export async function BillScreen({
  * ต้องใช้ ถ้าวันนี้ร้านขึ้นเซอร์วิสชาร์จ หน้านี้ของบิลเมื่อวานต้องไม่ขยับตาม
  */
 export async function PaidSummary({ receipt, base }: { receipt: PaymentReceipt; base: string }) {
-  const { t, tc, locale } = await getT();
+  const { t, locale } = await getT();
   const { payment, lines } = receipt;
   const currency = payment.currency;
   /**
@@ -344,8 +343,8 @@ export async function PaidSummary({ receipt, base }: { receipt: PaymentReceipt; 
 
   return (
     <main className="flex min-h-0 flex-1 flex-col">
-      <div className="flex h-[58px] flex-none items-stretch border-b-2 border-[var(--color-text)]">
-        <div className="flex flex-none items-center border-r-2 border-[var(--color-text)] px-4 lg:px-6">
+      <div className="flex h-[58px] flex-none items-stretch border-b border-[var(--color-line)]">
+        <div className="flex flex-none items-center border-r border-[var(--color-line)] px-4 lg:px-6">
           <span className="display text-[19px] whitespace-nowrap">
             {t("bill.paidHeading", { name: tableName })}
           </span>
@@ -365,10 +364,9 @@ export async function PaidSummary({ receipt, base }: { receipt: PaymentReceipt; 
       */}
       <div className="min-h-0 flex-1 overflow-auto bg-[var(--color-neutral-100)] p-4 lg:p-8">
         <article className="panel mx-auto w-full max-w-[560px]">
-          <header className="flex flex-col gap-1 border-b-2 border-[var(--color-text)] px-5 py-4 sm:px-6">
+          <header className="flex flex-col gap-1 border-b border-[var(--color-line)] px-5 py-4 sm:px-6">
             <div className="flex items-baseline justify-between gap-3">
               <span className="display text-[20px]">{t("bill.billHeading", { name: tableName })}</span>
-              <span className="kicker tabular-nums">{tc("common.guests", payment.serviceSession.pax)}</span>
             </div>
             <span className="kicker tabular-nums">
               {orderNumbers.map((number) => `#${dailyOrderNumber(number)}`).join(" · ")}
@@ -440,7 +438,7 @@ export async function PaidSummary({ receipt, base }: { receipt: PaymentReceipt; 
             />
           </div>
 
-          <div className="flex flex-col gap-3 border-t-2 border-[var(--color-text)] px-5 py-4 sm:px-6">
+          <div className="flex flex-col gap-3 border-t border-[var(--color-line)] px-5 py-4 sm:px-6">
             <div className="flex items-baseline justify-between gap-3">
               <span className="kicker">{t("bill.grandTotal")}</span>
               <span className="display text-[30px] tabular-nums">
@@ -456,7 +454,7 @@ export async function PaidSummary({ receipt, base }: { receipt: PaymentReceipt; 
               <>
                 <Row label={t("bill.cashReceived")} value={formatMoney(payment.receivedAmount, currency)} />
                 {/* เงินทอนคือตัวเลขที่แคชเชียร์ต้องนับตามจริง จึงใหญ่รองจากยอดรวม */}
-                <div className="flex items-baseline justify-between gap-3 border-t-2 border-[var(--color-text)] pt-3">
+                <div className="flex items-baseline justify-between gap-3 border-t border-[var(--color-line)] pt-3">
                   <span className="kicker">{t("bill.change")}</span>
                   <span className="display text-[26px] tabular-nums">
                     {formatMoney(payment.changeAmount ?? 0, currency)}
@@ -477,7 +475,7 @@ export async function PaidSummary({ receipt, base }: { receipt: PaymentReceipt; 
             อ่านเลขให้ฟังได้โดยไม่ต้องกดเข้าไปอีกหน้า (บทที่ 12)
           */}
           {receipt.payment.receipt ? (
-            <p className="kicker border-t-2 border-[var(--color-text)] px-5 py-3 tabular-nums sm:px-6">
+            <p className="kicker border-t border-[var(--color-line)] px-5 py-3 tabular-nums sm:px-6">
               {t("bill.receiptNo", { number: receipt.payment.receipt.number })}
             </p>
           ) : null}

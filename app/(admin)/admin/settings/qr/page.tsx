@@ -62,7 +62,7 @@ export default async function TableQrSheetPage({
           {cards.map((card) => (
             <section
               key={card.id}
-              className="qr-card flex flex-col items-center gap-3 border-2 border-[var(--color-text)] bg-white p-6 text-center text-black"
+              className="qr-card flex flex-col items-center gap-3 border border-[var(--color-line)] bg-white p-6 text-center text-black"
             >
               <span className="kicker">{staff.branch.name}</span>
               <span className="display text-[34px] leading-none">{card.name}</span>

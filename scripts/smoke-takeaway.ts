@@ -505,6 +505,40 @@ async function main() {
   const openedByScan = await openServiceSession(COUNTER_CODE, 1);
   check("เปิดรอบเคาน์เตอร์ผ่านเส้นทางลูกค้า (openServiceSession) ไม่ได้", openedByScan === null);
 
+  /**
+   * โต๊ะที่มีบิลเก่า "หมดอายุฝั่งลูกค้าแต่ยังไม่ปิด" (2026-09-28 · มือถือจริงวนกลับหน้าเริ่มสั่งแบบเงียบ)
+   * ต้องได้ `{ stale: true }` ก่อนถึง `cookies()` จึงเรียกจากสคริปต์ได้ · และต้องไม่เปิดรอบที่สองซ้อน
+   */
+  const staleTable = await prisma.salePoint.create({
+    data: {
+      branchId: counter.branchId,
+      name: `SMOKE-STALE-${Date.now()}`,
+      tableCode: `smoke-stale-${Date.now()}`,
+      kind: "DINE_IN",
+    },
+  });
+  try {
+    await prisma.serviceSession.create({
+      data: {
+        branchId: counter.branchId,
+        salePointId: staleTable.id,
+        token: `smoke-stale-${Date.now()}`,
+        expiresAt: new Date(Date.now() - 60 * 60 * 1000),
+      },
+    });
+    const staleScan = await openServiceSession(staleTable.tableCode, 1);
+    check(
+      "สแกนโต๊ะที่มีบิลเก่าหมดอายุแต่ยังเปิด → { stale: true } (ไม่ใช่คืนรอบที่ใช้ไม่ได้แล้ววนเงียบ)",
+      staleScan !== null && "stale" in staleScan,
+      JSON.stringify(staleScan && "stale" in staleScan ? staleScan : "ได้รอบกลับมา"),
+    );
+    const openCount = await prisma.serviceSession.count({ where: { salePointId: staleTable.id, status: "OPEN" } });
+    check("ไม่เปิดรอบที่สองซ้อนบนโต๊ะนั้น", openCount === 1, `${openCount} รอบ OPEN`);
+  } finally {
+    await prisma.serviceSession.deleteMany({ where: { salePointId: staleTable.id } });
+    await prisma.salePoint.delete({ where: { id: staleTable.id } });
+  }
+
   console.log("\n── 9. รับเงินต้องไม่เดาว่าเป็นบิลใบไหน ──────────────────────────\n");
 
   const cashierStaff = await prisma.staff.findFirstOrThrow({

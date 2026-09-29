@@ -69,9 +69,9 @@ export function OpenSalePointForm({ tableId, label }: { tableId: string; label: 
   );
 }
 
-/** เปิดโต๊ะ — ถามจำนวนลูกค้าเพื่อเอาไปทำยอดขายต่อหัวในบทที่ 15 */
-export function OpenTableForm({ tableId, seats }: { tableId: string; seats: number }) {
-  const { t, tc } = useT();
+/** เปิดโต๊ะ — ปุ่มเดียว · ไม่ถามจำนวนลูกค้าแล้ว (ผู้ใช้สั่งตัดออก 2026-09-26) — คอลัมน์ `pax` ยังอยู่ในฐานเป็น 1 เสมอ บิลเก่ายังอ่านได้ */
+export function OpenTableForm({ tableId }: { tableId: string }) {
+  const { t } = useT();
   const [state, formAction] = useActionState<FormState, FormData>(
     openTableAction,
     IDLE_FORM_STATE,
@@ -80,22 +80,6 @@ export function OpenTableForm({ tableId, seats }: { tableId: string; seats: numb
   return (
     <form action={formAction} className="flex flex-col gap-3">
       <input type="hidden" name="tableId" value={tableId} />
-
-      <label htmlFor={`pax-${tableId}`} className="kicker">
-        {t("pos.guestsLabel")}
-      </label>
-      <select
-        id={`pax-${tableId}`}
-        name="pax"
-        defaultValue={Math.min(seats, 4)}
-        className="input display h-14 text-[18px]"
-      >
-        {Array.from({ length: 20 }, (_, index) => index + 1).map((pax) => (
-          <option key={pax} value={pax}>
-            {tc("common.guests", pax)}
-          </option>
-        ))}
-      </select>
 
       {state.status === "error" ? (
         <p role="alert" className="alert">
@@ -294,7 +278,7 @@ export function MoveTableForm({
             <p className="text-[14px] text-[var(--color-neutral-700)]">{t("pos.merge.none")}</p>
           ) : (
             occupied.map((target) => (
-              <details key={target.id} className="border-2 border-[var(--color-text)] p-3">
+              <details key={target.id} className="border border-[var(--color-line)] p-3">
                 <summary className="cursor-pointer text-[15px]">
                   {t("pos.merge.with", { name: target.name, total: formatMoney(target.total, currency) })}
                 </summary>
@@ -376,7 +360,7 @@ export function CancelItemForm({ orderItemId }: { orderItemId: string }) {
 
   return (
     <details className="mt-1">
-      <summary className="kicker kicker-accent cursor-pointer">{t("pos.cancel.summary")}</summary>
+      <summary className="kicker cursor-pointer text-[var(--color-neutral-600)]">{t("pos.cancel.summary")}</summary>
 
       <form action={formAction} className="flex flex-col gap-2 pt-2">
         <input type="hidden" name="orderItemId" value={orderItemId} />

@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { requestBill } from "@/lib/server/bill-request";
 import { addToCart, placeOrder, setCartLineQuantity } from "@/lib/server/cart";
 import {
   acceptGuestTracking,
@@ -29,20 +30,20 @@ export async function openTableSessionAction(
   formData: FormData,
 ): Promise<FormState> {
   const tableCode = String(formData.get("tableCode") ?? "");
-  const pax = Number.parseInt(String(formData.get("pax") ?? "1"), 10);
 
   if (!tableCode) {
     return { status: "error", messageKey: "error.table_code_not_found" };
   }
 
-  if (!Number.isFinite(pax) || pax < 1 || pax > 20) {
-    return { status: "error", messageKey: "error.pax_range_20" };
-  }
-
-  const session = await openServiceSession(tableCode, pax);
+  // ไม่ถามจำนวนลูกค้าแล้ว (ผู้ใช้สั่งตัดออก 2026-09-26) — คอลัมน์ `pax` ยังอยู่ในฐานเป็น 1 เสมอ บิลเก่ายังอ่านได้
+  const session = await openServiceSession(tableCode, 1);
 
   if (!session) {
     return { status: "error", messageKey: "error.table_not_available" };
+  }
+
+  if ("stale" in session) {
+    return { status: "error", messageKey: "error.table_session_stale" };
   }
 
   // redirect โยน control-flow exception ของ framework โค้ดหลังบรรทัดนี้จะไม่ทำงาน
@@ -182,4 +183,20 @@ export async function forgetGuestAction(formData: FormData): Promise<void> {
     await forgetGuestDevice(tenantId);
     refresh();
   }
+}
+
+/**
+ * ปุ่ม "Gọi thanh toán" (2026-09-26) — ปักธงให้พนักงานเห็นบนผังโต๊ะ ไม่คิดเงินเอง
+ *
+ * รอบมาจาก cookie ผ่าน `resolveCustomerContext()` เสมอ (ไม่รับ sessionId จากฟอร์ม) · ปุ่มโผล่เฉพาะตอนมีของส่งครัวแล้ว
+ * error ที่เหลือ (รอบเพิ่งปิด) แค่ refresh — หน้าจะพาไปหน้าเปิดโต๊ะเองตามกฎเดิม ไม่ต้องมีข้อความแยก
+ */
+export async function requestBillAction(formData: FormData): Promise<void> {
+  const context = await resolveCustomerContext(String(formData.get("tableCode") ?? ""));
+
+  if (context?.session) {
+    await requestBill(context.session.id);
+  }
+
+  refresh();
 }

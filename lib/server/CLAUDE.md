@@ -13,6 +13,10 @@
 
 ## รอบขาย / ตะกร้า / ออร์เดอร์
 
+- **เรียกเช็คบิล (`bill-request.ts` · 2026-09-26):** ปักธง `ServiceSession.billRequestedAt` เท่านั้น ไม่คิดเงิน/ไม่ปิดบิล ·
+  ได้เฉพาะรอบ `OPEN` ที่มีของส่งครัวแล้ว · กดซ้ำ = ok และ **ห้ามขยับเวลาเดิม** · ธงหายเองเมื่อรอบปิด (ห้ามเขียนล้างเอง) ·
+  สัญญาณ `table_session.changed` · ไม่เขียน AuditLog (การกระทำของลูกค้า)
+
 - `resolveCustomerContext()` = ด่านเดียวของทุกหน้า/action ลูกค้า · `openOrJoinServiceSession()` = แกนเดียวที่ลูกค้าและพนักงาน
   เปิดโต๊ะร่วมกัน **ห้ามก๊อปไปเขียนซ้ำ** (ไม่งั้นโต๊ะเดียวได้สองบิล) · เข้าร่วมรอบที่เปิดอยู่ · อายุ 3 ชม. ไม่ต่ออายุเอง
   · **ห้ามกรอง `expiresAt` ในนี้** (ไม่งั้นเกิดสอง `OPEN` บนโต๊ะเดียว ใบเก่ามองไม่เห็นแต่บล็อกการคิดเงิน)
@@ -110,6 +114,10 @@
 - ราคาเชนอยู่ในสกุล `Tenant.menuCurrency` · ร้านคนละสกุลต้องตั้งราคาเอง (ไม่แปลงอัตรา) · **ยกเว้นส่วนต่าง 0 ใช้ได้ทุกสกุล**
 - สถานีผูกด้วย **รหัส** (`MenuItem.stationCode`) หา `Station` ของร้านตอนสั่ง → snapshot ลง `OrderItem.stationId` ·
   เปลี่ยนรหัส/ลบสถานีที่เมนูในขอบเขตใช้อยู่ไม่ได้ (`error.station_code_in_use` · `error.station_has_items`)
+- **รูปเมนู (`menu-image.ts` · 2026-09-26):** bytes อยู่ในตาราง `MenuImage` · อัปผ่าน `POST /api/menu-images` ได้ URL ไปเติม
+  `MenuItem.imageUrl` แล้ว **ผูกกับเมนูผ่าน `upsertMenuItem()` เดิม** (ไฟล์นี้ไม่แตะ `MenuItem` ไม่เขียน AuditLog) ·
+  ชนิดไฟล์จาก **magic bytes** (`lib/menu-image.ts` · JPEG/PNG/WebP) **ห้ามรับ SVG** · ≤ 2 MB · `GET` ไม่ต้องล็อกอิน cache immutable
+  · **ห้ามดึงคอลัมน์ `data` ในลิสต์** · เป็น Route Handler ไม่ใช่ Server Action (action จำกัด body 1 MB)
 - `menu-admin.ts` แยกจาก `menu.ts` เด็ดขาด (ไฟล์หลังกรอง `isAvailable` ทุกชั้นให้ลูกค้า — ห้ามรวมเป็น flag)
 - ลบได้เฉพาะของที่ไม่เคยถูกใช้ (นับ `OrderItem`/`OrderItemModifier` ก่อน) ที่เหลือปิดขาย · `minSelect` > จำนวนตัวเลือก = ปฏิเสธ
   · `sortOrder` ไม่มี unique → เขียนเลขใหม่ทั้งชุด · AuditLog เก็บราคาก่อน-หลังเสมอแม้ไม่เปลี่ยน

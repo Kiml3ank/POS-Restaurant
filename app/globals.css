@@ -1,59 +1,73 @@
 @import "tailwindcss";
 
 /* ══════════════════════════════════════════════════════════════════════════
-   POS skin — design system "Modernist"
-   นำเข้าจาก Claude Design project "Cafe POS system UI"
-   (_ds/modernist-f342beae.../styles.css)
+   POS skin — design system "Organic / monochrome" (2026-09-26)
+   แทน "Modernist" (มุมเหลี่ยม เส้นหมึก 2px accent แดง) ตามที่ผู้ใช้ขอ —
+   นุ่ม มุมมน โทนเดียวตามสีโลโก้ (ถ่าน + เทาอุ่น) · spec: archive/report/2026-09-26-plan-organic-style.md
 
-   **ทุกอย่างในบล็อกนี้ผูกกับคลาส `.pos-skin` ไม่ใช่ `:root`** โดยตั้งใจ
-   เพราะก้อนนี้ทาสีเฉพาะหน้าจอพนักงาน หน้าลูกค้า/KDS/หลังร้านต้องไม่เปลี่ยน
-   ถ้าจะขยายไปหน้าอื่นในบทถัดไป ให้แปะคลาสนี้ที่ layout ของ route group นั้น
-   ไม่ใช่ย้าย token ขึ้นไปที่ :root
+   **ทุกอย่างในบล็อกนี้ผูกกับคลาส `.pos-skin` ไม่ใช่ `:root`** — แปะที่ layout ของ route group
+   (pos · kds · admin) จุดเดียว · หน้าลูกค้ายังไม่ใช้ skin นี้ (ขั้น B)
 
-   ชื่อตัวแปรตั้งให้ตรงกับไฟล์ต้นทางเป๊ะ ๆ (--color-text, --space-4, ...)
-   เพื่อให้ก๊อป snippet จาก design มาวางแล้วใช้ได้เลย ไม่ต้องแปลชื่อทีละตัว
+   **ชื่อคลาสเดิมทุกตัว** (.btn .panel .ink-grid .ink-row .kicker .display .tag …) เพื่อให้ JSX
+   ทั้งระบบเปลี่ยนหน้าตาตามโดยไม่ต้องแก้ทีละจอ — ชื่อ ".ink-*" เป็นชื่อเก่าจาก Modernist
+   ตอนนี้หมายถึง "กริด/แถวของการ์ด" ไม่ใช่เส้นหมึกแล้ว
+
+   กฎสี: **ถ่านสีเดียวสื่อการกระทำ/ที่เลือก/สถานะเร่ง** (พื้นทึบ = สำคัญ) · สีแดงมีไว้ให้ error เท่านั้น
+   (`--color-danger*` · .alert) — อย่าเอาแดงไปใช้บอกสถานะธรรมดา
    ══════════════════════════════════════════════════════════════════════════ */
 
 .pos-skin {
-  --color-bg: #f3f2f2;
-  --color-surface: #eae9e9;
-  --color-text: #201e1d;
-  --color-accent: #ec3013;
-  --color-divider: color-mix(in srgb, #201e1d 40%, transparent);
+  /* พื้นจอ (เทาอุ่น) กับพื้นของ "สิ่งของ" (การ์ด แพเนล ช่องกรอก ปุ่มรอง) แยกกัน —
+     โค้ดเดิมใช้ --color-bg เป็นพื้นของสิ่งของทุกชิ้น จึงให้ --color-bg = ขาวนวล
+     แล้วเพิ่ม --color-page เป็นพื้นจอ แทนที่จะไล่แก้ JSX ทีละจุด */
+  --color-page: #f1f0ee;
+  --color-bg: #fafaf9;
+  --color-surface: #eceae7;
+  --color-text: #2b2b2b;
+  --color-muted: #5c5b58;
+  --color-line: #d9d8d5;
+  --color-divider: var(--color-line);
 
-  --color-neutral-100: #f8f4f4;
-  --color-neutral-200: #eae7e7;
-  --color-neutral-300: #d7d3d3;
-  --color-neutral-400: #bab6b6;
-  --color-neutral-500: #9b9797;
-  --color-neutral-600: #7d7979;
-  --color-neutral-700: #605d5d;
-  --color-neutral-800: #444141;
-  --color-neutral-900: #2d2b2b;
+  /* "accent" ของระบบนี้คือถ่าน — ชื่อตัวแปรคงเดิมให้ JSX ที่เขียน var(--color-accent) ใช้ได้ต่อ
+     100-300 = เฉดเทาอ่อนสำหรับพื้น hover/พื้นของที่ต้องเด่นเบา ๆ · 600-800 = ถ่านเข้มขึ้น */
+  --color-accent: #383838;
+  --color-accent-100: #e9e8e5;
+  --color-accent-200: #e1e0dc;
+  --color-accent-300: #d0cfcb;
+  --color-accent-600: #2e2e2e;
+  --color-accent-700: #1f1f1f;
+  --color-accent-800: #1f1f1f;
 
-  --color-accent-100: #fff2ef;
-  --color-accent-200: #ffe0d9;
-  --color-accent-300: #ffc4b8;
-  --color-accent-600: #dd2b0f;
-  --color-accent-700: #ae1800;
-  --color-accent-800: #7c1405;
+  --color-neutral-100: #f6f5f3;
+  --color-neutral-200: #eceae7;
+  --color-neutral-300: #d9d8d5;
+  --color-neutral-400: #bdbbb7;
+  --color-neutral-500: #9a9894;
+  --color-neutral-600: #7a7874;
+  --color-neutral-700: #5c5b58;
+  --color-neutral-800: #444341;
+  --color-neutral-900: #2b2b2b;
 
-  /* **ตรงนี้จงใจเขียน "Archivo" ตรง ๆ ไม่ใช่ var(--font-archivo)**
-     เพราะ var ที่ next/font สร้างให้มีค่าเป็น `"Archivo", "Archivo Fallback"`
-     และ "Archivo Fallback" คือ `local(Arial)` ที่ปรับ metric แล้ว ซึ่งจะกิน
-     กลีฟก่อนตัวถัดไปในสแตกเสมอ (ตั้ง adjustFontFallback:false ที่ตัว loader
-     แล้วไม่ช่วย เพราะ Turbopack ไม่ทำตาม option นั้น — ตรวจจาก @font-face
-     ที่ออกมาจริงทั้ง dev และ build)
+  /* สีเดียวที่ไม่ใช่โทนเทา — error เท่านั้น (PIN ผิด · ข้อความผิดพลาด) */
+  --color-danger: #c0392b;
+  --color-danger-100: #fbecea;
+  --color-danger-800: #8e2a1f;
 
-     เดิมสแตกนี้มี var(--font-noto-thai) คั่นอยู่ เพื่อให้ตัวไทยตกไป Noto
-     ทีละกลีฟ — ตัดออกแล้วเพราะ UI เหลือสองภาษา (เวียดนาม/อังกฤษ) และ Archivo
-     ขอ subset "vietnamese" มาแล้วที่ app/layout.tsx จึงครอบตัวอักษรเวียดนาม
-     ได้เองครบ ไม่ต้องมีฟอนต์คู่แบบที่ภาษาไทยเคยต้องมี
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
 
-     ⚠ ถ้าวันหนึ่งเพิ่มภาษาที่ Archivo ไม่มีกลีฟ (ไทย/ญี่ปุ่น/เกาหลี) ต้องกลับมา
-     เติมฟอนต์คู่ที่นี่ **และ** ตรวจว่ามันอยู่หลัง "Archivo" ไม่ใช่หลัง var */
-  --font-heading: "Archivo", system-ui, sans-serif;
-  --font-body: "Archivo", system-ui, sans-serif;
+  --shadow-sm: 0 1px 2px rgba(43, 43, 43, 0.05), 0 1px 3px rgba(43, 43, 43, 0.04);
+  --shadow-md: 0 4px 16px rgba(43, 43, 43, 0.07);
+  --shadow-lg: 0 18px 44px rgba(43, 43, 43, 0.16);
+
+  /* **เขียนชื่อฟอนต์ตรง ๆ ไม่ใช้ var(--font-fraunces)** — var ของ next/font พก "… Fallback" (= local(Arial)
+     ที่ปรับ metric) ซึ่งกินกลีฟก่อนตัวถัดไปในสแตกเสมอ → ตัวลาวจะไม่มีวันถึง Noto Sans Lao Looped
+     (กับดักเดิมจากสมัย Archivo · ดูคอมเมนต์ใน app/layout.tsx) */
+  --font-heading: "Fraunces", "Noto Sans Lao Looped", Georgia, serif;
+  --font-body: "Nunito", "Noto Sans Lao Looped", system-ui, sans-serif;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -62,37 +76,23 @@
   --space-6: 24px;
   --space-8: 32px;
 
-  --shadow-lg: 0 12px 32px color-mix(in srgb, #2d2b2b 22%, transparent);
-
-  background: var(--color-bg);
+  background: var(--color-page);
   color: var(--color-text);
   font-family: var(--font-body);
-  font-size: 14px;
-  line-height: 1.55;
+  font-size: 15px;
+  line-height: 1.5;
 
   /* ── ⚠ บรรทัดนี้กันบั๊ก "ทั้งหน้าเลื่อนได้" ห้ามลบ ──────────────────────
-     เชลล์ของทุกจอเป็น `h-dvh overflow-hidden` เพื่อให้แต่ละแพเนลเลื่อนแยกกัน
-     แต่ `overflow` **ไม่ตัดลูกที่เป็น `position: absolute` ซึ่งไม่มีบรรพบุรุษ
-     ที่ถูก position ไว้** — ลูกแบบนั้นยึดกับ initial containing block (viewport)
-     จึงทะลุออกไปดันความสูงของทั้ง document ได้
-
-     ตัวที่ทำให้เจอจริง: `sr-only` ของ Tailwind (= `position: absolute`)
-     ที่ใช้ซ่อนข้อความบอกปุ่มให้ screen reader — พอมันอยู่ในลิสต์ยาว ๆ ที่เลื่อนได้
-     ข้อความ 1×1px ที่มองไม่เห็นเลยนั้นดันให้ทั้งหน้าเลื่อนลงไปอีกร้อยกว่า px
-     แล้วแถบหัวจอหลุดหายไปจากจอ โดยที่ tsc/eslint/build ไม่ฟ้องอะไรทั้งสิ้น
-
-     `position: relative` ที่นี่ทำให้เชลล์กลายเป็น containing block ของลูกพวกนั้น
-     ทั้งหมด → โดน `overflow: hidden` ตัดตามปกติ และแก้ให้ครบทั้งสามจอในบรรทัดเดียว
-     (ไม่มีผลต่อหน้าตาเพราะไม่ได้ตั้ง top/left ใด ๆ ให้ตัวเชลล์เอง) */
+     เชลล์ของทุกจอเป็น `h-dvh overflow-hidden` แต่ `overflow` ไม่ตัดลูกที่เป็น
+     `position: absolute` ซึ่งไม่มีบรรพบุรุษที่ถูก position ไว้ (เช่น `sr-only`
+     ของ Tailwind ในลิสต์ยาว) → ดันความสูงของทั้ง document แล้วหัวจอหลุด
+     `position: relative` ทำให้เชลล์เป็น containing block → ถูกตัดตามปกติ */
   position: relative;
 }
 
-/* ระบบนี้ไม่มีมุมมนเลยแม้แต่จุดเดียว (--radius-* ต้นทางเป็น 0px ทั้งหมด)
-   ล้างทับ preflight ของ Tailwind และกันเผลอติด rounded-* มาจากโค้ดเก่า */
 .pos-skin *,
 .pos-skin *::before,
 .pos-skin *::after {
-  border-radius: 0;
   box-sizing: border-box;
 }
 
@@ -102,104 +102,114 @@
 }
 
 .pos-skin ::selection {
-  background: color-mix(in srgb, var(--color-accent) 30%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 22%, transparent);
 }
 
 /* — ตัวอักษร —
-   heading ของระบบนี้คือ weight 800 + tracking ติดลบ ไม่ใช่แค่ "ตัวหนา" */
+   `.display` = ตัวหนา (Nunito 800) · **Fraunces เฉพาะหัวเรื่องและตัวเลขใหญ่** ตาม spec
+   (JSX เดิมใช้ .display กับทุกอย่างที่ "หนา" — ชื่อเมนูข้าง แท็บ ชื่อจาน — เปลี่ยนทั้งหมดเป็น serif แล้วรกตา)
+   ตัดสินจากขนาดที่ JSX เขียนไว้: text-[20px] ขึ้นไป (รวม lg:/xl:) หรือ h1/h2 = Fraunces + แกน SOFT สุด (ปลายมน) */
 .pos-skin .display {
-  font-family: var(--font-heading);
+  font-family: var(--font-body);
   font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.12;
+  letter-spacing: -0.005em;
+  line-height: 1.15;
 }
 
-/* ป้ายกำกับเล็ก ๆ ตัวพิมพ์ใหญ่ระยะห่างกว้าง — ใช้ทั่วทั้ง design เป็นตัวคุมจังหวะ */
+.pos-skin :is(h1, h2).display,
+.pos-skin .display:is(
+    [class*="text-[2"], [class*="text-[3"], [class*="text-[4"],
+    [class*="text-[5"], [class*="text-[6"], [class*="text-[7"]
+  ) {
+  font-family: var(--font-heading);
+  font-variation-settings: "SOFT" 100, "WONK" 0;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+
+/* ป้ายเล็ก — Modernist เป็นตัวพิมพ์ใหญ่ห่าง ๆ · Organic เป็นตัวปกติสีรอง อ่านสบายกว่า */
 .pos-skin .kicker {
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--color-neutral-700);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--color-muted);
 }
 
 .pos-skin .kicker-accent {
-  color: var(--color-accent-700);
-  letter-spacing: 0.18em;
+  color: var(--color-text);
+  font-weight: 800;
 }
 
-/* — โครงสร้าง —
-   เส้น 2px สีหมึกคือตัวแบ่งหลักของระบบนี้ ไม่ใช่เงาหรือมุมมน */
+/* — โครงสร้าง — ตัวแบ่งเป็นเส้นบางสีอ่อน + มุมมน + เงาอ่อน ไม่ใช่เส้นหมึก */
 .pos-skin .rule {
-  height: 2px;
-  background: var(--color-text);
+  height: 1px;
+  background: var(--color-line);
 }
 
 .pos-skin .panel {
-  border: 2px solid var(--color-text);
   background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
 }
 
-/* หัวกล่องของลิสต์ที่จัดกลุ่ม — หมวดเมนู (/admin/menu) และกลุ่มตัวเลือก (/admin/modifiers)
-
-   ทั้งสองหน้าเป็นลิสต์ยาวที่สลับ "หัวกลุ่ม" กับ "แถวรายการ" ไปเรื่อย ๆ และเดิม
-   ทั้งสองอย่างเป็นพื้นขาวเหมือนกัน ต่างกันแค่ความหนาของเส้นคั่น (2px กับ 1px)
-   ซึ่งแยกไม่ออกด้วยสายตาเดียวตอนเลื่อน — ต้องหยุดอ่านตัวหนังสือถึงจะรู้ว่า
-   บรรทัดที่มองอยู่คือชื่อหมวดหรือชื่ออาหาร
-
-   แถบ accent อ่อนตรงนี้เป็น **การแบ่งลำดับชั้นของโครงสร้าง ไม่ใช่การสื่อสถานะ**
-   จึงไม่ขัดกฎ "สถานะทุกอย่างสื่อด้วยความเข้ม ไม่ใช่หลายสี" ใน CLAUDE.md
-   (ยังเป็น accent สีเดียวของระบบ ไม่ได้เพิ่มสีที่สองเข้ามา) */
+/* หัวกลุ่มในลิสต์ยาว (หมวดเมนู /admin/menu · กลุ่มตัวเลือก /admin/modifiers) —
+   พื้นเทาอ่อนแยก "หัวกลุ่ม" ออกจาก "แถวรายการ" ได้ด้วยหางตา */
 .pos-skin .panel-head {
-  background: var(--color-accent-200);
-  border-bottom: 2px solid var(--color-text);
+  background: var(--color-neutral-200);
+  border-bottom: 1px solid var(--color-line);
 }
-
-/* ชื่อกลุ่มเข้มเป็นสี accent ด้วย เพื่อให้หัวกลุ่มอ่านออกตั้งแต่หางตา
-   — 0-3-0 ชนะ .btn (0-2-0) แต่ปุ่มในหัวกล่องไม่มีคลาส .display จึงไม่ชนกัน */
-.pos-skin .panel-head .display { color: var(--color-accent-800); }
-
-/* .tag-accent พื้นเป็น accent-100 (#fff2ef) ซึ่งจมหายไปบนแถบ accent-200
-   จึงกลับด้านให้เป็นชิปพื้นกระดาษบนแถบสีแทน */
+.pos-skin .panel-head .display { color: var(--color-text); }
 .pos-skin .panel-head .tag-accent { background: var(--color-bg); }
 
-/* เส้นตารางในกริด: พื้นหลังหมึก + gap 2px แล้วให้ลูกทับด้วยพื้นของตัวเอง
-   ได้เส้นคั่นคมกริบทุกช่องโดยไม่ต้องคิดเรื่อง border ซ้อนกันที่ขอบ */
+/* กริดการ์ด (ชื่อเก่า .ink-grid) — ช่องห่าง 12px แต่ละช่องเป็นการ์ดมุมมนของตัวเอง
+   `overflow: hidden` ให้ลิงก์/ปุ่มที่เต็มช่องถูกตัดตามมุมมน (ไม่งั้นมุมเหลี่ยมโผล่ตอน hover) */
 .pos-skin .ink-grid {
   display: grid;
-  gap: 2px;
-  background: var(--color-text);
-  border: 2px solid var(--color-text);
+  gap: 12px;
 }
 
+.pos-skin .ink-grid > * {
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+/* แถวชิป (ชื่อเก่า .ink-row) — ตัวเลือกแต่ละตัวเป็น pill ของตัวเอง มีกรอบบาง · ตัวที่เลือก (.is-active) เป็นถ่านทึบ
+   (ไม่ใช่ราง pill ก้อนเดียว — ตัวเลือกเมนูที่ตัดหลายบรรทัดจะกลายเป็นวงรียักษ์ · วัดจากภาพหน้าตัวเลือกเมนูแล้ว) */
 .pos-skin .ink-row {
   display: flex;
-  gap: 2px;
-  background: var(--color-text);
-  border: 2px solid var(--color-text);
+  gap: 8px;
 }
 
-.pos-skin .ink-grid > *,
 .pos-skin .ink-row > * {
   background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
 }
 
-/* — ปุ่ม — */
+/* — ปุ่ม — pill ทุกตัว · สูงอย่างน้อย 44px (กดตอนมือยุ่ง) */
 .pos-skin .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
+  min-height: 44px;
   cursor: pointer;
   text-decoration: none;
-  font-family: var(--font-heading);
+  font-family: var(--font-body);
   font-weight: 800;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.2;
   color: var(--color-text);
   background: transparent;
   border: 1px solid transparent;
-  padding: var(--space-2) calc(var(--space-3) * 1.2);
-  transition: background-color 120ms ease;
+  border-radius: var(--radius-pill);
+  /* ⚠ px-* ของ Tailwind ทับค่านี้ไม่ได้ (utility อยู่ใน @layer · กฎนี้ไม่อยู่) — ค่ากว้างเกินทำให้แถวปุ่มเล็กล้นจอ 390px */
+  padding: 10px 16px;
+  transition: background-color 120ms ease, box-shadow 120ms ease;
 }
 
 .pos-skin .btn:disabled,
@@ -210,19 +220,33 @@
 
 .pos-skin .btn-primary {
   background: var(--color-accent);
-  color: var(--color-bg);
+  color: #fff;
+  box-shadow: var(--shadow-sm);
 }
 .pos-skin .btn-primary:not(:disabled):hover { background: var(--color-accent-600); }
 .pos-skin .btn-primary:not(:disabled):active { background: var(--color-accent-700); }
 
-.pos-skin .btn-secondary { border-color: var(--color-divider); }
-.pos-skin .btn-secondary:not(:disabled):hover { background: color-mix(in srgb, var(--color-text) 7%, transparent); }
-.pos-skin .btn-secondary:not(:disabled):active { background: color-mix(in srgb, var(--color-text) 14%, transparent); }
+/* ปุ่มหลักเต็มความกว้าง = ปุ่มปลายทางของจอ (ส่งครัว · ยืนยันรับเงิน · เปิดกะ) → 56px */
+.pos-skin .btn-primary.btn-block { min-height: 56px; font-size: 16px; }
 
-.pos-skin .btn-ghost { color: var(--color-accent); padding-inline: var(--space-1); }
-.pos-skin .btn-ghost:not(:disabled):hover { background: color-mix(in srgb, var(--color-accent) 10%, transparent); }
+.pos-skin .btn-secondary {
+  background: var(--color-bg);
+  border-color: var(--color-line);
+}
+.pos-skin .btn-secondary:not(:disabled):hover { background: var(--color-neutral-200); }
+.pos-skin .btn-secondary:not(:disabled):active { background: var(--color-accent-300); }
 
-/* ปุ่มบนกริดหมึก: ขอบมาจากกริดแล้ว ตัวปุ่มจึงมีแค่พื้นหลัง */
+/* ปุ่มรองในแถวชิป .ink-row (เช่น เลือกวิธีรับเงิน Tiền mặt / QR) — พื้นของตัวเองเสมอ
+   (0-3-0 ชนะ .pos-skin .btn-secondary 0-2-0 · เคยเป็นบั๊ก "ปุ่ม QR ดำไม่มีป้าย" สมัย Modernist) */
+.pos-skin .ink-row > .btn-secondary { background: var(--color-bg); border-color: var(--color-line); }
+.pos-skin .ink-row > .btn-secondary:not(:disabled):hover { background: var(--color-neutral-200); }
+
+.pos-skin .btn-ghost { color: var(--color-text); padding-inline: var(--space-3); text-decoration: underline; text-underline-offset: 3px; }
+.pos-skin .btn-ghost:not(:disabled):hover { background: var(--color-neutral-200); }
+
+/* ปุ่มแป้น (PIN) — `all: unset` ล้างทุกอย่างรวมถึงกรอบ/มุมที่ .ink-grid > * ให้มา จึงต้องตั้งเองที่นี่
+   (specificity 0-2-0 ชนะ utility ของ Tailwind — ความสูงต้องตั้งที่นี่ ไม่ใช่ py-* ที่ component ·
+   ขนาดตัวอักษรตั้งด้วย style={{ fontSize }} ที่ component เพราะ inline style ชนะ all: unset เสมอ) */
 .pos-skin .btn-tile {
   all: unset;
   cursor: pointer;
@@ -232,85 +256,91 @@
   justify-content: center;
   text-align: center;
   background: var(--color-bg);
-  font-family: var(--font-heading);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  font-family: var(--font-body);
   font-weight: 800;
   transition: background-color 120ms ease;
-  /*
-   * min-height ที่นี่ ไม่ใช่ py-* ที่ component — `all: unset` ข้างบนมี
-   * specificity (0,2,0) ซึ่งชนะ utility คลาสเดี่ยวของ Tailwind (0,1,0) เสมอ
-   * ต่อให้ component เขียน py-9 ก็โดนรีเซ็ตกลับเป็น 0 เงียบ ๆ โดยไม่มี error
-   * ให้เห็น (กับดักเดียวกับ specificity ของ .ink-row ที่ CLAUDE.md เตือนไว้แล้ว
-   * ในหัวข้อ 4) — ต้องแก้ค่าเริ่มต้นที่นี่แทน เผื่อปุ่มแป้น PIN บนจอสัมผัสให้กดง่ายขึ้น
-   *
-   * ไม่ตั้ง font-size ที่นี่เพราะปุ่มแต่ละแบบ (ตัวเลข/"Clear"/⌫) ต้องการขนาดต่างกัน
-   * — component ตั้งด้วย `style={{ fontSize }}` แทน เพราะ inline style ชนะ
-   * `all: unset` ได้เสมอไม่ว่า specificity ของ selector จะเท่าไหร่
-   */
   min-height: 84px;
 }
-.pos-skin .btn-tile:not(:disabled):hover { background: var(--color-accent-200); }
+.pos-skin .btn-tile:not(:disabled):hover { background: var(--color-neutral-200); }
+.pos-skin .btn-tile:not(:disabled):active { background: var(--color-accent-300); }
 .pos-skin .btn-tile:disabled { opacity: 0.4; cursor: not-allowed; }
 
-/* สถานะ "เลือกอยู่" ของทุก segmented control ในระบบนี้ = พื้น accent ตัวหนังสือขาว */
+/* สถานะ "เลือกอยู่" ของทุก segmented control = ถ่านทึบ ตัวหนังสือขาว */
 .pos-skin .is-active {
   background: var(--color-accent);
+  border-color: var(--color-accent);
   color: #fff;
 }
-.pos-skin .is-active:hover { background: var(--color-accent); }
+.pos-skin .is-active:hover,
+.pos-skin .ink-row > .is-active:not(:disabled):hover { background: var(--color-accent); }
 
 .pos-skin .btn-block { width: 100%; }
 
-/* — ฟอร์ม — */
+/* — ฟอร์ม — ช่องบรรทัดเดียวเป็น pill · textarea มุมมนธรรมดา (pill กับหลายบรรทัดดูผิด) */
 .pos-skin .input {
   width: 100%;
-  min-height: 36px;
-  padding: 8px 12px;
+  min-height: 44px;
+  padding: 10px 18px;
   font: inherit;
-  font-size: 14px;
+  font-size: 15px;
   color: var(--color-text);
   caret-color: var(--color-accent);
   background: var(--color-bg);
-  border: 2px solid var(--color-text);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
 }
+.pos-skin textarea.input { border-radius: var(--radius-md); }
 .pos-skin .input::placeholder { color: var(--color-neutral-500); }
-.pos-skin .input:focus-visible { border-color: var(--color-accent); outline-offset: 0; }
+.pos-skin .input:focus-visible {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 14%, transparent);
+}
 
 .pos-skin select.input {
   appearance: none;
   background-image: linear-gradient(45deg, transparent 50%, var(--color-text) 50%),
     linear-gradient(135deg, var(--color-text) 50%, transparent 50%);
-  background-position: calc(100% - 18px) center, calc(100% - 12px) center;
+  background-position: calc(100% - 22px) center, calc(100% - 16px) center;
   background-size: 6px 6px, 6px 6px;
   background-repeat: no-repeat;
-  padding-right: 34px;
+  padding-right: 40px;
 }
 
-/* — ป้ายสถานะ — */
+/* — ป้ายสถานะ (ชิป) — pill · ทึบ = ต้องทำ/เร่ง · เทา = ข้อมูล */
 .pos-skin .tag {
   display: inline-flex;
   align-items: center;
-  font-size: 11px;
-  letter-spacing: 0.02em;
-  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  padding: 3px 11px;
+  border-radius: var(--radius-pill);
   white-space: nowrap;
 }
-.pos-skin .tag-accent { background: var(--color-accent-100); color: var(--color-accent-800); }
+.pos-skin .tag-accent { background: var(--color-neutral-200); color: var(--color-text); }
 .pos-skin .tag-neutral { background: var(--color-neutral-200); color: var(--color-neutral-800); }
 .pos-skin .tag-solid { background: var(--color-accent); color: #fff; }
-.pos-skin .tag-outline { border: 2px solid var(--color-text); }
+.pos-skin .tag-outline { border: 1px solid var(--color-line); background: var(--color-bg); }
 
-/* — ตัวเพิ่ม/ลดจำนวน — กรอบเดียวแบ่งในด้วยเส้น 2px ตาม design */
+/* — ตัวเพิ่ม/ลดจำนวน — pill เดียว แบ่งในด้วยเส้นอ่อน */
 .pos-skin .stepper {
   display: flex;
   align-items: stretch;
-  border: 2px solid var(--color-text);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-pill);
   background: var(--color-bg);
+  overflow: hidden;
 }
 .pos-skin .stepper > * { display: flex; }
 .pos-skin .stepper button {
   all: unset;
   cursor: pointer;
-  min-width: 38px;
+  min-width: 44px;
+  min-height: 40px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -318,48 +348,48 @@
   line-height: 1;
   transition: background-color 120ms ease;
 }
-.pos-skin .stepper button:not(:disabled):hover { background: var(--color-accent-200); }
+.pos-skin .stepper button:not(:disabled):hover { background: var(--color-neutral-200); }
 .pos-skin .stepper button:disabled { opacity: 0.4; cursor: not-allowed; }
 .pos-skin .stepper .stepper-value {
-  min-width: 42px;
+  min-width: 40px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 700;
-  border-left: 2px solid var(--color-text);
-  border-right: 2px solid var(--color-text);
+  font-weight: 800;
+  border-left: 1px solid var(--color-line);
+  border-right: 1px solid var(--color-line);
 }
 
 /* — ตาราง — */
 .pos-skin .table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .pos-skin .table th {
   text-align: left;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-neutral-700);
-  padding: var(--space-2);
-  border-bottom: 2px solid var(--color-text);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--color-muted);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-line);
 }
 .pos-skin .table td {
-  padding: var(--space-2);
-  border-bottom: 1px solid var(--color-neutral-300);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-neutral-200);
 }
 
-/* — แจ้งเตือน error — ระบบนี้ไม่มีสีแดงชุดที่สอง ใช้ accent เป็นสีเตือนเลย */
+/* — แจ้งเตือน error — ที่เดียวในระบบที่ใช้สีแดง */
 .pos-skin .alert {
-  border: 2px solid var(--color-accent);
-  background: var(--color-accent-100);
-  color: var(--color-accent-800);
-  padding: var(--space-2) var(--space-3);
-  font-size: 13px;
+  border: 1px solid color-mix(in srgb, var(--color-danger) 35%, transparent);
+  background: var(--color-danger-100);
+  color: var(--color-danger-800);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  font-size: 14px;
 }
 
 /* — โมดัล — */
 .pos-skin .scrim {
   position: fixed;
   inset: 0;
-  background: rgba(32, 30, 29, 0.55);
+  background: rgba(43, 43, 43, 0.4);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -368,108 +398,75 @@
 }
 .pos-skin .modal {
   background: var(--color-bg);
-  border: 2px solid var(--color-text);
+  border-radius: var(--radius-xl);
   box-shadow: var(--shadow-lg);
   display: flex;
   flex-direction: column;
   max-height: 100%;
+  overflow: hidden;
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
-   จอครัว (KDS) — โหมดกลับสีของ design system เดิม (บทที่ 8)
+   จอครัว (KDS) — โหมดกลับสีของ design system เดียวกัน  →  class="pos-skin kds-skin"
 
-   **ใช้คู่กับ .pos-skin เสมอ ไม่ใช่แทนที่**  →  class="pos-skin kds-skin"
+   นิยาม token ชุดใหม่ทับบน element เดียวกัน = กลับสีทั้งระบบฟรีโดยไม่ก๊อปคลาสไปเขียนซ้ำ
+   (.pos-skin.kds-skin 0-2-0 ชนะ .pos-skin 0-1-0)
 
-   ทำแบบนี้เพราะทุกกฎในบล็อกด้านบนเขียนเป็น `var(--color-*)` ไว้หมดแล้ว
-   การนิยาม token ชุดใหม่ทับบนตัว element เดียวกันจึงกลับสีทั้งระบบให้ฟรี
-   โดยไม่ต้องก๊อป .btn / .ink-grid / .tag / .alert ไปเขียนซ้ำอีกชุด —
-   ซึ่งถ้าก๊อป วันที่แก้ระยะห่างของปุ่มจะต้องไล่แก้สองที่แล้วลืมที่หนึ่งแน่นอน
-   (specificity ของ .pos-skin.kds-skin สูงกว่า .pos-skin จึงชนะโดยไม่ต้องใช้ !important)
-
-   ทำไมจอครัวต้องมืด ทั้งที่ระบบทั้งระบบเป็นกระดาษขาว:
-     - จอครัวเปิดค้างทั้งวันในระยะสายตา 1-3 เมตร พื้นขาวเต็มจอตลอดกะคือแสงจ้า
-       ที่ยิงใส่คนทำงานแปดชั่วโมง ต่างจากจอ POS ที่พนักงานก้มมองเป็นช่วง ๆ
-     - ครัวมีไอน้ำมันเกาะหน้าจอ ตัวอักษรสว่างบนพื้นมืดยังอ่านออกเมื่อจอเลอะ
-       ส่วนพื้นขาวจะกลายเป็นฝ้าเทาทั้งแผ่น
-
-   ตัว "เส้นหมึก 2px" ของ design ยังอยู่ครบ แค่กลับเป็นเส้นสว่างบนพื้นมืด
-   ภาษาของระบบจึงยังเป็นภาษาเดียวกัน ไม่ใช่ design ที่สองที่บังเอิญอยู่โปรเจกต์เดียวกัน
+   ทำไมมืด: จอครัวเปิดค้างทั้งวันในระยะ 1-3 เมตร พื้นสว่างเต็มจอคือแสงจ้าตลอดกะ ·
+   ไอน้ำมันเกาะจอ ตัวอักษรสว่างบนพื้นมืดยังอ่านออกเมื่อจอเลอะ
+   ถ่านของฝั่ง POS กลับเป็น "เทาอุ่นสว่าง" ที่นี่ — ปุ่มหลักจึงเป็นพื้นสว่างตัวหนังสือถ่าน
    ══════════════════════════════════════════════════════════════════════════ */
 
 .pos-skin.kds-skin {
-  --color-bg: #16110f;
-  --color-surface: #201b19;
-  /* "หมึก" ของจอนี้คือสีสว่าง — ทุกที่ที่เขียน border-[var(--color-text)] ไว้
-     จะกลายเป็นเส้นสว่างบนพื้นมืดเองโดยไม่ต้องแก้ JSX สักบรรทัด */
-  --color-text: #f5efec;
-  --color-divider: color-mix(in srgb, #f5efec 40%, transparent);
+  --color-page: #1a1918;
+  --color-bg: #252422;
+  --color-surface: #2e2d2b;
+  --color-text: #f1f0ee;
+  --color-muted: #b5b3ae;
+  --color-line: #3b3936;
 
-  /* accent สว่างขึ้นกว่าฝั่ง POS เพราะ #ec3013 บนพื้นดำ contrast ไม่พอสำหรับ
-     ตัวอักษรเล็ก — ยังเป็นสีเดียวกันในสายตาคน แต่อ่านออกจากระยะสองเมตร */
-  --color-accent: #ff5533;
+  --color-accent: #f1f0ee;
+  --color-accent-100: #33312f;
+  --color-accent-200: #3d3b38;
+  --color-accent-300: #4a4845;
+  --color-accent-600: #ffffff;
+  --color-accent-700: #d9d8d5;
+  --color-accent-800: #f1f0ee;
 
-  /* ไล่เฉดกลับด้าน: 100 = เข้มสุด (ใช้เป็นพื้น), 800 = สว่างสุด (ใช้เป็นตัวอักษร)
-     เพื่อให้ .tag-accent / .alert ที่เขียนว่า "พื้น 100 ตัวอักษร 800" ยังถูกต้อง */
-  --color-accent-100: #3a1109;
-  --color-accent-200: #52190f;
-  --color-accent-300: #6d2113;
-  --color-accent-600: #ff6b4d;
-  --color-accent-700: #ff8f78;
-  --color-accent-800: #ffc9bd;
+  --color-neutral-100: #22211f;
+  --color-neutral-200: #2e2d2b;
+  --color-neutral-300: #3b3936;
+  --color-neutral-400: #55534f;
+  --color-neutral-500: #7a7874;
+  --color-neutral-600: #9a9894;
+  --color-neutral-700: #b5b3ae;
+  --color-neutral-800: #d9d8d5;
+  --color-neutral-900: #f1f0ee;
 
-  --color-neutral-100: #221d1b;
-  --color-neutral-200: #2d2725;
-  --color-neutral-300: #423b38;
-  --color-neutral-400: #574f4b;
-  --color-neutral-500: #7b736f;
-  --color-neutral-600: #9a9290;
-  --color-neutral-700: #bbb3b0;
-  --color-neutral-800: #d8d1ce;
-  --color-neutral-900: #f0eae7;
+  --color-danger: #ff7a6b;
+  --color-danger-100: #3a1814;
+  --color-danger-800: #ffc6bd;
 
-  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 18px 44px rgba(0, 0, 0, 0.55);
 
-  /* ฐาน 16px ไม่ใช่ 14px — จอครัวอ่านจากระยะไกลกว่าจอ POS หนึ่งช่วงแขน
-     ตั้งที่ฐานทีเดียวเพื่อให้ทุกอย่างที่เขียนเป็น em/rem โตตามเองทั้งจอ */
+  /* ฐาน 16px — จอครัวอ่านจากระยะไกลกว่าจอ POS หนึ่งช่วงแขน */
   font-size: 16px;
 }
 
-/* ปุ่ม accent บนพื้นมืด: ตัวอักษรต้องเป็นขาว ไม่ใช่ var(--color-bg) ที่ตอนนี้เกือบดำ
-   (กฎเดิมเขียนว่า color: var(--color-bg) ซึ่งถูกสำหรับพื้นกระดาษ แต่กลับด้านแล้วผิด) */
-.pos-skin.kds-skin .btn-primary {
-  color: #fff;
+/* ของที่ "ทึบ = accent" บนพื้นมืด: accent เป็นสีสว่าง ตัวหนังสือต้องเป็นถ่าน ไม่ใช่ขาว */
+.pos-skin.kds-skin .btn-primary,
+.pos-skin.kds-skin .is-active,
+.pos-skin.kds-skin .tag-solid {
+  color: #1f1f1f;
 }
 
-/* พื้นของช่องในกริดหมึกใช้ surface ไม่ใช่ bg — ยกการ์ดใบสั่งให้ลอยขึ้นจากพื้นจอ
-   หนึ่งขั้นโดยไม่ต้องใช้เงา (ระบบนี้ไม่ใช้เงาเป็นตัวแบ่ง) */
-.pos-skin.kds-skin .ink-grid > *,
-.pos-skin.kds-skin .ink-row > * {
-  background: var(--color-surface);
-}
-
-/* ── กริดหมึกที่ "แถวสุดท้ายไม่เต็ม" ────────────────────────────────────────
-   .ink-grid วาดเส้นด้วยการเอาพื้นหมึกของตัวเองโผล่ผ่านช่อง gap ซึ่งสวยเมื่อ
-   จำนวนช่องหารด้วยจำนวนคอลัมน์ลงตัว แต่พอไม่ลงตัว (โต๊ะ 5 ตัวในกริด 4 คอลัมน์)
-   ช่องที่เหลือของแถวสุดท้ายจะกลายเป็น "แผ่นหมึกทึบ" ค้างอยู่กลางจอ
-
-   ตัวนี้กลับวิธีวาดเส้น: พื้นกริดเป็นกระดาษ แล้วให้ "แต่ละช่อง" วาดวงแหวนหมึก
-   1px รอบตัวเอง — ช่องที่ติดกันสองช่องยิงวงแหวนเข้าหากันในช่อง gap 2px
-   จึงได้เส้นหนา 2px เท่าเดิมเป๊ะ ส่วนที่ไม่มีช่องอยู่ก็ไม่มีใครวาดอะไร = กระดาษเปล่า
-
-   **เป็นคลาสเสริมแบบ opt-in ไม่ได้แก้ .ink-grid เดิม** เพราะแป้น PIN
-   ใช้ .btn-tile ที่มี `all: unset` ซึ่งจะล้าง box-shadow ทิ้ง — กริดที่เต็มอยู่แล้ว
-   ไม่ต้องแก้อะไร และไม่ควรเสี่ยงให้มันเปลี่ยนตาม
-   ──────────────────────────────────────────────────────────────────────── */
+/* ── กริดที่ "แถวสุดท้ายไม่เต็ม" (.ink-grid-sparse) ─────────────────────────
+   สมัย Modernist ต้องมีคลาสนี้เพราะเส้นหมึกวาดจากพื้นกริด (ช่องว่างกลายเป็นแผ่นหมึกทึบ)
+   ตอนนี้แต่ละช่องเป็นการ์ดของตัวเองแล้ว ช่องว่างจึงเป็นพื้นจอเปล่าอยู่แล้ว — คงคลาสไว้ให้ JSX เดิมใช้ได้ */
 .pos-skin .ink-grid-sparse {
-  background: var(--color-bg);
-}
-
-.pos-skin .ink-grid-sparse > * {
-  box-shadow: 0 0 0 1px var(--color-text);
-}
-
-.pos-skin.kds-skin .ink-grid-sparse {
-  background: var(--color-surface);
+  background: transparent;
 }
 
 /* ─────────────────────────────────────────────────────────────────────────

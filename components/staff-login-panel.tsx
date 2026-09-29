@@ -54,7 +54,7 @@ export async function StaffLoginPanel({
         แถบเดียวแนวนอน ไม่ใช่ป้ายซ้อนสองบรรทัด — วัดแล้วแบบสองบรรทัดสูง 63px
         ซึ่งดันหน้าล็อกอินให้เลื่อนได้ที่ 1440x900 (เดิมพอดีจอ) · แบบนี้เหลือ ~40px
       */}
-      <div className="flex items-center justify-between gap-3 border-2 border-[var(--color-text)] px-4 py-2">
+      <div className="flex items-center justify-between gap-3 border border-[var(--color-line)] px-4 py-2">
         <span className="flex min-w-0 items-baseline gap-2">
           <span className="kicker whitespace-nowrap">{t("device.branch")}</span>
           <span className="display truncate text-[15px]">{device.branchName}</span>

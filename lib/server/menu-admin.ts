@@ -1,7 +1,8 @@
 import "server-only";
 
-import type { Prisma } from "@/lib/generated/prisma/client";
+import { Prisma } from "@/lib/generated/prisma/client";
 import type { Currency } from "@/lib/generated/prisma/enums";
+import type { MenuTranslations } from "@/lib/menu-i18n";
 import { parseMoneyInput } from "@/lib/money";
 import { canEditChainMenu, canEditMenu, canToggleMenuAvailability } from "@/lib/rbac";
 import { REALTIME_EVENT_VERSION } from "@/lib/realtime-events";
@@ -61,6 +62,18 @@ type MenuFailure = { errorKey: MessageKey; params?: MessageParams };
 export type MenuAdminResult<T = object> = ({ ok: true } & T) | { ok: false; errorKey: MessageKey; params?: MessageParams };
 
 const CHAIN_DENIED = { ok: false, errorKey: "error.cannot_edit_chain_menu" } as const;
+
+/**
+ * คำแปลชื่อเมนู (`lib/menu-i18n.ts`) — **undefined = ไม่แตะของเดิม** (ผู้เรียกที่ไม่รู้จักคำแปล เช่นสคริปต์เก่า ไม่ล้างให้) ·
+ * null = ล้าง (Json nullable ต้องส่ง `Prisma.DbNull` ไม่ใช่ null ตรง ๆ) · object = บันทึก (ประกอบด้วย `buildMenuTranslations()` แล้ว)
+ */
+function translationsData(translations: MenuTranslations | null | undefined) {
+  if (translations === undefined) {
+    return {};
+  }
+
+  return { translations: translations === null ? Prisma.DbNull : (translations as Prisma.InputJsonValue) };
+}
 
 /** แถวของใคร → ต้องมีสิทธิ์อะไร (ของเชนแก้ครั้งเดียวกระทบทุกร้าน จึงแคบกว่า) */
 function canEditOwner(staff: CurrentStaff, owner: MenuOwner): boolean {
@@ -415,7 +428,7 @@ export async function moveSortOrder(
  */
 export async function upsertCategory(
   staff: CurrentStaff,
-  input: { id: string | null; name: string; owner?: MenuOwner },
+  input: { id: string | null; name: string; owner?: MenuOwner; translations?: MenuTranslations | null },
 ): Promise<MenuAdminResult<{ id: string }>> {
   if (!canEditMenu(staff.role)) {
     return { ok: false, errorKey: "error.cannot_edit_category" as const };
@@ -443,7 +456,10 @@ export async function upsertCategory(
 
   const id = await prisma.$transaction(async (tx) => {
     if (existing) {
-      await tx.menuCategory.update({ where: { id: existing.id }, data: { name } });
+      await tx.menuCategory.update({
+        where: { id: existing.id },
+        data: { name, ...translationsData(input.translations) },
+      });
 
       await writeAudit(tx, staff, "menu.category.update", "category", existing.id, {
         scope: owner,
@@ -458,6 +474,7 @@ export async function upsertCategory(
       data: {
         ...ownerData(staff, owner),
         name,
+        ...translationsData(input.translations),
         sortOrder: await nextSortOrder(tx, "category", staff.branch, owner, null),
       },
     });
@@ -483,6 +500,7 @@ export async function upsertMenuItem(
     imageUrl: string | null;
     basePriceText: string;
     owner?: MenuOwner;
+    translations?: MenuTranslations | null;
   },
 ): Promise<MenuAdminResult<{ id: string }>> {
   if (!canEditMenu(staff.role)) {
@@ -567,6 +585,7 @@ export async function upsertMenuItem(
     stationCode,
     imageUrl: input.imageUrl,
     basePrice,
+    ...translationsData(input.translations),
   };
 
   const id = await prisma.$transaction(async (tx) => {
@@ -845,8 +864,9 @@ export async function upsertModifierGroup(
     required: boolean;
     minSelect: number;
     maxSelect: number;
-    modifiers: { id: string | null; name: string; priceDeltaText: string }[];
+    modifiers: { id: string | null; name: string; priceDeltaText: string; translations?: MenuTranslations | null }[];
     owner?: MenuOwner;
+    translations?: MenuTranslations | null;
   },
 ): Promise<MenuAdminResult<{ id: string }>> {
   if (!canEditMenu(staff.role)) {
@@ -884,7 +904,12 @@ export async function upsertModifierGroup(
   }
 
   const currency = await priceCurrency(staff, owner);
-  const parsed: { id: string | null; name: string; priceDelta: number }[] = [];
+  const parsed: {
+    id: string | null;
+    name: string;
+    priceDelta: number;
+    translations: MenuTranslations | null | undefined;
+  }[] = [];
 
   for (const row of rows) {
     const priceDelta = parseMoneyInput(row.priceDeltaText.trim() || "0", currency);
@@ -897,7 +922,7 @@ export async function upsertModifierGroup(
       };
     }
 
-    parsed.push({ id: row.id, name: row.name.trim(), priceDelta });
+    parsed.push({ id: row.id, name: row.name.trim(), priceDelta, translations: row.translations });
   }
 
   const validation = validateSelectionRules({
@@ -917,6 +942,7 @@ export async function upsertModifierGroup(
       required: input.required,
       minSelect: input.minSelect,
       maxSelect: input.maxSelect,
+      ...translationsData(input.translations),
     };
 
     const groupId = existing
@@ -939,7 +965,12 @@ export async function upsertModifierGroup(
       if (current) {
         await tx.modifier.update({
           where: { id: current.id },
-          data: { name: row.name, priceDelta: row.priceDelta, sortOrder: index + 1 },
+          data: {
+            name: row.name,
+            priceDelta: row.priceDelta,
+            sortOrder: index + 1,
+            ...translationsData(row.translations),
+          },
         });
         keptIds.push(current.id);
         continue;
@@ -953,6 +984,7 @@ export async function upsertModifierGroup(
           name: row.name,
           priceDelta: row.priceDelta,
           sortOrder: index + 1,
+          ...translationsData(row.translations),
         },
       });
       keptIds.push(created.id);

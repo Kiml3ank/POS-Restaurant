@@ -55,7 +55,7 @@ export function StaffMealPanel({
 
   if (currentStaffCustomer) {
     return (
-      <div className="flex flex-col gap-2 border-2 border-[var(--color-accent)] bg-[var(--color-accent-100)] p-3">
+      <div className="flex flex-col gap-2 border border-[var(--color-accent)] bg-[var(--color-accent-100)] p-3">
         <div className="flex items-baseline justify-between gap-2">
           <span className="kicker kicker-accent">{t("meal.flagged", { pct: discountLabel })}</span>
         </div>
@@ -67,7 +67,7 @@ export function StaffMealPanel({
         {canEdit ? (
           <form action={clearAction}>
             <input type="hidden" name="tableId" value={tableId} />
-            <input type="hidden" name="sessionId" value={sessionId ?? ""} />
+        <input type="hidden" name="sessionId" value={sessionId ?? ""} />
             <SubmitButton pendingLabel={t("meal.clearing")} className="btn btn-secondary h-9 w-full text-[13px]">
               {t("meal.clear")}
             </SubmitButton>
@@ -96,57 +96,61 @@ export function StaffMealPanel({
    * ของที่ใช้นาน ๆ ครั้งไม่ควรกินที่เท่าของที่ใช้ทุกครั้ง
    */
   return (
-    <form action={setAction} className="flex flex-col gap-1.5">
-      {/*
-        ── ถ้อยคำต้องเป็น "คำถาม" ไม่ใช่ "ยอด" ──────────────────────────────
-        รอบแรกเขียนหัวข้อว่า "ส่วนลดพนักงาน 10%" ซึ่งอยู่ต่อจากแถว
-        ค่าอาหาร / เซอร์วิสชาร์จ / VAT พอดี — คนอ่านจึงเข้าใจว่า **บิลนี้ถูกลด 10%
-        ไปแล้ว** ทั้งที่มันคือช่องให้เลือกว่าจะลดหรือไม่ (ผู้ใช้รายงานเข้ามาจริง)
-
-        แถวยอดเงินทุกแถวในแพเนลนี้เป็นรูปแบบ "ป้าย ... จำนวนเงิน" การเอาหัวข้อ
-        ที่หน้าตาเหมือนป้ายมาวางต่อท้ายจึงถูกอ่านเป็นแถวยอดเงินโดยอัตโนมัติ
-        — ประโยคคำถามอ่านผิดแบบนั้นไม่ได้
-      */}
-      <span className="kicker">{t("meal.question")}</span>
-      <input type="hidden" name="tableId" value={tableId} />
-            <input type="hidden" name="sessionId" value={sessionId ?? ""} />
-
-      <div className="flex items-stretch gap-2">
+    // พับไว้เป็นค่าเริ่มต้น (งาน UI ชิ้นที่ 2) — บิลที่ติดธงแล้วใช้กิ่งด้านบนซึ่งไม่พับ เห็นทันทีว่าบิลนี้ลดราคาอยู่
+    <details>
+      <summary className="kicker cursor-pointer">{t("meal.summary")}</summary>
+      <form action={setAction} className="flex flex-col gap-1.5 pt-2">
         {/*
-          ค่าเริ่มต้นเป็นค่าว่างเสมอ **ห้ามเลือกคนแรกไว้ให้** — ปุ่มที่กดพลาดครั้งเดียว
-          แล้วได้ส่วนลดพร้อมชื่อคนที่ไม่ได้กิน คือสิ่งที่ทั้งเสียเงินและเสียหลักฐาน
+          ── ถ้อยคำต้องเป็น "คำถาม" ไม่ใช่ "ยอด" ──────────────────────────────
+          รอบแรกเขียนหัวข้อว่า "ส่วนลดพนักงาน 10%" ซึ่งอยู่ต่อจากแถว
+          ค่าอาหาร / เซอร์วิสชาร์จ / VAT พอดี — คนอ่านจึงเข้าใจว่า **บิลนี้ถูกลด 10%
+          ไปแล้ว** ทั้งที่มันคือช่องให้เลือกว่าจะลดหรือไม่ (ผู้ใช้รายงานเข้ามาจริง)
+
+          แถวยอดเงินทุกแถวในแพเนลนี้เป็นรูปแบบ "ป้าย ... จำนวนเงิน" การเอาหัวข้อ
+          ที่หน้าตาเหมือนป้ายมาวางต่อท้ายจึงถูกอ่านเป็นแถวยอดเงินโดยอัตโนมัติ
+          — ประโยคคำถามอ่านผิดแบบนั้นไม่ได้
         */}
-        <select
-          name="staffCustomerId"
-          required
-          defaultValue=""
-          aria-label={t("meal.whoEats")}
-          className="input h-9 min-w-0 flex-1 text-[13px]"
-        >
-          <option value="" disabled>
-            {t("meal.select")}
-          </option>
-          {staffOptions.map((option) => (
-            <option key={option.id} value={option.id}>
-              {option.code} · {option.name}
+        <span className="kicker">{t("meal.question")}</span>
+        <input type="hidden" name="tableId" value={tableId} />
+              <input type="hidden" name="sessionId" value={sessionId ?? ""} />
+
+        <div className="flex items-stretch gap-2">
+          {/*
+            ค่าเริ่มต้นเป็นค่าว่างเสมอ **ห้ามเลือกคนแรกไว้ให้** — ปุ่มที่กดพลาดครั้งเดียว
+            แล้วได้ส่วนลดพร้อมชื่อคนที่ไม่ได้กิน คือสิ่งที่ทั้งเสียเงินและเสียหลักฐาน
+          */}
+          <select
+            name="staffCustomerId"
+            required
+            defaultValue=""
+            aria-label={t("meal.whoEats")}
+            className="input h-9 min-w-0 flex-1 text-[13px]"
+          >
+            <option value="" disabled>
+              {t("meal.select")}
             </option>
-          ))}
-        </select>
+            {staffOptions.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.code} · {option.name}
+              </option>
+            ))}
+          </select>
 
-        {/* เปอร์เซ็นต์อยู่บน "ปุ่ม" ไม่ใช่บนหัวข้อ — บอกว่ากดแล้วจะเกิดอะไร ไม่ใช่บอกว่าเกิดไปแล้ว */}
-        <SubmitButton
-          pendingLabel={t("common.saving")}
-          className="btn btn-secondary h-9 flex-none px-3 text-[13px] whitespace-nowrap"
-        >
-          {t("meal.apply", { pct: discountLabel })}
-        </SubmitButton>
-      </div>
+          {/* เปอร์เซ็นต์อยู่บน "ปุ่ม" ไม่ใช่บนหัวข้อ — บอกว่ากดแล้วจะเกิดอะไร ไม่ใช่บอกว่าเกิดไปแล้ว */}
+          <SubmitButton
+            pendingLabel={t("common.saving")}
+            className="btn btn-secondary h-9 flex-none px-3 text-[13px] whitespace-nowrap"
+          >
+            {t("meal.apply", { pct: discountLabel })}
+          </SubmitButton>
+        </div>
 
-      {error ? (
-        <p role="alert" className="alert">
-          {error}
-        </p>
-      ) : null}
-    </form>
+        {error ? (
+          <p role="alert" className="alert">
+            {error}
+          </p>
+        ) : null}
+      </form>
+    </details>
   );
 }

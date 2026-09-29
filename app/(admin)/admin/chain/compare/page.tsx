@@ -82,7 +82,7 @@ export default async function ChainComparePage({
 
       {groups.map((group) => (
         <section key={group.currency} className="panel flex flex-col">
-          <div className="flex flex-wrap items-baseline justify-between gap-3 border-b-2 border-[var(--color-text)] p-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--color-line)] p-4">
             <h2 className="display text-[17px]">{t("admin.compare.groupTotal", { currency: group.currency })}</h2>
             <span className="flex items-baseline gap-3">
               <span className="kicker">

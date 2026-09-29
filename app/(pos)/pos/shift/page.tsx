@@ -49,8 +49,6 @@ export default async function PosShiftPage() {
 
       {report === null ? (
         <div className="flex max-w-xl flex-col gap-4">
-          <p className="kicker">{t("pos.shift.noOpenHint")}</p>
-
           {outside.count > 0 ? (
             <div className="alert flex flex-col gap-1">
               <p>
@@ -67,7 +65,6 @@ export default async function PosShiftPage() {
                   })}
                 </p>
               ) : null}
-              <p className="kicker">{t("pos.shift.outsideCashWhy")}</p>
             </div>
           ) : null}
 
@@ -79,10 +76,12 @@ export default async function PosShiftPage() {
             <div className="flex flex-col gap-0.5">
               <p className="kicker">{t("pos.shift.xTitle")}</p>
               <p className="text-[14px] text-[var(--color-neutral-700)]">
-                {t("pos.shift.openedAt", {
-                  time: time(report.shift.openedAt),
-                  staff: staff.name,
-                })}
+                {report.shift.openedByStaff
+                  ? t("pos.shift.openedAt", {
+                      time: time(report.shift.openedAt),
+                      staff: report.shift.openedByStaff.name,
+                    })
+                  : t("pos.shift.openedAtNoStaff", { time: time(report.shift.openedAt) })}
               </p>
             </div>
 
@@ -113,8 +112,6 @@ export default async function PosShiftPage() {
                 strong
               />
             </dl>
-
-            <p className="kicker">{t("pos.shift.xHint")}</p>
           </div>
 
           <CloseShiftForm

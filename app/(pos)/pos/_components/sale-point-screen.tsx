@@ -55,7 +55,7 @@ import {
  *
  * สองมุมมองสลับกันที่ฝั่งซ้ายผ่าน `?view=` (ไม่ใช่ client state เพื่อให้ยังเป็น
  * Server Component ล้วนและกดได้ก่อน JS โหลดเสร็จ):
- *   - `menu` (ค่าเริ่มต้น) — หมวด + ตารางเมนู
+ *   - `menu` (ค่าเริ่มต้น · ไม่มีแท็บของตัวเอง กดหมวดใดก็ได้) — หมวด + ตารางเมนู
  *   - `bills` — บิลที่ส่งเข้าครัวไปแล้ว + ปุ่มปิดรอบโต๊ะ
  */
 export async function SalePointScreen({
@@ -81,7 +81,7 @@ export async function SalePointScreen({
   view?: string;
   cat?: string;
 }) {
-  const { t, tc } = await getT();
+  const { t, tc, locale } = await getT();
   const currency = staff.branch.currency;
   const { table, session, orders, runningTotal } = detail;
   const cart = orders.find((order) => order.status === "DRAFT") ?? null;
@@ -109,22 +109,22 @@ export async function SalePointScreen({
 
   // ดึงเมนูเฉพาะตอนที่โต๊ะเปิดอยู่จริง — โต๊ะว่างแสดงแค่ฟอร์มเปิดโต๊ะ ไม่ต้อง query
   const menu = session
-    ? (await getCustomerMenu(staff.branch)).filter((category) => category.items.length > 0)
+    ? (await getCustomerMenu(staff.branch, locale)).filter((category) => category.items.length > 0)
     : [];
   const activeCategory = menu.find((category) => category.id === cat) ?? menu[0] ?? null;
 
   return (
     <main className="flex min-h-0 flex-1 flex-col">
-      <div className="flex h-[58px] flex-none items-stretch border-b-2 border-[var(--color-text)]">
+      <div className="flex h-[58px] flex-none items-stretch border-b border-[var(--color-line)]">
         <Link
           href={backHref}
           aria-label={t("common.back")}
-          className="flex w-14 flex-none items-center justify-center border-r-2 border-[var(--color-text)] text-xl leading-none transition-colors hover:bg-[var(--color-accent-100)]"
+          className="flex w-14 flex-none items-center justify-center border-r border-[var(--color-line)] text-xl leading-none transition-colors hover:bg-[var(--color-accent-100)]"
         >
           ‹
         </Link>
 
-        <div className="flex flex-none items-center border-r-2 border-[var(--color-text)] px-4 lg:px-6">
+        <div className="flex flex-none items-center border-r border-[var(--color-line)] px-4 lg:px-6">
           <span className="display text-[19px] whitespace-nowrap">{heading}</span>
         </div>
 
@@ -143,17 +143,45 @@ export async function SalePointScreen({
               ขณะที่พนักงานยืนถือเครื่องอยู่ที่โต๊ะเดียวกัน — ตะกร้าเป็นใบเดียวกัน
               ถ้าจอไม่อัปเดตเอง พนักงานจะกดสั่งซ้ำของที่ลูกค้าเพิ่งใส่ไปเอง
             */}
-            <LiveRefresh src="/api/realtime?screen=pos" className="text-[var(--color-accent-700)]" />
+            {/* ต่ำกว่า sm ซ่อนไฟ LIVE — หัวจอ 390px ไม่พอสำหรับไฟ + ปุ่ม "Tính tiền · ยอด" (วัดแล้วล้น)
+                ซ่อนที่ <div> ครอบ ไม่ใช่ที่ตัวคอมโพเนนต์ (กฎ specificity ใน app/CLAUDE.md) · จอยังรีเฟรชเองเพราะ
+                <LiveRefresh> ยัง mount อยู่ แค่มองไม่เห็น */}
+            <div className="hidden sm:block">
+              <LiveRefresh src="/api/realtime?screen=pos" className="text-[var(--color-accent-700)]" />
+            </div>
 
             {session ? (
-              <span className="flex items-baseline gap-2 lg:gap-3">
-                {/* ป้าย "ยอดสะสม" ตัดทิ้งบนจอแคบ — ตัวเลขที่มีสัญลักษณ์เงินนำหน้า
-                    อยู่ตรงมุมนี้ อ่านออกอยู่แล้วว่าคือยอดของโต๊ะ ไม่ต้องมีป้ายบอก */}
-                <span className="kicker hidden sm:inline">{t("pos.card.runningTotal")}</span>
-                <span className="display text-[18px] lg:text-[24px]">
-                  {formatMoney(runningTotal, currency)}
+              <>
+                {/*
+                  ยอดสะสม (รวมตะกร้าที่ยังไม่ส่ง · ยังไม่รวมเซอร์วิสชาร์จ/VAT) — **ห้ามย้ายเข้าไปในปุ่มคิดเงิน**
+                  ตัวเลขในปุ่มจ่ายถูกอ่านเป็น "ยอดที่ต้องจ่าย" ซึ่งไม่ตรงกับหน้าคิดเงิน (เคยลองแล้ว: ปุ่ม 185.000 · บิล 170.100)
+                  · จอแคบกว่า sm ที่มีปุ่มคิดเงิน ซ่อนยอดนี้ (หัวจอ 390px ไม่พอสำหรับทั้งสองอย่าง — หน้าคิดเงินบอกยอดจริงอยู่แล้ว)
+                */}
+                <span
+                  className={`items-baseline gap-2 lg:gap-3 ${sentOrders.length > 0 ? "hidden sm:flex" : "flex"}`}
+                >
+                  {/* ป้าย "ยอดสะสม" ตัดทิ้งบนจอแคบ — ตัวเลขที่มีสัญลักษณ์เงินนำหน้า
+                      อยู่ตรงมุมนี้ อ่านออกอยู่แล้วว่าคือยอดของโต๊ะ ไม่ต้องมีป้ายบอก */}
+                  <span className="kicker hidden sm:inline">{t("pos.card.runningTotal")}</span>
+                  <span className="display text-[18px] lg:text-[24px]">
+                    {formatMoney(runningTotal, currency)}
+                  </span>
                 </span>
-              </span>
+
+                {/*
+                  ทางเข้าหน้าคิดเงิน/รับชำระ (บทที่ 10-11) — ย้ายจากแถบแท็บมาหัวจอ (งาน UI ชิ้นที่ 2):
+                  เดิมอยู่แถวเดียวกับหมวดเมนูและหน้าตาเหมือนหมวดที่ถูกเลือก ทั้งที่เป็น "การกระทำ"
+                  · โผล่เฉพาะตอนมีของส่งครัวแล้ว (ไม่ใช่ปุ่มที่กดไปเจอหน้าเปล่า)
+                */}
+                {sentOrders.length > 0 ? (
+                  <Link
+                    href={`${base}/bill`}
+                    className="btn btn-primary h-10 px-4 text-[15px] whitespace-nowrap"
+                  >
+                    {t("pos.tab.checkout")}
+                  </Link>
+                ) : null}
+              </>
             ) : null}
           </span>
         </div>
@@ -164,7 +192,7 @@ export async function SalePointScreen({
           <section className="panel w-full max-w-md p-6">
             <p className="kicker kicker-accent mb-4">{t("pos.table.empty")}</p>
             <h2 className="display mb-6 text-[28px]">{t("pos.table.openNamed", { name: table.name })}</h2>
-            <OpenTableForm tableId={table.id} seats={table.seats} />
+            <OpenTableForm tableId={table.id} />
           </section>
         </div>
       ) : (
@@ -173,18 +201,11 @@ export async function SalePointScreen({
           <section className="flex min-h-0 min-w-0 flex-1 flex-col">
             {/* แถบหมวดเมนูเลื่อนแนวนอนได้เมื่อหมวดเยอะเกินความกว้างจอ
                 (ร้านที่มี 12 หมวดบนแท็บเล็ตแนวตั้งคือเคสปกติ ไม่ใช่เคสสุดโต่ง) */}
-            <div className="flex h-[58px] flex-none items-stretch overflow-x-auto border-b-2 border-[var(--color-text)]">
-              <Link
-                href={base}
-                className={`display flex flex-none items-center border-r-2 border-[var(--color-text)] px-5 text-[15px] whitespace-nowrap transition-colors ${
-                  onBills ? "hover:bg-[var(--color-accent-100)]" : "bg-[var(--color-text)] text-white"
-                }`}
-              >
-                {t("pos.tab.menu")}
-              </Link>
+            <div className="flex h-[58px] flex-none items-center gap-2 overflow-x-auto border-b border-[var(--color-line)] px-4 [scrollbar-width:none]">
+              {/* ไม่มีแท็บ "Thực đơn" ของตัวเอง — กดหมวดไหนก็คือมุมมองเมนู · "Món đã gửi" พื้นดำ ≠ หมวด (accent) */}
               <Link
                 href={`${base}?view=bills`}
-                className={`display flex flex-none items-center gap-2 border-r-2 border-[var(--color-text)] px-5 text-[15px] whitespace-nowrap transition-colors ${
+                className={`display flex h-10 flex-none items-center gap-2 rounded-full px-4 text-[15px] whitespace-nowrap transition-colors ${
                   onBills ? "bg-[var(--color-text)] text-white" : "hover:bg-[var(--color-accent-100)]"
                 }`}
               >
@@ -194,58 +215,28 @@ export async function SalePointScreen({
                 </span>
               </Link>
 
-              {/*
-                ทางเข้าหน้าคิดเงิน/รับชำระ (บทที่ 10-11) — โผล่เฉพาะตอนมีของให้คิดเงินจริง
-                ไม่ใช่ปุ่มที่อยู่ตลอดเวลาแล้วกดไปเจอหน้าเปล่า
-
-                เป็น accent เต็มใบเพราะเป็นปลายทางของทั้งรอบโต๊ะ และเป็นปุ่มที่
-                พนักงานหาอยู่ตอนลูกค้าเรียก "เช็คบิล" ซึ่งเป็นจังหวะที่รีบที่สุดของกะ
-              */}
-              {sentOrders.length > 0 ? (
+              {/* หมวดแสดงทั้งสองมุมมอง — กดหมวด = กลับมุมมองเมนูที่หมวดนั้น · ไฮไลต์เฉพาะตอนดูเมนู
+                  (ปุ่มคิดเงินอยู่หัวจอแล้ว แถวนี้จึงมีแต่ "ที่จะดู" ไม่มี "สิ่งที่จะทำ") */}
+              {menu.map((category) => (
                 <Link
-                  href={`${base}/bill`}
-                  className="display flex flex-none items-center border-r-2 border-[var(--color-text)] bg-[var(--color-accent)] px-5 text-[15px] whitespace-nowrap text-white transition-colors hover:bg-[var(--color-accent-600)]"
+                  key={category.id}
+                  href={`${base}?cat=${category.id}`}
+                  className={`display flex h-10 flex-none items-center rounded-full px-4 text-[15px] whitespace-nowrap transition-colors ${
+                    !onBills && category.id === activeCategory?.id
+                      ? "bg-[var(--color-accent)] text-white"
+                      : "hover:bg-[var(--color-accent-100)]"
+                  }`}
                 >
-                  {t("pos.tab.checkout")}
+                  {category.name}
                 </Link>
-              ) : null}
-
-              {onBills ? (
-                <div className="flex flex-1 items-center px-6">
-                  {/*
-                    ⚠ ต้อง whitespace-nowrap — แถบนี้สูงตายตัว 58px และเป็น flex
-                    ตัวหนังสือที่ตัดบรรทัดได้จะสูง 119px ที่จอ 390px แล้วโดนกรอบตัดครึ่ง
-                    (วัดเจอด้วยสคริปต์ตรวจจอ ไม่ใช่ด้วยตา) แถบเลื่อนแนวนอนได้อยู่แล้ว
-                    ข้อความยาวจึงเลื่อนไปอ่านต่อได้ ไม่ต้องตัดบรรทัด
-                  */}
+              ))}
+              {!onBills ? (
+                <div className="flex flex-1 items-center justify-end px-6">
                   <span className="kicker whitespace-nowrap">
-                    {needsQueueNumber(table.kind)
-                      ? t("pos.tab.billsHintCounter")
-                      : t("pos.tab.billsHintTable")}
+                    {tc("common.items", activeCategory?.items.length ?? 0)}
                   </span>
                 </div>
-              ) : (
-                <>
-                  {menu.map((category) => (
-                    <Link
-                      key={category.id}
-                      href={`${base}?cat=${category.id}`}
-                      className={`display flex flex-none items-center border-r-2 border-[var(--color-text)] px-5 text-[15px] whitespace-nowrap transition-colors ${
-                        category.id === activeCategory?.id
-                          ? "bg-[var(--color-accent)] text-white"
-                          : "hover:bg-[var(--color-accent-100)]"
-                      }`}
-                    >
-                      {category.name}
-                    </Link>
-                  ))}
-                  <div className="flex flex-1 items-center justify-end px-6">
-                    <span className="kicker whitespace-nowrap">
-                      {tc("common.items", activeCategory?.items.length ?? 0)}
-                    </span>
-                  </div>
-                </>
-              )}
+              ) : null}
             </div>
 
             <div className="min-h-0 flex-1 overflow-auto p-6">
@@ -263,7 +254,7 @@ export async function SalePointScreen({
 
                   {sentOrders.length === 0 ? (
                     <p className="panel p-6 text-[var(--color-neutral-700)]">
-                      {t("pos.bills.empty", { menuTab: t("pos.tab.menu") })}
+                      {t("pos.bills.empty")}
                     </p>
                   ) : (
                     sentOrders.map((order) => (
@@ -312,8 +303,7 @@ export async function SalePointScreen({
                         <span className="display text-[19px] leading-tight text-pretty">
                           {item.name}
                         </span>
-                        <span className="flex w-full items-end justify-between gap-2">
-                          <span className="kicker">{item.hasOptions ? t("common.hasOptions") : ""}</span>
+                        <span className="flex w-full items-end justify-end gap-2">
                           <span className="display text-[19px]">
                             {formatMoney(item.basePrice, currency)}
                           </span>
@@ -359,7 +349,7 @@ export async function SalePointScreen({
                       quantity={line.quantity}
                     />
 
-                    <span className="display w-16 shrink-0 text-right text-[16px] leading-[38px]">
+                    <span className="display min-w-16 shrink-0 text-right text-[16px] leading-[38px] whitespace-nowrap">
                       {formatMoney(line.lineTotal, currency)}
                     </span>
                   </div>
@@ -367,11 +357,7 @@ export async function SalePointScreen({
               )}
             </div>
 
-            <div className="flex flex-none flex-col gap-2 border-t-2 border-[var(--color-text)] px-6 py-4">
-              <div className="flex justify-between text-[var(--color-neutral-700)]">
-                <span>{t("bill.subtotal")}</span>
-                <span>{formatMoney(cart?.subtotal ?? 0, currency)}</span>
-              </div>
+            <div className="flex flex-none flex-col gap-2 border-t border-[var(--color-line)] px-6 py-4">
               <p className="kicker">{t("common.taxHint")}</p>
 
               <div className="rule my-2" />
@@ -416,7 +402,7 @@ async function OrderCard({
 
   return (
     <article className="panel flex flex-col">
-      <div className="flex flex-wrap items-baseline justify-between gap-3 border-b-2 border-[var(--color-text)] px-5 py-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--color-line)] px-5 py-3">
         <span className="display text-[17px]">#{dailyOrderNumber(order.orderNumber)}</span>
         <span className="kicker">
           {order.placedAt ? formatTime(order.placedAt, timezone) : "—"} ·{" "}
@@ -469,14 +455,9 @@ async function OrderCard({
                 >
                   {formatMoney(line.lineTotal, currency)}
                 </span>
-                {line.station ? (
-                  <span className="kicker">{line.station.name}</span>
-                ) : (
-                  // ของที่ไม่ผูกสถานี = หยิบจากตู้เย็นหน้าร้าน ไม่เคยขึ้นจอครัว
-                  // (ดู lib/server/cart.ts ตอน placeOrder) จึงบอกไว้ตรงนี้ให้ชัด
-                  // ว่าไม่ต้องรอครัว
-                  <span className="kicker">{t("pos.order.selfServe")}</span>
-                )}
+                {/* ป้ายสถานีรายบรรทัดตัดทิ้ง (ซ้ำทุกบรรทัด) · คงแต่ "Tự lấy" — ของที่ไม่ผูกสถานี
+                    หยิบจากตู้เย็นหน้าร้าน ไม่เคยขึ้นจอครัว (lib/server/cart.ts ตอน placeOrder) */}
+                {line.station ? null : <span className="kicker">{t("pos.order.selfServe")}</span>}
 
                 {/* ปุ่มเสิร์ฟอยู่ทั้งที่นี่และบนจอครัว — ที่นี่คือทางเดียวที่ปิด
                     รายการซึ่งไม่ผ่านครัวได้ (บทที่ 8) */}

@@ -23,7 +23,7 @@ export default async function PosTablePage({
   params: Promise<{ tableId: string }>;
   searchParams: Promise<{ view?: string; cat?: string }>;
 }) {
-  const { t, tc } = await getT();
+  const { t } = await getT();
   const staff = await getCurrentStaff("pos");
 
   if (!staff || !canAccessScreen(staff.role, "pos")) {
@@ -49,9 +49,7 @@ export default async function PosTablePage({
       heading={t("salePoint.tableNamed", { name: table.name })}
       subtitle={
         session
-          ? `${tc("common.guests", session.pax)} · ${t("pos.subtitle.opened", {
-              time: formatTime(session.openedAt, staff.branch.timezone),
-            })}`
+          ? t("pos.subtitle.opened", { time: formatTime(session.openedAt, staff.branch.timezone) })
           : t("pos.subtitle.notOpen")
       }
       view={view}

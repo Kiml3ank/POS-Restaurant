@@ -130,7 +130,7 @@ export function PaymentPanel({
           </div>
 
           {/* เงินทอนต้องใหญ่และอ่านได้จากระยะที่ลูกค้ายืนอยู่ — เป็นตัวเลขที่ทั้งสองฝ่ายต้องเห็นตรงกัน */}
-          <div className="flex items-baseline justify-between gap-3 border-t-2 border-[var(--color-text)] pt-3">
+          <div className="flex items-baseline justify-between gap-3 border-t border-[var(--color-line)] pt-3">
             <span className="kicker">{t("bill.change")}</span>
             <span className="display text-[26px] tabular-nums">
               {change === null ? "—" : change < 0 ? t("bill.notEnough") : formatMoney(change, currency)}
@@ -208,12 +208,12 @@ function QrPlaceholder({
   hint: string;
 }) {
   return (
-    <div className="flex flex-col items-center gap-3 border-2 border-dashed border-[var(--color-text)] p-5 text-center">
+    <div className="flex flex-col items-center gap-3 border border-dashed border-[var(--color-line)] p-5 text-center">
       <span className="tag tag-accent">{tag}</span>
 
       <div
         aria-hidden
-        className="flex h-32 w-32 items-center justify-center border-2 border-[var(--color-neutral-500)] bg-[var(--color-neutral-200)]"
+        className="flex h-32 w-32 items-center justify-center border border-[var(--color-neutral-500)] bg-[var(--color-neutral-200)]"
       >
         <span className="display text-[30px] text-[var(--color-neutral-600)]">QR</span>
       </div>

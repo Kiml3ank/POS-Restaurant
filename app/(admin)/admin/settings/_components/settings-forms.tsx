@@ -315,7 +315,7 @@ export function StationForm({
   }
 
   return (
-    <form action={formAction} className="flex flex-col gap-3 border-t-2 border-[var(--color-text)] pt-4">
+    <form action={formAction} className="flex flex-col gap-3 border-t border-[var(--color-line)] pt-4">
       {station ? <input type="hidden" name="stationId" value={station.id} /> : null}
 
       <div className="grid gap-3 sm:grid-cols-4">
@@ -448,7 +448,7 @@ export function TableForm({
   return (
     <form
       action={formAction}
-      className="flex flex-col gap-3 border-t-2 border-[var(--color-text)] pt-4"
+      className="flex flex-col gap-3 border-t border-[var(--color-line)] pt-4"
     >
       {table ? <input type="hidden" name="tableId" value={table.id} /> : null}
 

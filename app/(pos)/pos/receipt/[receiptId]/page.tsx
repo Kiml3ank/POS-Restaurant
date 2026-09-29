@@ -50,7 +50,7 @@ export default async function PosReceiptPage({
       {/* แถบนี้เป็นของ "หน้าจอ" ไม่ใช่ของ "เอกสาร" จึงต้องไม่ติดไปกับกระดาษ */}
       <div
         data-print-hide
-        className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-[var(--color-text)] bg-[var(--color-bg)] px-4 py-3 lg:px-6"
+        className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-line)] bg-[var(--color-bg)] px-4 py-3 lg:px-6"
       >
         <div className="flex min-w-0 flex-col">
           <span className="display text-[17px]">

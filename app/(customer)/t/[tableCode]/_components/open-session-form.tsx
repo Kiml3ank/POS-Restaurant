@@ -12,20 +12,17 @@ import { SubmitButton } from "@/components/submit-button";
  *
  * ต้องมีขั้นนี้คั่นก่อนเข้าเมนู เพราะ tableCode ใน QR ไม่มีวันหมดอายุ
  * แต่ "รอบโต๊ะ" มี — การกดปุ่มนี้คือจุดที่ระบบออก ServiceSession + cookie ให้
- * และเป็นจังหวะเดียวที่เหมาะจะถามจำนวนลูกค้า (ใช้ทำยอดขายต่อหัวในบทที่ 15)
+ * (เปิดรอบจาก GET ไม่ได้ — ต้องเป็นการกดของคน) · ไม่ถามจำนวนลูกค้าแล้ว (ผู้ใช้สั่งตัดออก 2026-09-26) — คอลัมน์ `pax` ยังอยู่ในฐานเป็น 1 เสมอ บิลเก่ายังอ่านได้
  */
-const PAX_OPTIONS = [1, 2, 3, 4, 5, 6, 8, 10] as const;
 
 export function OpenSessionForm({
   tableCode,
   tableName,
-  defaultPax,
 }: {
   tableCode: string;
   tableName: string;
-  defaultPax: number;
 }) {
-  const { t, tc } = useT();
+  const { t } = useT();
   const [state, formAction] = useActionState<FormState, FormData>(
     openTableSessionAction,
     IDLE_FORM_STATE,
@@ -35,24 +32,7 @@ export function OpenSessionForm({
     <form action={formAction} className="flex flex-col gap-5">
       <input type="hidden" name="tableCode" value={tableCode} />
 
-      <div className="flex flex-col gap-2">
-        <label htmlFor="pax" className="text-sm font-medium">
-          {t("customer.open.guestsLabel")}
-        </label>
-        <select
-          id="pax"
-          name="pax"
-          defaultValue={defaultPax}
-          className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-3 text-base"
-        >
-          {PAX_OPTIONS.map((pax) => (
-            <option key={pax} value={pax}>
-              {tc("common.guests", pax)}
-            </option>
-          ))}
-        </select>
-        <p className="text-xs text-neutral-500">{t("customer.open.joinHint", { name: tableName })}</p>
-      </div>
+      <p className="text-xs text-neutral-500">{t("customer.open.joinHint", { name: tableName })}</p>
 
       {state.status === "error" ? (
         <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">

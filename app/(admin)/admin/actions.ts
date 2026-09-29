@@ -1,6 +1,7 @@
 "use server";
 
 import { countKey } from "@/lib/i18n/translate";
+import { buildMenuTranslations } from "@/lib/menu-i18n";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -168,6 +169,7 @@ export async function saveCategoryAction(
     id: optionalText(formData.get("id")),
     name: String(formData.get("name") ?? ""),
     owner: ownerFromForm(formData),
+    translations: buildMenuTranslations({ en: { name: String(formData.get("nameEn") ?? "") } }),
   });
 
   if (!result.ok) {
@@ -201,6 +203,9 @@ export async function saveMenuItemAction(
      * เพราะห้ามเชื่อตัวเลขที่ client แปลงมาให้ (กฎเดียวกับตอนรับเงินในบทที่ 11)
      */
     basePriceText: String(formData.get("basePrice") ?? ""),
+    translations: buildMenuTranslations({
+      en: { name: String(formData.get("nameEn") ?? ""), description: String(formData.get("descriptionEn") ?? "") },
+    }),
   });
 
   if (!result.ok) {
@@ -263,8 +268,10 @@ export async function saveModifierGroupAction(
       id: optionalText(formData.getAll("modifierId")[index]),
       name: String(name),
       priceDeltaText: String(formData.getAll("modifierPrice")[index] ?? "0"),
+      translations: buildMenuTranslations({ en: { name: String(formData.getAll("modifierNameEn")[index] ?? "") } }),
     })),
     owner: ownerFromForm(formData),
+    translations: buildMenuTranslations({ en: { name: String(formData.get("nameEn") ?? "") } }),
   });
 
   if (!result.ok) {

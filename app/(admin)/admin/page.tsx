@@ -51,7 +51,7 @@ export default async function AdminHomePage() {
 
   return (
     <main className="flex min-h-0 flex-1 flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-[var(--color-text)] px-4 py-3 lg:px-6">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-line)] px-4 py-3 lg:px-6">
         <div className="flex items-baseline gap-3">
           <span className="display text-[19px]">{t("admin.dash.title")}</span>
           <span className="kicker tabular-nums">{day}</span>

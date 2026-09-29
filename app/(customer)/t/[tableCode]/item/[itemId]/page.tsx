@@ -2,6 +2,7 @@ import Image from "next/image";
 import { notFound, redirect } from "next/navigation";
 
 import { formatMoney } from "@/lib/money";
+import { getLocale } from "@/lib/server/locale";
 import { getCustomerMenuItem } from "@/lib/server/menu";
 import { resolveCustomerContext } from "@/lib/server/service-session";
 
@@ -39,7 +40,7 @@ export default async function MenuItemPage({
     redirect(`/t/${tableCode}`);
   }
 
-  const item = await getCustomerMenuItem(context.branch, itemId);
+  const item = await getCustomerMenuItem(context.branch, itemId, await getLocale());
 
   if (!item) {
     notFound();

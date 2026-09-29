@@ -5,6 +5,7 @@ import { LiveRefresh } from "@/components/live-refresh";
 import { formatMoney } from "@/lib/money";
 import { getCart, getPlacedOrders } from "@/lib/server/cart";
 import { getT } from "@/lib/server/locale";
+import { getLineNameTranslations } from "@/lib/server/menu-i18n-lines";
 import { resolveCustomerContext } from "@/lib/server/service-session";
 
 import { CartLineControls } from "../_components/cart-line-controls";
@@ -33,7 +34,7 @@ export default async function CartPage({
 }: {
   params: Promise<{ tableCode: string }>;
 }) {
-  const { t } = await getT();
+  const { t, locale } = await getT();
   const { tableCode } = await params;
   const context = await resolveCustomerContext(tableCode);
 
@@ -49,6 +50,8 @@ export default async function CartPage({
   }
 
   const cart = await getCart(context.session.id);
+  // ชื่อตามภาษาที่ลูกค้าเลือก (แสดงเท่านั้น — บิลยังเก็บ nameSnapshot ภาษาหลัก)
+  const names = await getLineNameTranslations(context.branch.tenantId, cart?.items ?? [], locale);
   const lines = cart?.items ?? [];
   const itemCount = lines.reduce((sum, line) => sum + line.quantity, 0);
   // ตะกร้าว่าง: เคยส่งอะไรไปแล้วไหม (อาจเป็นอีกเครื่องที่โต๊ะเดียวกันเพิ่งกดส่ง)
@@ -105,11 +108,13 @@ export default async function CartPage({
                 className="flex items-start gap-3 rounded-xl border border-neutral-200 bg-white p-3"
               >
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="font-medium">{line.nameSnapshot}</span>
+                  <span className="font-medium">{names.items.get(line.menuItemId) ?? line.nameSnapshot}</span>
 
                   {line.modifiers.length > 0 ? (
                     <span className="text-sm text-neutral-500">
-                      {line.modifiers.map((modifier) => modifier.nameSnapshot).join(" · ")}
+                      {line.modifiers
+                        .map((modifier) => names.modifiers.get(modifier.modifierId) ?? modifier.nameSnapshot)
+                        .join(" · ")}
                     </span>
                   ) : null}
 

@@ -34,6 +34,8 @@
 - **ตารางเมนูสี่ตาราง: `branchId = null` = ของเชน** · `MenuItem.stationCode` (รหัส ไม่ใช่ FK — สถานีเป็นของร้าน) ·
   `Tenant.menuCurrency` = สกุลของราคาเชน · ค่าตั้งต่อร้านอยู่ใน `menu_item_branch_settings` / `modifier_branch_settings` (Cascade ได้ ไม่มีเงินผูก)
 - `AuditLog` เขียนอย่างเดียว · `StaffSession` คือตัวตัดสินว่า session ใช้ได้ (cookie เก็บแค่ `jti`)
+- `MenuImage` (2026-09-26) เก็บ bytes รูปเมนูใน `BYTEA` — ไม่ใช่ `public/` (Next เสิร์ฟเฉพาะไฟล์ตอน build · Vercel ไม่มีดิสก์) ·
+  ไม่มี FK ไป `MenuItem` (ผูกผ่าน URL ใน `imageUrl`) · Tenant → Cascade · คนอัป → SetNull · **query ที่ไม่ได้เสิร์ฟไฟล์ห้าม select `data`**
 - `CustomerDevice` (ขั้นที่ 4) = เครื่องลูกค้าที่ **ยินยอมแล้ว** ต่อเชน · unique `(tenantId, keyHash)` · `keyHash` = SHA-256 ของกุญแจใน cookie
   · **ไม่มีคอลัมน์ user-agent/IP โดยตั้งใจ** ห้ามเพิ่ม · `Order.customerDeviceId` SetNull (ลบเครื่องแล้วบิลอยู่ครบ) · Tenant → Cascade
 

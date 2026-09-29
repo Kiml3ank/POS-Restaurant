@@ -17,7 +17,7 @@ type Db = Prisma.TransactionClient | typeof prisma;
 
 function itemInclude(branchId: string) {
   return {
-    category: { select: { id: true, name: true, branchId: true, isAvailable: true } },
+    category: { select: { id: true, name: true, branchId: true, isAvailable: true, translations: true } },
     branchSettings: { where: { branchId } },
     modifierGroups: {
       where: { modifierGroup: { isActive: true } },
@@ -83,6 +83,8 @@ function resolveModifier(row: ModifierRow, ctx: Context) {
   return {
     id: row.id,
     name: row.name,
+    // คำแปลส่งต่อดิบ ๆ — เลือกภาษาที่ `lib/server/menu.ts` ด้วย `localizedMenuText()` (ไฟล์นี้ตัดสินเรื่องขายได้/ราคาเท่านั้น)
+    translations: row.translations,
     sortOrder: row.sortOrder,
     owner,
     isAvailable: row.isAvailable,
@@ -122,6 +124,7 @@ function resolveItem(row: ItemRow, ctx: Context) {
   const groups = row.modifierGroups.map(({ modifierGroup: group }) => ({
     id: group.id,
     name: group.name,
+    translations: group.translations,
     required: group.required,
     minSelect: group.minSelect,
     maxSelect: group.maxSelect,
@@ -148,9 +151,11 @@ function resolveItem(row: ItemRow, ctx: Context) {
     id: row.id,
     name: row.name,
     description: row.description,
+    translations: row.translations,
     imageUrl: row.imageUrl,
     categoryId: row.categoryId,
     categoryName: row.category.name,
+    categoryTranslations: row.category.translations,
     sortOrder: row.sortOrder,
     owner,
     isAvailable: row.isAvailable,
@@ -192,6 +197,7 @@ export async function resolveBranchMenu(branch: MenuBranch, db: Db = prisma) {
   return categories.map((category) => ({
     id: category.id,
     name: category.name,
+    translations: category.translations,
     sortOrder: category.sortOrder,
     owner: ownerOf(category),
     isAvailable: category.isAvailable,

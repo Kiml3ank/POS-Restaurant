@@ -36,7 +36,7 @@ export default async function AdminLoginPage({
 
   return (
     <main className="grid flex-1 grid-cols-1 xl:grid-cols-[1fr_620px]">
-      <div className="flex min-w-0 flex-col justify-between gap-10 border-b-2 border-[var(--color-text)] p-6 sm:p-10 xl:border-r-2 xl:border-b-0 xl:p-16">
+      <div className="flex min-w-0 flex-col justify-between gap-10 border-b border-[var(--color-line)] p-6 sm:p-10 xl:border-r xl:border-b-0 xl:p-16">
         <div className="flex flex-col gap-4">
           {/* ต้องเลือกภาษาได้ตั้งแต่หน้านี้ — คนที่อ่านหน้าล็อกอินไม่ออกไปถึงปุ่มในแถบหัวจอไม่ได้ */}
           <div className="flex flex-wrap items-center justify-between gap-3">

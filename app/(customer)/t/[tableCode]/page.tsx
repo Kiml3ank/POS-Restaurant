@@ -43,7 +43,7 @@ export default async function CustomerMenuPage({
 }: {
   params: Promise<{ tableCode: string }>;
 }) {
-  const { t } = await getT();
+  const { t, locale } = await getT();
   const { tableCode } = await params;
   const context = await resolveCustomerContext(tableCode);
 
@@ -73,14 +73,13 @@ export default async function CustomerMenuPage({
         <OpenSessionForm
           tableCode={table.tableCode}
           tableName={table.name}
-          defaultPax={Math.min(table.seats, 8)}
         />
       </main>
     );
   }
 
   const [menu, cart, guestConsent, hotRanked, deviceId] = await Promise.all([
-    getCustomerMenu(branch),
+    getCustomerMenu(branch, locale),
     getCart(session.id),
     getGuestConsent(branch.tenantId),
     getHotItems(branch.id),

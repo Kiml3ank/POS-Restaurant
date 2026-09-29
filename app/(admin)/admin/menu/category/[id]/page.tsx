@@ -71,7 +71,7 @@ export default async function AdminCategoryPage({
 
         <div className="panel p-4 sm:p-5">
           <CategoryForm
-            category={category ? { id: category.id, name: category.name } : null}
+            category={category ? { id: category.id, name: category.name, translations: category.translations } : null}
             owner={newOwner}
           />
         </div>

@@ -87,7 +87,7 @@ export function PinForm({
          * โชว์แค่ชื่อกับตำแหน่ง **ไม่โชว์รหัสพนักงาน** เพราะรหัสคือครึ่งหนึ่ง
          * ของสิ่งที่ต้องใช้ล็อกอิน (ดู lib/last-staff-cookie.ts)
          */
-        <div className="flex items-baseline justify-between gap-3 border-2 border-[var(--color-neutral-400)] px-4 py-3">
+        <div className="flex items-baseline justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-neutral-400)] px-4 py-3">
           <span className="kicker">{t("pin.lastUsed")}</span>
           <span className="flex items-baseline gap-3">
             <span className="display text-[16px]">{lastStaff.name}</span>
@@ -175,8 +175,8 @@ export function PinForm({
               return (
                 <span
                   key={index}
-                  className={`flex h-20 flex-1 items-center justify-center border-2 text-[36px] leading-none ${
-                    optional ? "border-[var(--color-neutral-400)]" : "border-[var(--color-text)]"
+                  className={`flex h-20 flex-1 items-center justify-center rounded-[var(--radius-sm)] border text-[36px] leading-none ${
+                    optional ? "border-[var(--color-neutral-400)]" : "border-[var(--color-line)]"
                   } ${isNext ? "bg-[var(--color-accent-100)]" : "bg-[var(--color-bg)]"}`}
                 >
                   {filled ? "•" : ""}

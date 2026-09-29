@@ -152,6 +152,10 @@ const SESSION_TABLE_INCLUDE = {
  *
  * ทั้งการสร้าง session และการเปลี่ยนสถานะโต๊ะเป็น OCCUPIED อยู่ใน
  * transaction เดียวกัน (CLAUDE.md หัวข้อ 4: แก้หลายตารางพร้อมกัน = ต้อง transaction)
+ *
+ * คืน `null` = โต๊ะนี้เปิดจาก QR ไม่ได้ · คืน `{ stale: true }` = โต๊ะมีบิลเก่าที่ **หมดอายุฝั่งลูกค้าแล้วแต่ยังไม่ปิด**
+ * — เข้าร่วมไปก็ถูก `resolveSessionByToken()` ปัดตก (ด่านกัน "ถ่ายรูป QR ไปสั่งจากบ้าน") แล้วหน้าจอวนกลับมาที่ปุ่ม
+ * "เริ่มสั่ง" แบบเงียบ ๆ (เจอ 2026-09-28 บนมือถือจริง) · เปิดรอบใหม่ซ้อนก็ไม่ได้ (สอง OPEN บนโต๊ะเดียว) → ให้ลูกค้าเรียกพนักงาน
  */
 export async function openServiceSession(tableCode: string, pax: number) {
   const table = await prisma.salePoint.findUnique({
@@ -174,6 +178,11 @@ export async function openServiceSession(tableCode: string, pax: number) {
     branchId: table.branchId,
     pax,
   });
+
+  // ด่านอายุเดียวกับ resolveSessionByToken() — ไม่เขียน cookie ที่รู้อยู่แล้วว่าใช้ไม่ได้
+  if (session.expiresAt <= new Date()) {
+    return { stale: true } as const;
+  }
 
   await writeTableSessionCookie(session.token, session.expiresAt);
 

@@ -108,6 +108,8 @@ export async function getPosTables(branchId: string) {
         pax: session.pax,
         openedAt: session.openedAt,
       },
+      /** ลูกค้ากด "Gọi thanh toán" จากมือถือเมื่อไร — null = ยังไม่เรียก (ดู bill-request.ts) */
+      billRequestedAt: session?.billRequestedAt ?? null,
       /** ยอดค่าอาหารสะสมของรอบนี้ (ยังไม่รวมเซอร์วิสชาร์จ/VAT — บทที่ 10) */
       runningTotal: orders.reduce((sum, order) => sum + order.subtotal, 0),
       draftCount: orders.filter((order) => order.status === "DRAFT").length,

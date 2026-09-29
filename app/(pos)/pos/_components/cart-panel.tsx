@@ -67,12 +67,12 @@ export function CartPanel({
         // min/max ต้องมีคู่กันเสมอ: ไม่มี min แล้วตะกร้าจะแคบกว่า 412px เดิมไม่ได้
         // (1280/3 = 426px ผ่านพอดี) · ไม่มี max แล้วบนจอ 4K ตะกร้าจะกว้าง 1280px
         // ซึ่งกว้างกว่าที่ตะกร้ามีอะไรให้แสดงมาก
-        "flex flex-none flex-col border-t-2 border-[var(--color-text)] bg-[var(--color-neutral-100)] " +
-        "xl:w-1/3 xl:max-w-[560px] xl:min-w-[412px] xl:border-t-0 xl:border-l-2"
+        "flex flex-none flex-col border-t border-[var(--color-line)] bg-[var(--color-neutral-100)] " +
+        "xl:w-1/3 xl:max-w-[560px] xl:min-w-[412px] xl:border-t-0 xl:border-l"
       }
     >
       {/* หัวแบบจอกว้าง — ไม่มีปุ่ม เพราะแผงกางอยู่ตลอดเวลาอยู่แล้ว */}
-      <div className="hidden flex-none items-center justify-between gap-3 border-b-2 border-[var(--color-text)] px-6 py-4 xl:flex">
+      <div className="hidden flex-none items-center justify-between gap-3 border-b border-[var(--color-line)] px-6 py-4 xl:flex">
         <div className="flex flex-col gap-0.5">
           <span className="display text-[20px]">{t("pos.cart.title")}</span>
           <span className="kicker">{t("pos.cart.notSent")}</span>

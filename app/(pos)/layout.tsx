@@ -1,10 +1,13 @@
 import Link from "next/link";
 
 import { LocaleSwitcher } from "@/components/locale-switcher";
+import { salePointBasePath, salePointDisplayName } from "@/lib/sale-point";
+import { getBillRequests } from "@/lib/server/bill-request";
 import { getT } from "@/lib/server/locale";
 import { getCurrentStaff } from "@/lib/server/staff-session";
 
 import { logoutAction } from "./pos/actions";
+import { BillRequestBubble } from "./pos/_components/bill-request-bubble";
 import { PosSidebar } from "./pos/_components/pos-sidebar";
 
 /**
@@ -16,7 +19,7 @@ import { PosSidebar } from "./pos/_components/pos-sidebar";
  *
  * หน้าล็อกอินไม่มี staff จึงไม่มีทั้งแถบบนและแถบข้าง (getCurrentStaff คืน null)
  *
- * `pos-skin` คือคลาสที่เปิด design system "Modernist" ให้ทั้ง subtree
+ * `pos-skin` คือคลาสที่เปิด design system "Organic" ให้ทั้ง subtree
  * (token อยู่ที่ app/globals.css) — อยู่ตรงนี้จุดเดียว หน้าอื่นนอก (pos)
  * จึงไม่ถูกแตะเลย ดูเหตุผลเต็มในคอมเมนต์หัวไฟล์ globals.css
  *
@@ -35,17 +38,33 @@ export default async function PosLayout({
     return <div className="pos-skin flex min-h-dvh flex-col">{children}</div>;
   }
 
+  /**
+   * โต๊ะที่ลูกค้ากด "Gọi thanh toán" — ลูกลอยบนทุกหน้าของ POS (ป้ายบนการ์ดโต๊ะเห็นเฉพาะคนที่อยู่หน้าผังโต๊ะ)
+   * อยู่ที่ layout จึงวาดใหม่ทุกครั้งที่ `<LiveRefresh>` ของหน้าไหนก็ตามสั่ง refresh · นาทีที่รอเดินเองฝั่ง client (`<Elapsed>`)
+   */
+  const billRequests = (await getBillRequests(staff.branchId)).map((request) => {
+    const table = { id: request.tableId, name: request.tableName, kind: request.kind };
+
+    return {
+      key: request.sessionId,
+      href: `${salePointBasePath(table, { id: request.sessionId })}/bill`,
+      label: salePointDisplayName(table, { queueNumber: request.queueNumber }, t),
+      since: request.requestedAt.getTime(),
+      waitedMinutes: request.waitedMinutes,
+    };
+  });
+
   return (
     <div className="pos-skin flex h-dvh flex-col overflow-hidden">
       {/* data-print-hide: แถบนี้เป็นของ "หน้าจอ" ไม่ใช่ของ "เอกสาร" — ใบเสร็จบทที่ 12
           พิมพ์จากในเชลล์นี้ ถ้าไม่แปะ แถบจะติดไปบนกระดาษความร้อนด้วย (globals.css @media print) */}
       <header
         data-print-hide
-        className="flex h-[58px] flex-none items-stretch border-b-2 border-[var(--color-text)] lg:h-[66px]"
+        className="flex h-[58px] flex-none items-stretch border-b border-[var(--color-line)] lg:h-[66px]"
       >
         <Link
           href="/pos"
-          className="flex flex-none items-center gap-2 border-r-2 border-[var(--color-text)] px-4 lg:w-[268px] lg:gap-3 lg:px-6"
+          className="flex flex-none items-center gap-2 border-r border-[var(--color-line)] px-4 lg:w-[268px] lg:gap-3 lg:px-6"
         >
           <span className="size-3.5 flex-none bg-[var(--color-accent)]" />
           <span className="display text-[17px]">{t("nav.pos")}</span>
@@ -80,6 +99,8 @@ export default async function PosLayout({
         <PosSidebar role={staff.role} />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
       </div>
+
+      <BillRequestBubble requests={billRequests} />
     </div>
   );
 }

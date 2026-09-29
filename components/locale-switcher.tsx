@@ -52,7 +52,7 @@ export function LocaleSwitcher({ className = "" }: { className?: string }) {
             aria-pressed={active}
             disabled={pending || active}
             onClick={() => startTransition(() => setLocale(value))}
-            className={`border-2 px-2 py-0.5 text-xs font-bold tracking-wide uppercase ${
+            className={`rounded-full border px-2.5 py-0.5 text-xs font-bold tracking-wide uppercase ${
               active
                 ? "border-current"
                 : "border-transparent opacity-55 hover:opacity-100 disabled:opacity-40"

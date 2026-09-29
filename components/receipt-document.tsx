@@ -31,7 +31,7 @@ import type { ReceiptDetail } from "@/lib/server/receipt";
  * ⚠ รูปแบบเอกสารนี้ไม่ใช่คำแนะนำทางกฎหมาย ต้องให้ผู้สอบบัญชี/สรรพากรตรวจก่อนใช้จริง
  */
 export async function ReceiptDocument({ detail }: { detail: ReceiptDetail }) {
-  const { t, tc, locale } = await getT();
+  const { t, locale } = await getT();
   const { receipt, payment, lines } = detail;
   const currency = payment.currency;
   const isTaxDoc = receipt.kind === "TAX_ABB";
@@ -70,7 +70,7 @@ export async function ReceiptDocument({ detail }: { detail: ReceiptDetail }) {
         ) : null}
       </header>
 
-      <div className="my-3 border-t-2 border-dashed border-[var(--color-text)]" />
+      <div className="my-3 border-t border-dashed border-[var(--color-line)]" />
 
       <div className="flex flex-col items-center gap-1 text-center">
         <span className="display text-[13px] leading-tight">
@@ -81,7 +81,7 @@ export async function ReceiptDocument({ detail }: { detail: ReceiptDetail }) {
         ) : null}
       </div>
 
-      <div className="my-3 border-t-2 border-dashed border-[var(--color-text)]" />
+      <div className="my-3 border-t border-dashed border-[var(--color-line)]" />
 
       {/* ── ข้อมูลใบ ─────────────────────────────────────────────────── */}
       <dl className="flex flex-col gap-1 text-[11px]">
@@ -103,14 +103,7 @@ export async function ReceiptDocument({ detail }: { detail: ReceiptDetail }) {
               : salePointDisplayName(payment.serviceSession.salePoint, payment.serviceSession, t)
           }
         />
-        {/*
-          จำนวนลูกค้ามีความหมายเฉพาะบิลที่นั่งกินที่ร้าน — ของซื้อกลับที่พิมพ์ว่า
-          "จำนวนลูกค้า 1 คน" ทุกใบคือบรรทัดที่ไม่ได้บอกอะไรเลย และกินพื้นที่
-          กระดาษ 80mm ที่มีจำกัด
-        */}
-        {isDineIn ? (
-          <Line label={t("receipt.guests")} value={tc("common.guests", payment.serviceSession.pax)} />
-        ) : null}
+        {/* บรรทัด "จำนวนลูกค้า" ตัดออก (ผู้ใช้สั่ง 2026-09-26 · ไม่ถามจำนวนลูกค้าแล้ว ค่าในฐานเป็น 1 เสมอ) */}
         {payment.paidByStaff ? <Line label={t("receipt.staff")} value={payment.paidByStaff.name} /> : null}
         <Line
           label={t("receipt.orderRef")}
@@ -118,7 +111,7 @@ export async function ReceiptDocument({ detail }: { detail: ReceiptDetail }) {
         />
       </dl>
 
-      <div className="my-3 border-t-2 border-dashed border-[var(--color-text)]" />
+      <div className="my-3 border-t border-dashed border-[var(--color-line)]" />
 
       {/* ── รายการ ────────────────────────────────────────────────────
           จำนวน × ราคาต่อหน่วย อยู่ใต้ชื่อ ไม่ใช่คอลัมน์แยก — ที่ความกว้าง 80mm
@@ -140,7 +133,7 @@ export async function ReceiptDocument({ detail }: { detail: ReceiptDetail }) {
         ))}
       </ul>
 
-      <div className="my-3 border-t-2 border-dashed border-[var(--color-text)]" />
+      <div className="my-3 border-t border-dashed border-[var(--color-line)]" />
 
       {/* ── ยอดเงิน — ทุกตัวเป็น snapshot ใน Payment ห้ามคิดใหม่ตรงนี้ ──── */}
       <dl className="flex flex-col gap-1 text-[11px]">
@@ -187,7 +180,7 @@ export async function ReceiptDocument({ detail }: { detail: ReceiptDetail }) {
         ) : null}
       </dl>
 
-      <div className="my-2 border-t border-[var(--color-text)]" />
+      <div className="my-2 border-t border-[var(--color-line)]" />
 
       <div className="flex items-baseline justify-between gap-2">
         <span className="display text-[13px]">{t("bill.grandTotal")}</span>
@@ -196,7 +189,7 @@ export async function ReceiptDocument({ detail }: { detail: ReceiptDetail }) {
         </span>
       </div>
 
-      <div className="my-2 border-t border-[var(--color-text)]" />
+      <div className="my-2 border-t border-[var(--color-line)]" />
 
       {/*
         ── การแยก VAT บนใบกำกับภาษีอย่างย่อ ─────────────────────────────
@@ -220,7 +213,7 @@ export async function ReceiptDocument({ detail }: { detail: ReceiptDetail }) {
         </dl>
       ) : null}
 
-      <div className="my-3 border-t-2 border-dashed border-[var(--color-text)]" />
+      <div className="my-3 border-t border-dashed border-[var(--color-line)]" />
 
       {/* ── การชำระเงิน ─────────────────────────────────────────────── */}
       <dl className="flex flex-col gap-1 text-[11px]">
@@ -238,7 +231,7 @@ export async function ReceiptDocument({ detail }: { detail: ReceiptDetail }) {
         ) : null}
       </dl>
 
-      <div className="my-3 border-t-2 border-dashed border-[var(--color-text)]" />
+      <div className="my-3 border-t border-dashed border-[var(--color-line)]" />
 
       <footer className="flex flex-col items-center gap-1 text-center text-[11px]">
         {/*

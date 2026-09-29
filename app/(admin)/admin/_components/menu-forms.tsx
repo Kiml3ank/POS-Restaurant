@@ -5,6 +5,8 @@ import { useActionState, useId, useState } from "react";
 
 import { SubmitButton } from "@/components/submit-button";
 import { IDLE_FORM_STATE, type FormState } from "@/lib/form-state";
+import { MENU_IMAGE_MAX_BYTES, detectImageType } from "@/lib/menu-image";
+import { readMenuTranslation } from "@/lib/menu-i18n";
 import type { Currency } from "@/lib/generated/prisma/enums";
 import { formatAmount, formatMoney } from "@/lib/money";
 import type { MenuEntity } from "@/lib/server/menu-admin";
@@ -200,7 +202,7 @@ export function CategoryForm({
   category,
   owner = "branch",
 }: {
-  category: { id: string; name: string } | null;
+  category: { id: string; name: string; translations?: unknown } | null;
   /** ใช้ตอนสร้างเท่านั้น — แก้ของเดิม server อ่านเจ้าของจากแถว */
   owner?: MenuOwner;
 }) {
@@ -234,6 +236,8 @@ export function CategoryForm({
         />
       </div>
 
+      <EnglishTextField name="nameEn" label={t("admin.i18n.nameEn")} defaultValue={readMenuTranslation(category?.translations, "en", "name")} />
+
       <FormError state={state} />
 
       <SubmitButton pendingLabel={t("common.saving")} className="btn btn-primary display h-12">
@@ -258,6 +262,7 @@ export function MenuItemForm({
     stationCode: string | null;
     imageUrl: string | null;
     basePrice: number;
+    translations?: unknown;
   } | null;
   categories: { id: string; name: string; isAvailable: boolean }[];
   /** สถานีของร้านที่กำลังทำงาน — ค่าที่ส่งคือ "รหัส" เพราะเมนูเชนหาสถานีของแต่ละร้านด้วยรหัส */
@@ -296,6 +301,8 @@ export function MenuItemForm({
           className="input display h-12 text-[16px]"
         />
       </div>
+
+      <EnglishTextField name="nameEn" label={t("admin.i18n.nameEn")} defaultValue={readMenuTranslation(item?.translations, "en", "name")} />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
@@ -383,6 +390,13 @@ export function MenuItemForm({
         />
       </div>
 
+      <EnglishTextField
+        name="descriptionEn"
+        label={t("admin.i18n.descriptionEn")}
+        defaultValue={readMenuTranslation(item?.translations, "en", "description")}
+        multiline
+      />
+
       <div className="flex flex-col gap-2">
         <label htmlFor={`${fieldId}-image`} className="kicker">
           {t("admin.item.image")}
@@ -396,6 +410,7 @@ export function MenuItemForm({
           placeholder="https://…"
           className="input h-12 text-[14px]"
         />
+        <MenuImageUpload onUploaded={setImageUrl} />
         {/*
           พรีวิวด้วย <img> ธรรมดา ไม่ใช่ next/image โดยตั้งใจ — โดเมนที่พนักงาน
           เพิ่งพิมพ์เข้ามาอาจไม่อยู่ใน images.remotePatterns แล้ว next/image
@@ -407,7 +422,7 @@ export function MenuItemForm({
           <img
             src={imageUrl}
             alt=""
-            className="h-32 w-full border-2 border-[var(--color-text)] object-cover"
+            className="h-40 w-full rounded-[var(--radius-md)] border border-[var(--color-line)] object-cover"
           />
         ) : null}
       </div>
@@ -456,7 +471,7 @@ export function MenuItemGroupsForm({
       <ul className="flex flex-col gap-2">
         {groups.map((group) => (
           <li key={group.id}>
-            <label className="flex items-center gap-3 border-2 border-[var(--color-divider)] px-3 py-2">
+            <label className="flex items-center gap-3 border border-[var(--color-divider)] px-3 py-2">
               <input
                 type="checkbox"
                 name="modifierGroupId"
@@ -487,7 +502,7 @@ export function MenuItemGroupsForm({
   );
 }
 
-type ModifierRow = { key: string; id: string | null; name: string; priceText: string };
+type ModifierRow = { key: string; id: string | null; name: string; nameEn: string; priceText: string };
 
 /**
  * ฟอร์มกลุ่มตัวเลือก + ตัวเลือกย่อยในฟอร์มเดียว
@@ -512,7 +527,8 @@ export function ModifierGroupForm({
     required: boolean;
     minSelect: number;
     maxSelect: number;
-    modifiers: { id: string; name: string; priceDelta: number; isAvailable: boolean }[];
+    translations?: unknown;
+    modifiers: { id: string; name: string; priceDelta: number; isAvailable: boolean; translations?: unknown }[];
   } | null;
   currency: Currency;
 }) {
@@ -529,9 +545,10 @@ export function ModifierGroupForm({
           key: modifier.id,
           id: modifier.id,
           name: modifier.name,
+          nameEn: readMenuTranslation(modifier.translations, "en", "name") ?? "",
           priceText: formatAmount(modifier.priceDelta, currency),
         }))
-      : [{ key: "new-0", id: null, name: "", priceText: formatAmount(0, currency) }],
+      : [{ key: "new-0", id: null, name: "", nameEn: "", priceText: formatAmount(0, currency) }],
   );
 
   const updateRow = (key: string, patch: Partial<ModifierRow>) =>
@@ -560,7 +577,9 @@ export function ModifierGroupForm({
         />
       </div>
 
-      <div className="flex flex-col gap-3 border-2 border-[var(--color-divider)] p-3">
+      <EnglishTextField name="nameEn" label={t("admin.i18n.nameEn")} defaultValue={readMenuTranslation(group?.translations, "en", "name")} />
+
+      <div className="flex flex-col gap-3 border border-[var(--color-divider)] p-3">
         <label className="flex items-center gap-3">
           <input
             type="checkbox"
@@ -629,6 +648,19 @@ export function ModifierGroupForm({
                 placeholder={t("admin.mod.optionPlaceholder")}
                 className="input h-11 text-[15px]"
               />
+              {/* ช่องละหนึ่งแถวเสมอ (แม้ว่าง) — ส่งเป็นอาเรย์ขนานกับ modifierName ต้องยาวเท่ากัน */}
+              <label htmlFor={`${fieldId}-mod-en-${index}`} className="sr-only">
+                {t("admin.i18n.optionEn", { n: index + 1 })}
+              </label>
+              <input
+                id={`${fieldId}-mod-en-${index}`}
+                name="modifierNameEn"
+                value={row.nameEn}
+                onChange={(event) => updateRow(row.key, { nameEn: event.target.value })}
+                autoComplete="off"
+                placeholder={t("admin.i18n.optionEnPlaceholder")}
+                className="input h-10 text-[14px]"
+              />
             </div>
 
             <div className="flex w-[110px] flex-none flex-col gap-1">
@@ -667,6 +699,7 @@ export function ModifierGroupForm({
                 key: `new-${Date.now()}`,
                 id: null,
                 name: "",
+                nameEn: "",
                 priceText: formatAmount(0, currency),
               },
             ])
@@ -835,5 +868,141 @@ export function ChainStopButton({
       </SubmitButton>
       <FormError state={state} />
     </form>
+  );
+}
+
+/** errorKey ที่ POST /api/menu-images คืนได้ — ค่าอื่น (เน็ตหลุด · 500) ตกเป็น image_upload_failed */
+const UPLOAD_ERRORS = [
+  "error.cannot_edit_item",
+  "error.image_missing",
+  "error.image_too_large",
+  "error.image_type_invalid",
+] as const;
+
+type UploadState =
+  | { status: "idle" | "uploading" | "done" }
+  | { status: "error"; errorKey: (typeof UPLOAD_ERRORS)[number] | "error.image_upload_failed" };
+
+/**
+ * ปุ่มอัปโหลดรูปจากเครื่อง (2026-09-26) — อัปแล้ว **เติมลิงก์ลงช่อง imageUrl เดิม** ไม่บันทึกเมนูเอง
+ * การผูกรูปกับเมนูไปทางปุ่มบันทึกเดิม (สิทธิ์เชน/ร้าน + AuditLog อยู่ที่ upsertMenuItem)
+ *
+ * เช็คขนาด/ชนิดก่อนส่งด้วยกติกาชุดเดียวกับ server (`lib/menu-image.ts`) — ไม่ต้องรออัปทั้งไฟล์แล้วค่อยรู้ว่าไม่ผ่าน
+ * · server ตรวจซ้ำเสมอ (ยิง POST ตรงได้) · `<input type="file">` ไม่มี name → ไม่ติดไปกับฟอร์มเมนู
+ */
+function MenuImageUpload({ onUploaded }: { onUploaded: (url: string) => void }) {
+  const { t } = useT();
+  const inputId = useId();
+  const [state, setState] = useState<UploadState>({ status: "idle" });
+
+  async function upload(file: File) {
+    if (file.size > MENU_IMAGE_MAX_BYTES) {
+      setState({ status: "error", errorKey: "error.image_too_large" });
+      return;
+    }
+
+    if (!detectImageType(new Uint8Array(await file.slice(0, 16).arrayBuffer()))) {
+      setState({ status: "error", errorKey: "error.image_type_invalid" });
+      return;
+    }
+
+    setState({ status: "uploading" });
+
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const response = await fetch("/api/menu-images", { method: "POST", body });
+      const json = (await response.json()) as { ok: boolean; url?: string; errorKey?: string };
+
+      if (json.ok && json.url) {
+        onUploaded(json.url);
+        setState({ status: "done" });
+        return;
+      }
+
+      const known = UPLOAD_ERRORS.find((key) => key === json.errorKey);
+      setState({ status: "error", errorKey: known ?? "error.image_upload_failed" });
+    } catch {
+      setState({ status: "error", errorKey: "error.image_upload_failed" });
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <label
+        htmlFor={inputId}
+        aria-disabled={state.status === "uploading"}
+        className="btn btn-secondary cursor-pointer"
+      >
+        {state.status === "uploading" ? t("admin.item.imageUploading") : t("admin.item.imageUpload")}
+      </label>
+      <input
+        id={inputId}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        className="sr-only"
+        disabled={state.status === "uploading"}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          // ล้างค่าให้เลือกไฟล์เดิมซ้ำได้ (onChange ไม่ยิงถ้าเลือกไฟล์ชื่อเดิม)
+          event.target.value = "";
+          if (file) void upload(file);
+        }}
+      />
+      {state.status === "done" ? <span className="kicker">{t("admin.item.imageUploaded")}</span> : null}
+      {state.status === "error" ? (
+        <span role="alert" className="alert">
+          {t(state.errorKey)}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * ช่องชื่อภาษาอังกฤษของเมนู (2026-09-26) — ลูกค้าที่กด EN เห็นชื่อนี้ · ว่าง = ใช้ชื่อหลัก (`lib/menu-i18n.ts`)
+ * ไม่บังคับกรอก · จอครัว/ใบเสร็จยังใช้ชื่อหลักเสมอ
+ */
+function EnglishTextField({
+  name,
+  label,
+  defaultValue,
+  multiline = false,
+}: {
+  name: string;
+  label: string;
+  defaultValue: string | null;
+  multiline?: boolean;
+}) {
+  const { t } = useT();
+  const id = useId();
+
+  return (
+    <div className="flex flex-col gap-2">
+      <label htmlFor={id} className="kicker">
+        {label}
+      </label>
+      {multiline ? (
+        <textarea
+          id={id}
+          name={name}
+          defaultValue={defaultValue ?? ""}
+          rows={2}
+          lang="en"
+          placeholder={t("admin.i18n.placeholder")}
+          className="input py-2 text-[15px]"
+        />
+      ) : (
+        <input
+          id={id}
+          name={name}
+          defaultValue={defaultValue ?? ""}
+          lang="en"
+          autoComplete="off"
+          placeholder={t("admin.i18n.placeholder")}
+          className="input h-11 text-[15px]"
+        />
+      )}
+    </div>
   );
 }

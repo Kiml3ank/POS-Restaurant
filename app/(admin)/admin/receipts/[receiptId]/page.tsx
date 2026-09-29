@@ -55,7 +55,7 @@ export default async function AdminReceiptPage({
     <main className="flex min-h-0 flex-1 flex-col overflow-auto bg-[var(--color-neutral-100)]">
       <div
         data-print-hide
-        className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-[var(--color-text)] bg-[var(--color-bg)] px-4 py-3 lg:px-6"
+        className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-line)] bg-[var(--color-bg)] px-4 py-3 lg:px-6"
       >
         <div className="flex min-w-0 flex-col">
           <span className="display text-[17px]">

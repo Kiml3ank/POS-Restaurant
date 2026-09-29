@@ -259,6 +259,13 @@ async function main() {
     `${report!.salesTotal} vs ${cash1.total + cash2.total + qr1.total}`,
   );
   check("จำนวนบิลถูกต้อง", report!.billCount === 3, `${report!.billCount}`);
+  // หน้ากะเคยขึ้นชื่อ "คนที่กำลังดูจอ" แทนคนเปิดกะ (handoff 2026-09-22 บั๊กข้อ 2)
+  // กะนี้เปิดโดย cashier — ชื่อที่ report คืนต้องเป็นของ cashier เสมอไม่ว่าใครเรียก
+  check(
+    "X report บอกชื่อคนเปิดกะ",
+    report!.shift.openedByStaff?.name === cashier.name,
+    `${report!.shift.openedByStaff?.name}`,
+  );
   check(
     "ยอดเงินสดนับเฉพาะบิลเงินสด (QR ไม่เข้าลิ้นชัก)",
     report!.cashTotal === cash1.total + cash2.total,

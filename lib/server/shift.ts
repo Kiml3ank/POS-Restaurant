@@ -122,6 +122,8 @@ function emptyBuckets<T extends string>(keys: readonly T[]) {
 export async function getShiftReport(branchId: string, shiftId: string) {
   const shift = await prisma.shift.findFirst({
     where: { id: shiftId, branchId, status: "OPEN" },
+    // ชื่อคนเปิดกะสำหรับหน้า X report — ห้ามใช้ชื่อคนที่ดูจออยู่แทน (คนละคนกันได้)
+    include: { openedByStaff: { select: { name: true } } },
   });
 
   if (!shift) {

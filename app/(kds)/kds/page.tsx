@@ -9,7 +9,7 @@ import { getKitchenStations, getKitchenTickets, type KitchenTicket } from "@/lib
 import { getT, type Translator } from "@/lib/server/locale";
 import { getCurrentStaff } from "@/lib/server/staff-session";
 
-import { Elapsed, LATE_AFTER_MINUTES } from "./_components/elapsed";
+import { Elapsed, LATE_AFTER_MINUTES } from "@/components/elapsed";
 import { AdvanceItemButton, BumpTicketButton, ServeItemButton } from "./_components/ticket-actions";
 
 /**
@@ -56,7 +56,7 @@ export default async function KdsPage({
     <main className="flex min-h-0 flex-1 flex-col">
       <nav
         aria-label={t("kds.stations")}
-        className="ink-row flex-none overflow-x-auto border-x-0 border-t-0"
+        className="ink-row flex-none overflow-x-auto border-x-0 border-t-0 px-3 py-2 [scrollbar-width:none]"
       >
         <StationTab
           href="/kds"
@@ -124,7 +124,7 @@ function StationTab({
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`flex min-w-[128px] flex-1 items-center justify-between gap-3 px-4 py-3 whitespace-nowrap lg:min-w-[168px] lg:px-5 lg:py-4 ${
+      className={`flex min-w-[128px] flex-auto shrink-0 items-center justify-between gap-3 px-4 py-3 whitespace-nowrap lg:min-w-[168px] lg:px-5 lg:py-4 ${
         active ? "is-active" : "hover:bg-[var(--color-accent-100)]"
       }`}
     >
@@ -179,7 +179,7 @@ function TicketCard({
       } ${ticket.allReady ? "opacity-60" : ""}`}
     >
       <header
-        className={`flex flex-none items-baseline justify-between gap-3 border-b-2 border-[var(--color-text)] px-4 py-3 ${
+        className={`flex flex-none items-baseline justify-between gap-3 border-b border-[var(--color-line)] px-4 py-3 ${
           isLate ? "bg-[var(--color-accent-100)]" : ""
         }`}
       >
@@ -210,7 +210,7 @@ function TicketCard({
       </header>
 
       {ticket.note ? (
-        <p className="flex-none border-b-2 border-[var(--color-text)] bg-[var(--color-accent-100)] px-4 py-2 text-[14px] text-[var(--color-accent-800)]">
+        <p className="flex-none border-b border-[var(--color-line)] bg-[var(--color-accent-100)] px-4 py-2 text-[14px] text-[var(--color-accent-800)]">
           {t("kds.orderNote", { note: ticket.note })}
         </p>
       ) : null}
@@ -258,7 +258,7 @@ function TicketCard({
       </ul>
 
       {pending.length > 0 && canCook ? (
-        <footer className="flex-none border-t-2 border-[var(--color-text)] p-3">
+        <footer className="flex-none border-t border-[var(--color-line)] p-3">
           <BumpTicketButton
             orderId={ticket.id}
             stationId={stationId}

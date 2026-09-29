@@ -40,8 +40,8 @@ export default async function KdsLayout({
 
   return (
     <div className="pos-skin kds-skin flex h-dvh flex-col overflow-hidden">
-      <header className="flex h-[58px] flex-none items-stretch border-b-2 border-[var(--color-text)] lg:h-[66px]">
-        <div className="flex flex-none items-center gap-2 border-r-2 border-[var(--color-text)] px-4 lg:gap-3 lg:px-6">
+      <header className="flex h-[58px] flex-none items-stretch border-b border-[var(--color-line)] lg:h-[66px]">
+        <div className="flex flex-none items-center gap-2 border-r border-[var(--color-line)] px-4 lg:gap-3 lg:px-6">
           <span className="size-3.5 flex-none bg-[var(--color-accent)]" />
           <span className="display text-[17px] whitespace-nowrap">{t("kds.brand")}</span>
           <span className="kicker hidden truncate sm:inline">{staff.branch.name}</span>
@@ -52,7 +52,10 @@ export default async function KdsLayout({
             ไฟ "สดอยู่" ไม่ถูกซ่อนบนจอแคบเด็ดขาด — มันคือสิ่งเดียวที่บอกครัวว่า
             จอที่กำลังมองอยู่เป็นของสดหรือภาพค้าง ซึ่งสำคัญกว่าชื่อคนกดเสียอีก
           */}
-          <LiveRefresh src="/api/realtime?screen=kds" className="text-[var(--color-accent-700)]" />
+          {/* จอ < sm ซ่อนไฟ LIVE — ปุ่ม pill ของสไตล์ Organic กว้างขึ้น หัวจอ 390px ล้น (audit:screens) · SSE ยังทำงาน */}
+          <div className="hidden sm:block">
+            <LiveRefresh src="/api/realtime?screen=kds" className="text-[var(--color-accent-700)]" />
+          </div>
           {/*
             ปุ่มภาษาบนแถบนี้เริ่มที่ sm — ที่ 390px แถบล้นไปทับชื่อจอ (วัดแล้ว: เวียดนาม
             74px · อังกฤษ 53px) และสิ่งที่ห้ามหายจากแถบนี้คือไฟ "สดอยู่" ไม่ใช่ปุ่มภาษา

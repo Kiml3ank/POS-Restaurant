@@ -91,7 +91,7 @@ export function PosSidebar({ role }: { role: StaffRole }) {
       {/* ── จอกว้าง: แถบซ้ายเต็มรูป ─────────────────────────────────────── */}
       <nav
         data-print-hide
-        className="hidden w-[268px] flex-none flex-col overflow-auto border-r-2 border-[var(--color-text)] bg-[var(--color-neutral-100)] lg:flex"
+        className="hidden w-[268px] flex-none flex-col gap-1 overflow-auto border-r border-[var(--color-line)] bg-[var(--color-bg)] p-3 lg:flex"
       >
         {MODULES.map((module) => {
           const current = module.isCurrent?.(pathname) ?? false;
@@ -99,12 +99,12 @@ export function PosSidebar({ role }: { role: StaffRole }) {
           const allowed = isAllowed(module);
 
           return (
-            <div key={module.label} className="border-b-2 border-[var(--color-text)]">
+            <div key={module.label}>
               {allowed ? (
                 <Link
                   href={module.href}
                   aria-current={current ? "page" : undefined}
-                  className={`flex w-full items-baseline gap-3 px-4 py-3.5 transition-colors ${
+                  className={`flex min-h-12 w-full items-center gap-3 rounded-full px-5 transition-colors ${
                     current
                       ? "bg-[var(--color-accent)] text-white"
                       : "hover:bg-[var(--color-accent-100)]"
@@ -113,7 +113,7 @@ export function PosSidebar({ role }: { role: StaffRole }) {
                   <span className="display text-[15px]">{t(module.label)}</span>
                 </Link>
               ) : (
-                <div className="flex w-full items-baseline gap-3 px-4 py-3.5 opacity-40">
+                <div className="flex min-h-12 w-full items-center gap-3 px-5 opacity-40">
                   <span className="display text-[15px]">{t(module.label)}</span>
                   <span className="kicker ml-auto whitespace-nowrap">{t("pos.module.noAccess")}</span>
                 </div>
@@ -122,7 +122,7 @@ export function PosSidebar({ role }: { role: StaffRole }) {
           );
         })}
 
-        <div className="mt-auto flex flex-col gap-1 border-t-2 border-[var(--color-text)] p-4">
+        <div className="mt-auto flex flex-col gap-1 border-t border-[var(--color-line)] p-4">
           <span className="kicker">{t("pos.module.role")}</span>
           <span className="display text-[14px]">{t(staffRoleKey(role))}</span>
         </div>
@@ -147,7 +147,7 @@ export function PosSidebar({ role }: { role: StaffRole }) {
       <nav
         data-print-hide
         aria-label={t("pos.module.aria")}
-        className="flex flex-none gap-[2px] border-t-2 border-[var(--color-text)] bg-[var(--color-text)] lg:hidden"
+        className="flex flex-none gap-1 border-t border-[var(--color-line)] bg-[var(--color-bg)] p-2 lg:hidden"
       >
         {barModules.map((module) => {
           const current = module.isCurrent?.(pathname) ?? false;
@@ -158,8 +158,8 @@ export function PosSidebar({ role }: { role: StaffRole }) {
               href={module.href}
               aria-current={current ? "page" : undefined}
               // min-h 56px = เป้าสัมผัสที่กดได้ด้วยนิ้วโป้งโดยไม่ต้องเล็ง
-              className={`flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 px-2 transition-colors ${
-                current ? "is-active" : "bg-[var(--color-neutral-100)]"
+              className={`flex min-h-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-2 transition-colors ${
+                current ? "is-active" : "hover:bg-[var(--color-neutral-200)]"
               }`}
             >
               <span className="display text-center text-[13px] leading-tight">

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Archivo } from "next/font/google";
+import { Fraunces, Noto_Sans_Lao_Looped, Nunito } from "next/font/google";
 
 import "./globals.css";
 
@@ -7,32 +7,41 @@ import { I18nProvider } from "@/components/i18n-provider";
 import { getLocale, getT } from "@/lib/server/locale";
 
 /**
- * ฟอนต์ของ design system "Modernist" (บทที่ 9 — งานทา UI หน้าพนักงาน)
+ * ฟอนต์ของ design system "Organic" (2026-09-26 · แทน Archivo ของ "Modernist")
  *
- * ⚠ `subsets` ต้องมี "vietnamese" — สระและวรรณยุกต์เวียดนาม (ế ộ ữ ằ) อยู่ใน
- * subset นั้น **ไม่ได้อยู่ใน latin** ถ้าไม่ขอมา ตัวอักษรพวกนี้จะตกไปใช้ฟอนต์
- * ระบบกลางคำ แล้วคำเดียวกันจะมีสองฟอนต์ปนกันโดยที่ tsc/build ไม่ฟ้องอะไรเลย
+ * - หัวเรื่อง/ตัวเลขใหญ่: **Fraunces** + แกน SOFT (serif หนามน) — ผู้ใช้ขอ Caprasimo แต่ Caprasimo
+ *   **ไม่มี subset ภาษาเวียดนาม** (Google Fonts มีแค่ latin/latin-ext) สระ/วรรณยุกต์ ế ộ ữ จะตกไปฟอนต์ระบบกลางคำ
+ * - ตัวอื่นทั้งหมด: **Nunito** (sans มน) — แทน Figtree ด้วยเหตุผลเดียวกัน
+ * - ภาษาลาว: Noto Sans Lao Looped เป็นตัวสำรองท้ายสแตก (ระบบรองรับสกุล LAK · สาขาในลาวใช้ป้ายแบบมีห่วง)
  *
- * เดิมที่นี่มี Noto Sans Thai คู่กันเพื่อรองรับตัวไทย — ตัดออกแล้วเพราะ UI
- * เหลือสองภาษา (เวียดนาม/อังกฤษ) ซึ่ง Archivo ครอบได้เองทั้งหมด
+ * ⚠ `subsets` ต้องมี "vietnamese" — และ **subset vietnamese แบก ₫ (U+20AB)** ถอดแล้วสัญลักษณ์เงินตกไปฟอนต์ระบบ
  *
- * **กับดักที่ยังอยู่และห้ามลืม:** ปกติ Next แทรกฟอนต์ระบบที่ปรับ metric แล้ว
- * (`Archivo Fallback` = `local(Arial)`) ต่อท้ายให้เองเพื่อลด layout shift
- * ตัวนั้นกินกลีฟก่อนตัวถัดไปในสแตกเสมอ — `adjustFontFallback: false`
- * **ไม่ได้ผล** เพราะ Turbopack ไม่ทำตาม option นี้ (ยืนยันจาก @font-face จริง
- * ทั้ง dev และ build) ทางแก้จริงอยู่ที่ app/globals.css ซึ่งเขียน "Archivo"
- * ตรง ๆ แทน var(--font-archivo) คงบรรทัดนี้ไว้เพราะเป็นค่าที่ถูกตามเจตนา
- * เผื่อวันหนึ่ง Turbopack ทำตาม
+ * **กับดักที่ยังอยู่:** Next แทรกฟอนต์ fallback ที่ปรับ metric แล้ว (`local(Arial)`) ต่อท้าย var ที่มันสร้าง
+ * ตัวนั้นกินกลีฟก่อนตัวถัดไปในสแตกเสมอ และ `adjustFontFallback: false` ไม่ได้ผลกับ Turbopack
+ * → app/globals.css จึงเขียนชื่อฟอนต์ตรง ๆ ("Fraunces", "Nunito") ไม่ใช้ var(--font-xxx) ·
+ * **ตรวจ @font-face ที่ emit จริงเสมอ ห้ามเชื่อ option**
  *
- * บทเรียนที่ใช้ได้กับทั้งสองย่อหน้าข้างบน: **ตรวจ @font-face ที่ emit ออกมาจริง
- * เสมอ ห้ามเชื่อ option**
- *
- * โหลดผ่าน next/font = self-host ไม่ยิงไปที่ fonts.googleapis.com ตอนรัน
- * (สำคัญกับเครื่อง POS ที่เน็ตร้านอาจไม่เสถียร)
+ * โหลดผ่าน next/font = self-host ไม่ยิงไปที่ fonts.googleapis.com ตอนรัน (เน็ตร้านอาจไม่เสถียร)
+ * · class ของทั้งสามตัวต้องแปะที่ <html> ไม่งั้น @font-face ไม่ถูก emit
  */
-const archivo = Archivo({
+const fraunces = Fraunces({
   subsets: ["latin", "vietnamese"],
-  variable: "--font-archivo",
+  axes: ["SOFT"],
+  variable: "--font-fraunces",
+  display: "swap",
+  adjustFontFallback: false,
+});
+
+const nunito = Nunito({
+  subsets: ["latin", "vietnamese"],
+  variable: "--font-nunito",
+  display: "swap",
+  adjustFontFallback: false,
+});
+
+const notoLao = Noto_Sans_Lao_Looped({
+  subsets: ["lao"],
+  variable: "--font-noto-lao",
   display: "swap",
   adjustFontFallback: false,
 });
@@ -75,7 +84,7 @@ export default async function RootLayout({
   const locale = await getLocale();
 
   return (
-    <html lang={locale} translate="no" className={archivo.variable}>
+    <html lang={locale} translate="no" className={`${fraunces.variable} ${nunito.variable} ${notoLao.variable}`}>
       <body className="min-h-dvh bg-neutral-50 text-neutral-900 antialiased">
         <I18nProvider locale={locale}>{children}</I18nProvider>
       </body>

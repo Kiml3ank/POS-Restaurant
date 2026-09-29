@@ -81,14 +81,14 @@ export function AdminNav({
       {/* จอกว้าง: แถบซ้าย */}
       <nav
         data-print-hide
-        className="hidden w-[248px] flex-none flex-col border-r-2 border-[var(--color-text)] bg-[var(--color-neutral-100)] lg:flex"
+        className="hidden w-[248px] flex-none flex-col gap-1 overflow-auto border-r border-[var(--color-line)] bg-[var(--color-bg)] p-3 lg:flex"
       >
         {links.map((link) => (
           <Link
             key={link.href}
             href={link.href}
             aria-current={isCurrent(link.href) ? "page" : undefined}
-            className={`flex flex-col gap-0.5 border-b-2 border-[var(--color-text)] px-4 py-3.5 transition-colors ${
+            className={`flex flex-col gap-0.5 rounded-[var(--radius-md)] px-4 py-3 transition-colors ${
               isCurrent(link.href)
                 ? "bg-[var(--color-accent)] text-white"
                 : "hover:bg-[var(--color-accent-100)]"
@@ -105,7 +105,7 @@ export function AdminNav({
             <span
               className={
                 isCurrent(link.href)
-                  ? "text-[11px] tracking-[0.14em] text-white/85 uppercase"
+                  ? "text-[12.5px] font-semibold text-white/75"
                   : "kicker"
               }
             >
@@ -125,7 +125,7 @@ export function AdminNav({
         {canGoToPos && (
           <Link
             href="/pos"
-            className="mt-auto flex items-center gap-2 border-t-2 border-[var(--color-text)] px-4 py-3.5 transition-colors hover:bg-[var(--color-accent-100)]"
+            className="mt-auto flex items-center gap-2 rounded-full px-4 py-3 transition-colors hover:bg-[var(--color-accent-100)]"
           >
             <span aria-hidden>‹</span>
             <span className="display text-[15px]">{t("admin.nav.backToPos")}</span>
@@ -146,13 +146,13 @@ export function AdminNav({
       <nav
         ref={bottomBarRef}
         data-print-hide
-        className="flex flex-none gap-[2px] overflow-x-auto border-t-2 border-[var(--color-text)] bg-[var(--color-text)] bg-local lg:hidden"
+        className="flex flex-none gap-1 overflow-x-auto border-t border-[var(--color-line)] bg-[var(--color-bg)] p-2 [scrollbar-width:none] lg:hidden"
       >
         {canGoToPos && (
           <Link
             href="/pos"
             aria-label={t("admin.nav.backToPos")}
-            className="flex min-h-[56px] w-14 flex-none items-center justify-center bg-[var(--color-neutral-100)] text-xl leading-none"
+            className="flex min-h-[52px] w-12 flex-none items-center justify-center rounded-full text-xl leading-none hover:bg-[var(--color-neutral-200)]"
           >
             ‹
           </Link>
@@ -163,8 +163,8 @@ export function AdminNav({
             key={link.href}
             href={link.href}
             aria-current={isCurrent(link.href) ? "page" : undefined}
-            className={`flex min-h-[56px] flex-1 items-center justify-center px-2 text-center transition-colors ${
-              isCurrent(link.href) ? "is-active" : "bg-[var(--color-neutral-100)]"
+            className={`flex min-h-[52px] flex-1 items-center justify-center rounded-full px-2 text-center transition-colors ${
+              isCurrent(link.href) ? "is-active" : "hover:bg-[var(--color-neutral-200)]"
             }`}
           >
             {/*

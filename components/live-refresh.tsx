@@ -22,9 +22,24 @@ import { REALTIME_SSE_EVENT, isRealtimeEvent } from "@/lib/realtime-events";
  * ไม่ต่อสายใหม่เอง — EventSource ของเบราว์เซอร์ต่อใหม่ให้อยู่แล้วตามค่า `retry:`
  * ที่ server ส่งมา การเขียน reconnect ทับลงไปอีกชั้นมีแต่จะทำให้เกิดสองสาย
  * ซ้อนกันตอนเน็ตกระตุก
+ *
+ * ── โหมดสำรอง "Tự tải lại" (2026-09-26) ─────────────────────────────────
+ * มีทางที่ **สายเปิดติดแต่ข้อมูลไม่มาเลย**: proxy/tunnel ที่กักการตอบกลับไว้ทั้งก้อน
+ * (Cloudflare Quick Tunnel เขียนในเอกสารว่า "do not support SSE" — วัดแล้วได้ header ครบแต่ body 0 ไบต์)
+ * เดิมเราขึ้น "Trực tiếp" ตั้งแต่ `open` → จอบอกว่าสดทั้งที่ออร์เดอร์ใหม่ไม่เคยขึ้นเอง (แย่กว่าบอกว่าหลุด)
+ *   1. "สด" นับจาก `pos-ready` (event แรกที่ server ส่ง = ข้อมูลไหลจริง) ไม่ใช่จาก `open`
+ *   2. ไม่ได้ `pos-ready` ภายใน READY_TIMEOUT_MS → `router.refresh()` ทุก POLL_MS เฉพาะตอนแท็บมองเห็น
+ *   3. สาย SSE ยังเปิดอยู่ ถ้า `pos-ready` มาทีหลัง (เปลี่ยนเน็ต) → หยุด poll กลับเป็นสด
+ * ยังเป็น SSE ทางเดียว (ไม่มี WebSocket) · refresh ก็คือ "สัญญาณให้โหลดใหม่" แบบเดิม ไม่แบกข้อมูล
  */
 
-type Status = "connecting" | "live" | "offline";
+type Status = "connecting" | "live" | "polling" | "offline";
+
+/** ไม่ได้ยิน `pos-ready` ภายในเวลานี้ = ถือว่าสายโดนกัก (server ส่งทันทีที่เปิดสาย ปกติมาในไม่กี่ร้อย ms) */
+const READY_TIMEOUT_MS = 8000;
+
+/** รอบโหลดใหม่ของโหมดสำรอง — ช้ากว่าสดแต่ออร์เดอร์ยังขึ้นจอครัวภายในไม่กี่วินาที */
+const POLL_MS = 10000;
 
 /**
  * รวบ event ที่มาติด ๆ กันให้เหลือ refresh ครั้งเดียว
@@ -71,6 +86,36 @@ export function LiveRefresh({
   useEffect(() => {
     const source = new EventSource(src);
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let poll: ReturnType<typeof setInterval> | null = null;
+
+    const stopPolling = () => {
+      if (poll) {
+        clearInterval(poll);
+        poll = null;
+      }
+    };
+
+    // ข้อมูลไหลจริง → สด · ยกเลิกโหมดสำรอง
+    const markLive = () => {
+      clearTimeout(readyTimeout);
+      stopPolling();
+      setStatus("live");
+    };
+
+    const readyTimeout = setTimeout(() => {
+      // สายถูกปิดถาวร (401) ไม่ใช่ถูกกัก — ไม่ต้อง poll · หน้าโหลดใหม่ครั้งหน้าจะพาไปหน้าล็อกอินเอง
+      if (source.readyState === EventSource.CLOSED) {
+        return;
+      }
+
+      setStatus("polling");
+      poll = setInterval(() => {
+        // แท็บที่ซ่อนอยู่ไม่ต้องโหลด (จอครัวเปิดค้างทั้งวัน · มือถือพับหน้าจอ)
+        if (document.visibilityState === "visible") {
+          routerRef.current.refresh();
+        }
+      }, POLL_MS);
+    }, READY_TIMEOUT_MS);
 
     const scheduleRefresh = () => {
       if (timer) {
@@ -83,11 +128,11 @@ export function LiveRefresh({
       }, COALESCE_MS);
     };
 
-    source.addEventListener("open", () => setStatus("live"));
-    source.addEventListener("pos-ready", () => setStatus("live"));
+    // `open` แปลว่าได้ header แล้วเท่านั้น ไม่ใช่ข้อมูลไหล — ไม่นับเป็นสด (ดูหัวไฟล์)
+    source.addEventListener("pos-ready", markLive);
 
     source.addEventListener(REALTIME_SSE_EVENT, (event) => {
-      setStatus("live");
+      markLive();
 
       // ตรวจรูปร่างก่อนเชื่อ — client ที่ค้างอยู่ข้ามการ deploy อาจได้ payload
       // เวอร์ชันใหม่ที่อ่านไม่ออก ปล่อยผ่านไปเฉย ๆ ดีกว่า refresh มั่ว
@@ -106,7 +151,14 @@ export function LiveRefresh({
      * (เกิดตอน server ตอบ 401 เช่น กะหมดอายุระหว่างที่จอเปิดค้างไว้)
      */
     source.addEventListener("error", () => {
-      setStatus(source.readyState === EventSource.CLOSED ? "offline" : "connecting");
+      if (source.readyState === EventSource.CLOSED) {
+        stopPolling();
+        setStatus("offline");
+        return;
+      }
+
+      // กำลังต่อใหม่ — ถ้าอยู่ในโหมดสำรองอยู่แล้วให้คงป้ายเดิม (poll ยังทำงาน)
+      setStatus((current) => (current === "polling" ? current : "connecting"));
     });
 
     return () => {
@@ -114,6 +166,8 @@ export function LiveRefresh({
         clearTimeout(timer);
       }
 
+      clearTimeout(readyTimeout);
+      stopPolling();
       source.close();
     };
   }, [src]);
@@ -123,7 +177,13 @@ export function LiveRefresh({
   }
 
   const text = t(
-    status === "live" ? "live.live" : status === "connecting" ? "live.connecting" : "live.offline",
+    status === "live"
+      ? "live.live"
+      : status === "polling"
+        ? "live.polling"
+        : status === "connecting"
+          ? "live.connecting"
+          : "live.offline",
   );
 
   return (
@@ -136,7 +196,9 @@ export function LiveRefresh({
         className={`size-2 flex-none ${
           status === "live"
             ? "bg-[currentColor] opacity-90"
-            : status === "connecting"
+            : status === "polling"
+              ? "bg-[currentColor] opacity-60"
+              : status === "connecting"
               ? "bg-[currentColor] opacity-40"
               : "bg-[currentColor] opacity-100 animate-pulse"
         }`}

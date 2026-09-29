@@ -135,11 +135,8 @@ export async function openTableAction(
   }
 
   const tableId = String(formData.get("tableId") ?? "");
-  const result = await openTableByStaff(
-    staff,
-    tableId,
-    Number.parseInt(String(formData.get("pax") ?? "1"), 10),
-  );
+  // ไม่ถามจำนวนลูกค้าแล้ว (ผู้ใช้สั่งตัดออก 2026-09-26) — คอลัมน์ `pax` ยังอยู่ในฐานเป็น 1 เสมอ บิลเก่ายังอ่านได้
+  const result = await openTableByStaff(staff, tableId, 1);
 
   if (!result.ok) {
     return formError(result);

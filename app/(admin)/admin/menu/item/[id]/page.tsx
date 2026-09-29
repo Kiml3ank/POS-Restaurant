@@ -95,6 +95,7 @@ export default async function AdminMenuItemPage({
                       stationCode: item.stationCode,
                       imageUrl: item.imageUrl,
                       basePrice: item.basePrice,
+                      translations: item.translations,
                     }
                   : null
               }

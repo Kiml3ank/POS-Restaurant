@@ -53,7 +53,7 @@ export default async function AdminReceiptsPage({
 
   return (
     <main className="flex min-h-0 flex-1 flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-[var(--color-text)] px-4 py-3 lg:px-6">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-line)] px-4 py-3 lg:px-6">
         <div className="flex items-baseline gap-3">
           <span className="display text-[19px]">{t("admin.nav.receipts")}</span>
           <span className="kicker">
@@ -76,7 +76,7 @@ export default async function AdminReceiptsPage({
         <>
           <form
             method="get"
-            className="flex flex-wrap items-end gap-3 border-b-2 border-[var(--color-text)] bg-[var(--color-neutral-100)] px-4 py-3 lg:px-6"
+            className="flex flex-wrap items-end gap-3 border-b border-[var(--color-line)] bg-[var(--color-neutral-100)] px-4 py-3 lg:px-6"
           >
             <label className="flex flex-col gap-1">
               <span className="kicker">{t("admin.filter.from")}</span>

@@ -1,5 +1,7 @@
 import "server-only";
 
+import type { Locale } from "@/lib/i18n/locales";
+import { localizedMenuText } from "@/lib/menu-i18n";
 import { resolveBranchMenu, resolveBranchMenuItem } from "@/lib/server/menu-resolve";
 import type { MenuBranch } from "@/lib/server/menu-scope";
 
@@ -13,6 +15,9 @@ import type { MenuBranch } from "@/lib/server/menu-scope";
  *   2. ดึงครั้งเดียวจบ ไม่ยิงทีละเมนูในลูป (N+1) เพราะลูกค้าอยู่บนเน็ตมือถือ
  *      ที่อาจอ่อนมาก ทุก roundtrip คือเวลารอที่เห็นได้ด้วยตา
  *
+ * **ภาษา (`locale`):** ชื่อ/คำอธิบายที่คืนเป็นภาษาที่ขอ ถ้ามีคำแปล (`lib/menu-i18n.ts`) ไม่มี = ชื่อหลัก · ไม่ส่ง = ชื่อหลัก
+ * — ใช้แสดงเท่านั้น · ชื่อที่ snapshot ลงบิล (ครัว/ใบเสร็จ) มาจาก `addToCart()` ซึ่งอ่านชื่อหลักจาก `menu-resolve.ts` เอง
+ *
  * **รูปผลลัพธ์คงเดิม** (`basePrice` · `modifierGroups[].modifierGroup.modifiers[].priceDelta`)
  * แต่ค่าเป็น "ราคาที่ร้านนี้คิดจริง" แล้ว — หน้าจอที่ใช้อยู่จึงไม่ต้องรู้เรื่องราคาของเชน/ของร้าน
  */
@@ -25,20 +30,20 @@ export type CustomerMenuItem = Awaited<ReturnType<typeof getCustomerMenuItem>>;
  *
  * `hasOptions` บอกว่าต้องพาไปหน้ารายละเอียดแทนการใส่ตะกร้าทันที
  */
-export async function getCustomerMenu(branch: MenuBranch) {
+export async function getCustomerMenu(branch: MenuBranch, locale?: Locale) {
   const categories = await resolveBranchMenu(branch);
 
   // หมวดที่เมนูข้างในขายไม่ได้ทั้งหมวดไม่ต้องแสดงหัวข้อค้างไว้ให้ลูกค้างง
   return categories
     .map((category) => ({
       id: category.id,
-      name: category.name,
+      name: localizedMenuText(category.name, category.translations, locale),
       items: category.items
         .filter((item) => item.sellable)
         .map((item) => ({
           id: item.id,
-          name: item.name,
-          description: item.description,
+          name: localizedMenuText(item.name, item.translations, locale),
+          description: localizedMenuText(item.description, item.translations, locale, "description"),
           imageUrl: item.imageUrl,
           // sellable ⇒ มีราคา (ไม่มีราคา = เหตุผล no_price)
           basePrice: item.price!,
@@ -54,7 +59,7 @@ export async function getCustomerMenu(branch: MenuBranch) {
  * บังคับส่งร้านเข้ามาด้วยเสมอ แม้จะรู้ id ของเมนูอยู่แล้ว เพื่อกันไม่ให้
  * ลูกค้าที่โต๊ะร้าน A ยิง id เมนูของร้าน B เข้ามาสั่งได้ (multi-tenant)
  */
-export async function getCustomerMenuItem(branch: MenuBranch, menuItemId: string) {
+export async function getCustomerMenuItem(branch: MenuBranch, menuItemId: string, locale?: Locale) {
   const item = await resolveBranchMenuItem(branch, menuItemId);
 
   if (!item || !item.sellable) {
@@ -63,22 +68,26 @@ export async function getCustomerMenuItem(branch: MenuBranch, menuItemId: string
 
   return {
     id: item.id,
-    name: item.name,
-    description: item.description,
+    name: localizedMenuText(item.name, item.translations, locale),
+    description: localizedMenuText(item.description, item.translations, locale, "description"),
     imageUrl: item.imageUrl,
     basePrice: item.price!,
-    category: { id: item.categoryId, name: item.categoryName },
+    category: { id: item.categoryId, name: localizedMenuText(item.categoryName, item.categoryTranslations, locale) },
     modifierGroups: item.groups.map((group) => ({
       modifierGroupId: group.id,
       modifierGroup: {
         id: group.id,
-        name: group.name,
+        name: localizedMenuText(group.name, group.translations, locale),
         required: group.required,
         minSelect: group.minSelect,
         maxSelect: group.maxSelect,
         modifiers: group.modifiers
           .filter((modifier) => modifier.sellable)
-          .map((modifier) => ({ id: modifier.id, name: modifier.name, priceDelta: modifier.price! })),
+          .map((modifier) => ({
+            id: modifier.id,
+            name: localizedMenuText(modifier.name, modifier.translations, locale),
+            priceDelta: modifier.price!,
+          })),
       },
     })),
   };

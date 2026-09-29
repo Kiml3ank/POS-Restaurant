@@ -229,6 +229,7 @@ model Tenant {
   modifierGroups  ModifierGroup[]
   modifiers       Modifier[]
   customerDevices CustomerDevice[]
+  menuImages      MenuImage[]
 
   @@map("tenants")
 }
@@ -335,10 +336,13 @@ model Station {
 /// **เจ้าของแถว** (ใช้กับสี่ตารางเมนู): `branchId = null` = ของเชน ทุกร้านในเชนเห็น ·
 /// มีค่า = ของร้านนั้นร้านเดียว — อ่านผ่าน `menuScopeFor()` ใน lib/server/menu-scope.ts เท่านั้น
 model MenuCategory {
-  id       String  @id @default(cuid())
-  tenantId String
-  branchId String?
-  name     String
+  id           String  @id @default(cuid())
+  tenantId     String
+  branchId     String?
+  name         String
+  /// ชื่อ/คำอธิบายภาษาอื่นของหน้าลูกค้า (2026-09-26) — `{ "en": { "name": "…", "description": "…" } }` · null/ไม่มีภาษานั้น = ใช้ `name` หลัก
+  /// จอครัว/POS/ใบเสร็จใช้ชื่อหลักจาก snapshot เสมอ · อ่าน/เขียนผ่าน `lib/menu-i18n.ts` เท่านั้น
+  translations Json?
 
   sortOrder   Int      @default(0)
   /// ปิดทั้งหมวดได้ในคลิกเดียว เช่น หมวดอาหารเช้าที่ขายเฉพาะช่วงเช้า
@@ -367,11 +371,14 @@ model MenuItem {
   /// แล้ว snapshot ลง OrderItem.stationId · ร้านที่ไม่มีสถานีรหัสนี้ขายเมนูนี้ไม่ได้ (menu-resolve.ts)
   stationCode String?
 
-  name        String
-  description String?
+  name         String
+  description  String?
+  /// ชื่อ/คำอธิบายภาษาอื่นของหน้าลูกค้า (2026-09-26) — `{ "en": { "name": "…", "description": "…" } }` · null/ไม่มีภาษานั้น = ใช้ `name` หลัก
+  /// จอครัว/POS/ใบเสร็จใช้ชื่อหลักจาก snapshot เสมอ · อ่าน/เขียนผ่าน `lib/menu-i18n.ts` เท่านั้น
+  translations Json?
   /// ราคาตั้งต้น หน่วย "สตางค์" — 12000 = 120.00 บาท ห้ามใช้ float (CLAUDE.md หัวข้อ 4)
-  basePrice   Int
-  imageUrl    String?
+  basePrice    Int
+  imageUrl     String?
 
   sortOrder   Int      @default(0)
   /// false = ของหมด/เลิกขาย — ใช้ค่านี้แทนการลบแถว เพราะ OrderItem เก่าอ้างถึงอยู่
@@ -394,10 +401,13 @@ model MenuItem {
 /// กลุ่มตัวเลือก เช่น "ขนาด" "ระดับความเผ็ด" "ท็อปปิ้ง"
 /// กฎการเลือกอยู่ที่นี่ ไม่ได้ hardcode ไว้ในโค้ดหน้าเมนู
 model ModifierGroup {
-  id       String  @id @default(cuid())
-  tenantId String
-  branchId String?
-  name     String
+  id           String  @id @default(cuid())
+  tenantId     String
+  branchId     String?
+  name         String
+  /// ชื่อ/คำอธิบายภาษาอื่นของหน้าลูกค้า (2026-09-26) — `{ "en": { "name": "…", "description": "…" } }` · null/ไม่มีภาษานั้น = ใช้ `name` หลัก
+  /// จอครัว/POS/ใบเสร็จใช้ชื่อหลักจาก snapshot เสมอ · อ่าน/เขียนผ่าน `lib/menu-i18n.ts` เท่านั้น
+  translations Json?
 
   /// true = ลูกค้าต้องเลือกก่อนใส่ตะกร้าได้ (เช่น ขนาดแก้ว)
   required  Boolean @default(false)
@@ -427,6 +437,9 @@ model Modifier {
   branchId        String?
   modifierGroupId String
   name            String
+  /// ชื่อ/คำอธิบายภาษาอื่นของหน้าลูกค้า (2026-09-26) — `{ "en": { "name": "…", "description": "…" } }` · null/ไม่มีภาษานั้น = ใช้ `name` หลัก
+  /// จอครัว/POS/ใบเสร็จใช้ชื่อหลักจาก snapshot เสมอ · อ่าน/เขียนผ่าน `lib/menu-i18n.ts` เท่านั้น
+  translations    Json?
 
   /// ส่วนต่างราคา หน่วย "สตางค์" — เป็นลบได้ (เช่น "ไม่เอาเนื้อ -1000")
   priceDelta Int @default(0)
@@ -562,6 +575,10 @@ model ServiceSession {
   /// หมดอายุอัตโนมัติ กันลูกค้าที่กลับบ้านไปแล้วยังสั่งเข้าครัวได้
   expiresAt DateTime
   closedAt  DateTime?
+
+  /// ลูกค้ากด "Gọi thanh toán" จากมือถือ (2026-09-26) — null = ยังไม่เรียก · ไม่ต้องล้างเอง:
+  /// ผังโต๊ะดูเฉพาะรอบ OPEN และรอบปิดเมื่อรับเงิน · ตั้งได้เฉพาะรอบที่มีของส่งครัวแล้ว (`bill-request.ts`)
+  billRequestedAt DateTime?
 
   /// พนักงานที่เปิดโต๊ะให้ — null = ลูกค้าสแกน QR เปิดเอง
   openedByStaffId String?
@@ -894,21 +911,22 @@ model Staff {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  branch            Branch           @relation(fields: [branchId], references: [id], onDelete: Cascade)
-  tenant            Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  openedSessions    ServiceSession[]
-  placedOrders      Order[]
-  auditLogs         AuditLog[]
-  payments          Payment[]
+  branch             Branch           @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  tenant             Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  openedSessions     ServiceSession[]
+  placedOrders       Order[]
+  auditLogs          AuditLog[]
+  payments           Payment[]
   /// บิลที่พนักงานคนนี้เป็น "ลูกค้า" (ส่วนลดพนักงาน — บทที่ 13)
-  staffMealSessions ServiceSession[] @relation("StaffMealCustomer")
-  staffMealSetBy    ServiceSession[] @relation("StaffMealSetBy")
-  staffMealPayments Payment[]        @relation("StaffMealPaidFor")
-  sessions          StaffSession[]
+  staffMealSessions  ServiceSession[] @relation("StaffMealCustomer")
+  staffMealSetBy     ServiceSession[] @relation("StaffMealSetBy")
+  staffMealPayments  Payment[]        @relation("StaffMealPaidFor")
+  sessions           StaffSession[]
   /// session ที่พนักงานคนนี้เป็นคน "เตะออก" (คนละคนกับเจ้าของ session)
-  revokedSessions   StaffSession[]   @relation("StaffSessionRevokedBy")
-  openedShifts      Shift[]          @relation("ShiftOpenedBy")
-  closedShifts      Shift[]          @relation("ShiftClosedBy")
+  revokedSessions    StaffSession[]   @relation("StaffSessionRevokedBy")
+  openedShifts       Shift[]          @relation("ShiftOpenedBy")
+  closedShifts       Shift[]          @relation("ShiftClosedBy")
+  uploadedMenuImages MenuImage[]
 
   @@unique([tenantId, code])
   @@index([branchId, isActive])
@@ -1204,4 +1222,26 @@ model CustomerDevice {
 
   @@unique([tenantId, keyHash])
   @@map("customer_devices")
+}
+
+/// รูปเมนูที่อัปโหลดจากหลังร้าน (2026-09-26) — เก็บ bytes ในฐาน ไม่ใช่ไฟล์ใน public/
+/// (Next เสิร์ฟ public/ เฉพาะไฟล์ที่มีตอน build · Vercel ไม่มีดิสก์ถาวร)
+///
+/// ไม่ผูกกับ MenuItem ตรง ๆ: อัปแล้วได้ URL `/api/menu-images/<id>` ไปใส่ `MenuItem.imageUrl` ผ่านทางบันทึกเมนูเดิม
+/// · ชนิดไฟล์ตัดสินจาก magic bytes (JPEG/PNG/WebP เท่านั้น ห้าม SVG) · ไม่เป็นความลับ (ลูกค้าเห็นโดยไม่ล็อกอิน)
+/// · **ห้ามดึงคอลัมน์ `data` ในลิสต์** — ใช้ select เฉพาะตอนเสิร์ฟไฟล์
+model MenuImage {
+  id                String   @id @default(cuid())
+  tenantId          String
+  mimeType          String
+  byteSize          Int
+  data              Bytes
+  uploadedByStaffId String?
+  createdAt         DateTime @default(now())
+
+  tenant     Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  uploadedBy Staff? @relation(fields: [uploadedByStaffId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId])
+  @@map("menu_images")
 }
