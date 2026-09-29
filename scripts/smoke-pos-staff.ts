@@ -3,6 +3,7 @@ import "dotenv/config";
 import { canAccessScreen, canCancelOrderItem } from "@/lib/rbac";
 import { addToCart, getCart, placeOrder } from "@/lib/server/cart";
 import { prisma } from "@/lib/server/db";
+import { chargedBasePrice } from "@/scripts/_shared/charged-price";
 import { hashPin, verifyPin } from "@/lib/server/pin";
 import {
   cancelOrderItemByStaff,
@@ -184,14 +185,15 @@ async function main() {
    * ราคาและชื่อสถานีอ่านจาก DB — ไม่ฮาร์ดโค้ดตัวเลขชุดใดชุดหนึ่ง (seed เปลี่ยนสกุลเงิน
    * และภาษาของข้อมูลได้ ชุดเดิมพังตอนย้ายร้านเป็นดอง) ที่ต้องตรวจคือ "สูตร"
    */
-  const [waterItem, teaItem, teaMods, barStation] = await Promise.all([
-    prisma.menuItem.findUniqueOrThrow({ where: { id: "seed-item-water" } }),
-    prisma.menuItem.findUniqueOrThrow({ where: { id: "seed-item-thai-tea" } }),
+  // ราคาฐานที่ร้านคิดจริง (หลังโปรถ้ามี) — ไม่ใช่ basePrice ดิบ (scripts/_shared/charged-price.ts)
+  const [waterPrice, teaPrice, teaMods, barStation] = await Promise.all([
+    chargedBasePrice(table.branch, "seed-item-water"),
+    chargedBasePrice(table.branch, "seed-item-thai-tea"),
     prisma.modifier.findMany({ where: { id: { in: ["seed-mod-sweet-50", "seed-mod-size-regular"] } } }),
     prisma.station.findUniqueOrThrow({ where: { id: "seed-station-bar" } }),
   ]);
-  const waterLineTotal = waterItem.basePrice * 2;
-  const teaLineTotal = teaItem.basePrice + teaMods.reduce((sum, modifier) => sum + modifier.priceDelta, 0);
+  const waterLineTotal = waterPrice * 2;
+  const teaLineTotal = teaPrice + teaMods.reduce((sum, modifier) => sum + modifier.priceDelta, 0);
 
   const tablesWithDraft = await getPosTables(branchId);
   const cardDraft = tablesWithDraft.find((row) => row.id === MAIN_TABLE_ID);

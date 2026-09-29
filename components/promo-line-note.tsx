@@ -23,7 +23,8 @@ export function PromoLineNote({
   return (
     <span className={`block text-[12px] ${className}`}>
       {name ? `${name} ` : ""}
-      {formatMoneyDelta(-amount, currency)}
+      {/* ตัวเงินห้ามตัดบรรทัด — "₫" เคยตกบรรทัดในตะกร้า POS (ภาพ 1440 · 2026-09-29) */}
+      <span className="whitespace-nowrap">{formatMoneyDelta(-amount, currency)}</span>
     </span>
   );
 }

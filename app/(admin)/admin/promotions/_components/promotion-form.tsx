@@ -123,14 +123,17 @@ export function PromotionForm({
               </label>
             ))}
             <div className="flex items-center gap-2">
-              <input
-                name="value"
-                required
-                inputMode="decimal"
-                defaultValue={valueDefault}
-                aria-label={t("admin.promo.kind")}
-                className="input h-12 w-[140px] text-right"
-              />
+              {/* กว้างที่ <div> ครอบ — utility ทับ .input ใน .pos-skin ไม่ได้ (app/CLAUDE.md) */}
+              <div className="w-[150px] flex-none">
+                <input
+                  name="value"
+                  required
+                  inputMode="decimal"
+                  defaultValue={valueDefault}
+                  aria-label={t("admin.promo.kind")}
+                  className="input h-12 w-full text-right"
+                />
+              </div>
               <span className="kicker">{kind === "PERCENT" ? "%" : options.currency}</span>
             </div>
           </div>
@@ -218,21 +221,25 @@ export function PromotionForm({
         <fieldset className="flex flex-col gap-2">
           <legend className="kicker mb-1">{t("admin.promo.time")}</legend>
           <div className="flex flex-wrap items-center gap-2">
-            <input
-              name="startTime"
-              type="time"
-              defaultValue={promotion?.startMinute != null ? timeFromMinute(promotion.startMinute) : ""}
-              aria-label={t("admin.promo.startTime")}
-              className="input h-12 w-[140px]"
-            />
+            <div className="w-[150px] flex-none">
+              <input
+                name="startTime"
+                type="time"
+                defaultValue={promotion?.startMinute != null ? timeFromMinute(promotion.startMinute) : ""}
+                aria-label={t("admin.promo.startTime")}
+                className="input h-12 w-full"
+              />
+            </div>
             <span aria-hidden>–</span>
-            <input
-              name="endTime"
-              type="time"
-              defaultValue={promotion?.endMinute != null ? timeFromMinute(promotion.endMinute) : ""}
-              aria-label={t("admin.promo.endTime")}
-              className="input h-12 w-[140px]"
-            />
+            <div className="w-[150px] flex-none">
+              <input
+                name="endTime"
+                type="time"
+                defaultValue={promotion?.endMinute != null ? timeFromMinute(promotion.endMinute) : ""}
+                aria-label={t("admin.promo.endTime")}
+                className="input h-12 w-full"
+              />
+            </div>
           </div>
         </fieldset>
 
