@@ -30,6 +30,7 @@ type NavLink = { href: string; label: MessageKey; short: MessageKey; hint: Messa
 const LINKS: NavLink[] = [
   { href: "/admin/menu", label: "admin.nav.menu", short: "admin.nav.menuShort", hint: "admin.nav.menuHint" },
   { href: "/admin/modifiers", label: "admin.nav.options", short: "admin.nav.optionsShort", hint: "admin.nav.optionsHint" },
+  { href: "/admin/promotions", label: "admin.nav.promotions", short: "admin.nav.promotionsShort", hint: "admin.nav.promotionsHint" },
   { href: "/admin/receipts", label: "admin.nav.receipts", short: "admin.nav.receiptsShort", hint: "admin.nav.receiptsHint" },
   { href: "/admin/audit-logs", label: "admin.nav.audit", short: "admin.nav.auditShort", hint: "admin.nav.auditHint" },
   { href: "/admin/staff", label: "admin.nav.staff", short: "admin.nav.staffShort", hint: "admin.nav.staffHint" },
@@ -136,7 +137,7 @@ export function AdminNav({
       {/*
         จอแคบ: แถบล่าง (นิ้วโป้งเอื้อมถึง — เหตุผลเดียวกับแถบของ POS)
 
-        ⚠ `overflow-x-auto` ไม่ใช่ของประดับ — แถบมีเจ็ดช่อง (หน้าแรก + หกโมดูล) บวกปุ่มกลับ
+        ⚠ `overflow-x-auto` ไม่ใช่ของประดับ — แถบมีแปดช่อง (หน้าแรก + เจ็ดโมดูล · เพิ่มโปรโมชัน 2026-09-29) บวกปุ่มกลับ
         ที่ 390px เหลือช่องละ ~46px แต่ป้ายคำเดียวที่ตัดบรรทัดไม่ได้ ("Settings") กว้างกว่านั้น
         เดิมแถบจึงล้นขวาแล้วถูกเชลล์ `overflow-hidden` ตัดทิ้งเงียบ ๆ = **กดไปหน้าตั้งค่าไม่ได้เลย**
         (วัดเจอด้วยข้อ 5 ของ audit:screens: อังกฤษล้น 78px · เวียดนาม 6px) ตอนนี้แถบเลื่อนได้
