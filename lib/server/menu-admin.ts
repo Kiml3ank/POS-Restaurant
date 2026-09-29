@@ -1407,7 +1407,7 @@ async function writeAudit(
  * `CUSTOMER_BROADCAST_EVENTS` จึงถูกส่งถึงมือถือลูกค้าทุกโต๊ะด้วย
  * (event อื่นที่ tableId เป็น null จะไม่ถึงลูกค้า — ดู lib/realtime-events.ts)
  */
-async function announceMenuChanged(staff: CurrentStaff, scope: MenuOwner): Promise<void> {
+export async function announceMenuChanged(staff: CurrentStaff, scope: MenuOwner): Promise<void> {
   const branchIds =
     scope === "chain"
       ? (

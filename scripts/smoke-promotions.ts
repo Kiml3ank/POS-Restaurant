@@ -13,6 +13,15 @@ import { prisma } from "@/lib/server/db";
 import { getCustomerMenu, getCustomerMenuItem } from "@/lib/server/menu";
 import { resolveBranchMenuItem } from "@/lib/server/menu-resolve";
 import { getPayment, takePayment } from "@/lib/server/payment";
+import {
+  createPromotion,
+  deletePromotion,
+  getPromotionForEdit,
+  listPromotions,
+  setPromotionActive,
+  updatePromotion,
+  type PromotionInput,
+} from "@/lib/server/promotion-admin";
 import { nextPromotionChangeAt } from "@/lib/server/promotions";
 import { openOrJoinServiceSession } from "@/lib/server/service-session";
 import { staffMealDiscountAmount } from "@/lib/server/staff-meal";
@@ -432,6 +441,102 @@ async function sectionC(fx: Fixture): Promise<{ usedPromotionId: string; payment
   return { usedPromotionId: allDay.id, paymentId };
 }
 
+async function sectionD(fx: Fixture, usedPromotionId: string) {
+  console.log("\n── D. หลังร้าน ───────────────────────────────────────────────────\n");
+  const input = (over: Partial<PromotionInput> = {}): PromotionInput => ({
+    name: "Giờ vàng",
+    nameEn: "Happy hour",
+    kind: "PERCENT",
+    value: 2_000,
+    startDay: "2026-01-01",
+    endDay: null,
+    weekdays: 127,
+    startMinute: 840,
+    endMinute: 1020,
+    menuItemIds: [],
+    categoryIds: [fx.drinks.id],
+    branchIds: [],
+    ...over,
+  });
+
+  const denied = await createPromotion(fx.manager, input());
+  check("ผู้จัดการสร้างไม่ได้ (ด่านสิทธิ์)", !denied.ok && denied.errorKey === "error.cannot_manage_promotions");
+  const created = await createPromotion(fx.owner, input());
+  check("เจ้าของสร้างได้", created.ok, created.ok ? "" : created.errorKey);
+  const id = created.ok ? created.id : "";
+  const row = await prisma.promotion.findUnique({ where: { id }, include: { categories: true } });
+  check("บันทึกค่าครบ + tenantId จาก staff", row?.tenantId === fx.tenant.id && row.value === 2_000 && row.categories.length === 1);
+  check("บันทึกชื่ออังกฤษใน translations", JSON.stringify(row?.translations) === JSON.stringify({ en: { name: "Happy hour" } }));
+  check("AuditLog promotion.create", (await prisma.auditLog.count({ where: { action: "promotion.create", entityId: id } })) === 1);
+
+  const bad = async (over: Partial<PromotionInput>, key: string, label: string) => {
+    const result = await createPromotion(fx.owner, input(over));
+    check(label, !result.ok && result.errorKey === key, result.ok ? "ok" : result.errorKey);
+  };
+  await bad({ name: "  " }, "error.promo_name_required", "ชื่อว่าง");
+  await bad({ value: 0 }, "error.promo_value_invalid", "0%");
+  await bad({ value: 10_001 }, "error.promo_value_invalid", "เกิน 100%");
+  await bad({ value: Number.NaN }, "error.promo_value_invalid", "ค่าอ่านไม่ออก (NaN)");
+  await bad({ kind: "AMOUNT", value: 0 }, "error.promo_value_invalid", "จำนวนเงิน 0");
+  await bad({ categoryIds: [], menuItemIds: [] }, "error.promo_target_required", "ไม่มีเป้า");
+  await bad({ weekdays: 0 }, "error.promo_weekdays_required", "ไม่มีวันในสัปดาห์");
+  await bad({ endDay: "2025-12-31" }, "error.promo_dates_invalid", "endDay ก่อน startDay");
+  await bad({ startDay: "2026-13-01" }, "error.promo_dates_invalid", "วันที่ผิดรูป");
+  await bad({ startMinute: 1020, endMinute: 840 }, "error.promo_time_invalid", "end ≤ start");
+  await bad({ startMinute: 840, endMinute: null }, "error.promo_time_invalid", "มีเวลาเดียว");
+  await bad({ startMinute: Number.NaN, endMinute: 900 }, "error.promo_time_invalid", "เวลาอ่านไม่ออก (NaN)");
+  await bad({ menuItemIds: [fx.foreignItem.id] }, "error.promo_target_not_found", "เมนูของเชนอื่น");
+  await bad({ branchIds: [fx.foreignBranch.id] }, "error.promo_target_not_found", "ร้านของเชนอื่น");
+
+  const updated = await updatePromotion(fx.owner, id, input({ value: 3_000, branchIds: [fx.vn.id] }));
+  const log = await prisma.auditLog.findFirst({ where: { action: "promotion.update", entityId: id } });
+  const meta = log?.metadata as { before?: { value?: number }; after?: { value?: number } } | null;
+  check("แก้ได้ + AuditLog มีค่าก่อน/หลัง", updated.ok && meta?.before?.value === 2_000 && meta.after?.value === 3_000);
+  check(
+    "แก้แล้วตารางเชื่อมถูกเขียนใหม่ทั้งชุด",
+    (await prisma.promotionBranch.count({ where: { promotionId: id } })) === 1 &&
+      (await prisma.promotionCategory.count({ where: { promotionId: id } })) === 1,
+  );
+  check("ผู้จัดการแก้ไม่ได้", !(await updatePromotion(fx.manager, id, input())).ok);
+  const otherTenantPromo = await prisma.promotion.create({
+    data: { tenantId: fx.foreignBranch.tenantId, name: "x", kind: "PERCENT", value: 1_000, startDay: "2026-01-01" },
+  });
+  const crossUpdate = await updatePromotion(fx.owner, otherTenantPromo.id, input());
+  check("แก้โปรของเชนอื่นไม่ได้ (not found)", !crossUpdate.ok && crossUpdate.errorKey === "error.promo_not_found");
+  check("ลบโปรของเชนอื่นไม่ได้", !(await deletePromotion(fx.owner, otherTenantPromo.id)).ok);
+
+  const toggled = await setPromotionActive(fx.owner, id, false);
+  check(
+    "ปิดได้ + AuditLog promotion.toggle",
+    toggled.ok && (await prisma.auditLog.count({ where: { action: "promotion.toggle", entityId: id } })) === 1,
+  );
+  check("ผู้จัดการเปิด/ปิดไม่ได้", !(await setPromotionActive(fx.manager, id, true)).ok);
+  const list = await listPromotions(fx.manager);
+  check("ผู้จัดการอ่านรายการได้ · สถานะ off", list.find((r) => r.id === id)?.status === "off");
+  check("รายการไม่ปนโปรของเชนอื่น", !list.some((r) => r.id === otherTenantPromo.id));
+  const edit = await getPromotionForEdit(fx.owner, id);
+  check("อ่านเพื่อแก้: nameEn + branchIds", edit?.nameEn === "Happy hour" && edit.branchIds.join() === fx.vn.id);
+
+  const unused = await deletePromotion(fx.owner, id);
+  check(
+    "ลบโปรที่ยังไม่ถูกใช้ = หายจริง",
+    unused.ok && !unused.deactivated && (await prisma.promotion.count({ where: { id } })) === 0,
+  );
+  const used = await deletePromotion(fx.owner, usedPromotionId);
+  check(
+    "ลบโปรที่ถูกใช้แล้ว = ปิดแทน",
+    used.ok && used.deactivated && (await prisma.promotion.count({ where: { id: usedPromotionId, isActive: false } })) === 1,
+  );
+  check(
+    "AuditLog promotion.delete",
+    (await prisma.auditLog.count({ where: { action: "promotion.delete", entityId: usedPromotionId } })) === 1,
+  );
+  check(
+    "บรรทัดเดิมยังมี snapshot",
+    (await prisma.orderItem.count({ where: { promotionId: usedPromotionId, promotionNameSnapshot: "All day −20%" } })) > 0,
+  );
+}
+
 async function main() {
   console.log("\n── 0. สูตรพื้นฐาน ────────────────────────────────────────────────\n");
   check("lineTotalOf หักส่วนลดต่อชิ้นก่อนคูณจำนวน", lineTotalOf(29_000, 10_000, 2, 5_800) === 66_400);
@@ -460,7 +565,8 @@ async function main() {
 
   try {
     await sectionB(fx);
-    await sectionC(fx);
+    const { usedPromotionId } = await sectionC(fx);
+    await sectionD(fx, usedPromotionId);
   } finally {
     await cleanup();
   }
