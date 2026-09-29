@@ -94,7 +94,8 @@ model PromotionBranch   { promotionId · branchId     @@id([promotionId, branchI
   โปร AMOUNT ถูกตัดทิ้งเมื่อ `!sameCurrency`
 - `resolveItem()` คืนเพิ่ม: `promotion: { id, name, translations, unitDiscount } | null` และ `promoPrice: number | null`
   (= `price − unitDiscount` เมื่อมีโปร) · คิดเฉพาะเมื่อ `price !== null` · ตรงเป้า = เมนูอยู่ใน items **หรือ** หมวดอยู่ใน categories
-- `resolveBranchMenu()` คืน `nextPromotionChangeAt` ด้วย (สำหรับหัวข้อ 6.4)
+- เวลาเปลี่ยนถัดไป (หัวข้อ 6.4) เป็นฟังก์ชันแยก `nextPromotionChangeAt(branch, now)` ใน `lib/server/promotions.ts` — ไม่ยัดลงผลของ
+  `resolveBranchMenu()` เพราะ `getCustomerMenu()` คืน array ของหมวด (เปลี่ยนรูปแล้วกระทบทุกจอ) · หน้าที่ต้องใช้เรียกคู่กับเมนูด้วย `Promise.all`
 - **ไม่มีที่ไหนคิดส่วนลดเองอีก** — หน้าลูกค้า · POS · ตะกร้า · หลังร้าน อ่านจากผลของ resolver
 
 ### 4.4 ตะกร้า — `lib/server/cart.ts`
