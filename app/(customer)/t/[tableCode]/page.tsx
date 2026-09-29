@@ -4,11 +4,13 @@ import { notFound } from "next/navigation";
 
 import { LiveRefresh } from "@/components/live-refresh";
 import { LocaleSwitcher } from "@/components/locale-switcher";
-import { formatMoney } from "@/lib/money";
+import { PriceTag } from "@/components/price-tag";
+import { RefreshAt } from "@/components/refresh-at";
 import { getCart } from "@/lib/server/cart";
 import { currentGuestDeviceId, getGuestConsent } from "@/lib/server/guest-device";
 import { getT } from "@/lib/server/locale";
 import { getCustomerMenu } from "@/lib/server/menu";
+import { nextPromotionChangeAt } from "@/lib/server/promotions";
 import {
   FAVORITES_LIMIT,
   getDeviceFavorites,
@@ -78,12 +80,14 @@ export default async function CustomerMenuPage({
     );
   }
 
-  const [menu, cart, guestConsent, hotRanked, deviceId] = await Promise.all([
+  const [menu, cart, guestConsent, hotRanked, deviceId, nextPromotionChange] = await Promise.all([
     getCustomerMenu(branch, locale),
     getCart(session.id),
     getGuestConsent(branch.tenantId),
     getHotItems(branch.id),
     currentGuestDeviceId(branch.tenantId),
+    // เวลาที่ราคาโปรจะเปลี่ยน — หน้าที่เปิดค้างข้าม 17:00 โหลดใหม่เอง (spec โปรโมชัน §6.4)
+    nextPromotionChangeAt(branch),
   ]);
   // ไม่ยินยอม = null = ไม่ query ประวัติเลย (ขั้นที่ 4)
   const favoriteRanked = deviceId ? await getDeviceFavorites(deviceId, session.id) : [];
@@ -123,6 +127,7 @@ export default async function CustomerMenuPage({
           ต่างจากจอครัวที่ไฟ "สดอยู่" คือข้อมูลสำคัญของคนทำงาน
         */}
         <LiveRefresh src={`/api/realtime?table=${tableCode}`} className="sr-only" />
+        <RefreshAt at={nextPromotionChange?.toISOString() ?? null} />
 
         {/*
           พนักงานย้าย/รวมโต๊ะให้แล้ว — ต้องบอกตรง ๆ ว่าของที่สั่งต่อจากนี้เข้าบิลไหน
@@ -201,7 +206,13 @@ export default async function CustomerMenuPage({
                       ) : null}
                     </div>
 
-                    <span className="shrink-0 font-medium">{formatMoney(item.basePrice, currency)}</span>
+                    <PriceTag
+                      price={item.basePrice}
+                      listPrice={item.listPrice}
+                      promotionName={item.promotionName}
+                      currency={currency}
+                      className="shrink-0 font-medium"
+                    />
                   </Link>
                 </li>
               ))}

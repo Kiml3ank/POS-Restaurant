@@ -732,6 +732,9 @@ export const en: Dictionary = {
   "pos.receipt.cannotPrint": "Your role can't print receipts",
 
   "bill.subtotal": "Food subtotal",
+  "bill.promotionTotal": "Promotions (already taken off item prices)",
+  "receipt.promotionTotal": "Total promotions",
+  "receipt.promotionLine": "Promo {name}",
   "bill.discount": "Discount",
   "bill.staffDiscount": "Staff discount · {name} {pct}",
   "bill.serviceCharge": "Service charge {pct}",

@@ -1,6 +1,7 @@
+import { PromoLineNote } from "@/components/promo-line-note";
 import { formatBp } from "@/lib/bill";
 import { intlLocale, type Locale } from "@/lib/i18n/locales";
-import { formatMoney } from "@/lib/money";
+import { formatMoney, formatMoneyDelta } from "@/lib/money";
 import { paymentMethodKey } from "@/lib/payment-method";
 import { receiptKindTitleKey } from "@/lib/receipt";
 import { dailyOrderNumber } from "@/lib/order-number";
@@ -32,7 +33,7 @@ import type { ReceiptDetail } from "@/lib/server/receipt";
  */
 export async function ReceiptDocument({ detail }: { detail: ReceiptDetail }) {
   const { t, locale } = await getT();
-  const { receipt, payment, lines } = detail;
+  const { receipt, payment, lines, promotionTotal } = detail;
   const currency = payment.currency;
   const isTaxDoc = receipt.kind === "TAX_ABB";
 
@@ -127,6 +128,13 @@ export async function ReceiptDocument({ detail }: { detail: ReceiptDetail }) {
               <span className="tabular-nums">
                 {line.quantity} × {formatMoney(line.unitPrice, currency)}
               </span>
+              {/* ส่วนลดจาก snapshot ของบรรทัด — พิมพ์ซ้ำได้ผลเดิมแม้โปรถูกแก้/ลบ */}
+              <PromoLineNote
+                name={line.promotionName ? t("receipt.promotionLine", { name: line.promotionName }) : null}
+                amount={line.promotionDiscount}
+                currency={currency}
+                className="text-[11px]"
+              />
             </div>
             <span className="shrink-0 tabular-nums">{formatMoney(line.lineTotal, currency)}</span>
           </li>
@@ -137,6 +145,9 @@ export async function ReceiptDocument({ detail }: { detail: ReceiptDetail }) {
 
       {/* ── ยอดเงิน — ทุกตัวเป็น snapshot ใน Payment ห้ามคิดใหม่ตรงนี้ ──── */}
       <dl className="flex flex-col gap-1 text-[11px]">
+        {promotionTotal > 0 ? (
+          <Line label={t("receipt.promotionTotal")} value={formatMoneyDelta(-promotionTotal, currency)} />
+        ) : null}
         <Line label={t("bill.subtotal")} value={formatMoney(payment.subtotal, currency)} />
 
         {/*

@@ -750,6 +750,9 @@ export const vi = {
 
   // ── คิดเงิน/รับเงิน (bill-screen · payment-panel · ใบเสร็จ) ───────────────
   "bill.subtotal": "Tiền món",
+  "bill.promotionTotal": "Khuyến mãi (đã trừ trong giá món)",
+  "receipt.promotionTotal": "Tổng khuyến mãi",
+  "receipt.promotionLine": "KM {name}",
   "bill.discount": "Giảm giá",
   "bill.staffDiscount": "Giảm giá nhân viên · {name} {pct}",
   "bill.serviceCharge": "Phí phục vụ {pct}",

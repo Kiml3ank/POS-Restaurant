@@ -1,6 +1,9 @@
 import Link from "next/link";
 
 import { LiveRefresh } from "@/components/live-refresh";
+import { PriceTag } from "@/components/price-tag";
+import { PromoLineNote } from "@/components/promo-line-note";
+import { RefreshAt } from "@/components/refresh-at";
 import type { Currency } from "@/lib/generated/prisma/enums";
 import { formatMoney } from "@/lib/money";
 import { dailyOrderNumber } from "@/lib/order-number";
@@ -8,6 +11,7 @@ import { orderItemStatusKey, orderStatusKey } from "@/lib/order-status";
 import { canCancelOrderItem, canMoveServiceSession, canServeOrderItem } from "@/lib/rbac";
 import { needsQueueNumber, showsInTableMap } from "@/lib/sale-point";
 import { getT } from "@/lib/server/locale";
+import { nextPromotionChangeAt } from "@/lib/server/promotions";
 import { getCustomerMenu } from "@/lib/server/menu";
 import {
   CUSTOMER_NAME_MAX_LENGTH,
@@ -83,6 +87,8 @@ export async function SalePointScreen({
 }) {
   const { t, tc, locale } = await getT();
   const currency = staff.branch.currency;
+  // เวลาที่ราคาโปรของร้านจะเปลี่ยน — จอที่เปิดค้างข้ามเวลาโปรโหลดใหม่เอง (spec โปรโมชัน §6.4)
+  const nextPromotionChange = await nextPromotionChangeAt(staff.branch);
   const { table, session, orders, runningTotal } = detail;
   const cart = orders.find((order) => order.status === "DRAFT") ?? null;
   const sentOrders = orders.filter((order) => order.status !== "DRAFT");
@@ -149,6 +155,7 @@ export async function SalePointScreen({
             <div className="hidden sm:block">
               <LiveRefresh src="/api/realtime?screen=pos" className="text-[var(--color-accent-700)]" />
             </div>
+            <RefreshAt at={nextPromotionChange?.toISOString() ?? null} />
 
             {session ? (
               <>
@@ -304,9 +311,13 @@ export async function SalePointScreen({
                           {item.name}
                         </span>
                         <span className="flex w-full items-end justify-end gap-2">
-                          <span className="display text-[19px]">
-                            {formatMoney(item.basePrice, currency)}
-                          </span>
+                          <PriceTag
+                            price={item.basePrice}
+                            listPrice={item.listPrice}
+                            promotionName={item.promotionName}
+                            currency={currency}
+                            className="display text-[19px]"
+                          />
                         </span>
                       </Link>
                     </li>
@@ -335,6 +346,12 @@ export async function SalePointScreen({
                           {line.modifiers.map((modifier) => modifier.nameSnapshot).join(" · ")}
                         </span>
                       ) : null}
+                      <PromoLineNote
+                        name={line.promotionNameSnapshot}
+                        amount={line.unitDiscount * line.quantity}
+                        currency={currency}
+                        className="text-[var(--color-neutral-700)]"
+                      />
                       {line.note ? (
                         <span className="text-xs text-[var(--color-accent-700)]">
                           {t("common.note", { note: line.note })}
@@ -431,6 +448,14 @@ async function OrderCard({
                     {line.modifiers.map((modifier) => modifier.nameSnapshot).join(" · ")}
                   </span>
                 ) : null}
+                {cancelled ? null : (
+                  <PromoLineNote
+                    name={line.promotionNameSnapshot}
+                    amount={line.unitDiscount * line.quantity}
+                    currency={currency}
+                    className="text-[var(--color-neutral-700)]"
+                  />
+                )}
                 {line.note ? (
                   <span className="text-xs text-[var(--color-accent-700)]">
                     {t("common.note", { note: line.note })}

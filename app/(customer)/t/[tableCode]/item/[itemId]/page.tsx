@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { notFound, redirect } from "next/navigation";
 
-import { formatMoney } from "@/lib/money";
+import { PriceTag } from "@/components/price-tag";
 import { getLocale } from "@/lib/server/locale";
 import { getCustomerMenuItem } from "@/lib/server/menu";
 import { resolveCustomerContext } from "@/lib/server/service-session";
@@ -86,7 +86,15 @@ export default async function MenuItemPage({
           {item.description ? (
             <p className="text-sm text-neutral-600">{item.description}</p>
           ) : null}
-          <p className="pt-1 text-lg font-medium">{formatMoney(item.basePrice, currency)}</p>
+          <p className="pt-1 text-lg font-medium">
+            <PriceTag
+              price={item.basePrice}
+              listPrice={item.listPrice}
+              promotionName={item.promotionName}
+              currency={currency}
+              align="start"
+            />
+          </p>
         </div>
 
         <ItemOptionsForm

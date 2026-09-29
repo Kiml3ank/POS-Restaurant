@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { LiveRefresh } from "@/components/live-refresh";
+import { PromoLineNote } from "@/components/promo-line-note";
 import { formatMoney } from "@/lib/money";
 import { getCart, getPlacedOrders } from "@/lib/server/cart";
 import { getT } from "@/lib/server/locale";
@@ -123,11 +124,18 @@ export default async function CartPage({
                   ) : null}
 
                   <span className="text-sm text-neutral-600">
-                    {formatMoney(line.unitPriceSnapshot + line.modifierTotal, currency)} × {line.quantity} ={" "}
+                    {/* ราคาต่อชิ้นที่ล็อกไว้ตอนใส่ตะกร้า (หลังโปร) — ให้ × จำนวน = ยอดบรรทัดเสมอ */}
+                    {formatMoney(line.unitPriceSnapshot - line.unitDiscount + line.modifierTotal, currency)} × {line.quantity} ={" "}
                     <span className="font-medium text-neutral-900">
                       {formatMoney(line.lineTotal, currency)}
                     </span>
                   </span>
+                  <PromoLineNote
+                    name={line.promotionNameSnapshot}
+                    amount={line.unitDiscount * line.quantity}
+                    currency={currency}
+                    className="text-neutral-600"
+                  />
                 </div>
 
                 <CartLineControls

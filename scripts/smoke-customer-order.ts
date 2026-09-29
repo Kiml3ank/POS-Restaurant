@@ -6,6 +6,7 @@ import { branchDayKey } from "@/lib/branch-day";
 import { dailyOrderNumber, orderNumberDay } from "@/lib/order-number";
 import { addToCart, getCart, getPlacedOrders, placeOrder, setCartLineQuantity } from "@/lib/server/cart";
 import { prisma } from "@/lib/server/db";
+import { chargedBasePrice } from "@/scripts/_shared/charged-price";
 
 function check(label: string, ok: boolean, detail = "") {
   console.log(`${ok ? "PASS" : "FAIL"}  ${label}${detail ? ` — ${detail}` : ""}`);
@@ -96,15 +97,16 @@ async function main() {
    * แล้ว × จำนวน ไม่ใช่เลขชุดใดชุดหนึ่ง · ตรวจด้วยว่าส่วนต่างไม่เป็นศูนย์
    * ไม่งั้นเทสต์จะผ่านได้ทั้งที่ไม่ได้บวกตัวเลือกเลย
    */
-  const [krapaoItem, waterItem, pickedMods] = await Promise.all([
-    prisma.menuItem.findUniqueOrThrow({ where: { id: "seed-item-krapao" } }),
-    prisma.menuItem.findUniqueOrThrow({ where: { id: "seed-item-water" } }),
+  // ราคาฐานที่ร้านคิดจริง (หลังโปรถ้ามี) — ไม่ใช่ basePrice ดิบ (scripts/_shared/charged-price.ts)
+  const [krapaoPrice, waterPrice, pickedMods] = await Promise.all([
+    chargedBasePrice(table.branch, "seed-item-krapao"),
+    chargedBasePrice(table.branch, "seed-item-water"),
     prisma.modifier.findMany({
       where: { id: { in: ["seed-mod-spice-hot", "seed-mod-size-large", "seed-mod-top-egg"] } },
     }),
   ]);
   const expectedModTotal = pickedMods.reduce((sum, modifier) => sum + modifier.priceDelta, 0);
-  const expectedLine = (krapaoItem.basePrice + expectedModTotal) * 3;
+  const expectedLine = (krapaoPrice + expectedModTotal) * 3;
 
   check("ตัวเลือกที่เลือกมีส่วนต่างราคาจริง (เทสต์นี้ต้องบวกตัวเลือก)", expectedModTotal > 0, String(expectedModTotal));
   check(
@@ -119,8 +121,8 @@ async function main() {
   );
   check(
     "subtotal = บรรทัดแรก + น้ำ × 2",
-    cart!.subtotal === expectedLine + waterItem.basePrice * 2,
-    `ได้ ${cart!.subtotal} · ควรได้ ${expectedLine + waterItem.basePrice * 2}`,
+    cart!.subtotal === expectedLine + waterPrice * 2,
+    `ได้ ${cart!.subtotal} · ควรได้ ${expectedLine + waterPrice * 2}`,
   );
   check("orderNumber มีรูปแบบ YYYYMMDD-NNNN", /^\d{8}-\d{4}$/.test(cart!.orderNumber), cart!.orderNumber);
 
@@ -132,8 +134,8 @@ async function main() {
   check("ลบบรรทัดแล้วเหลือ 1 บรรทัด", afterEdit?.items.length === 1, `ได้ ${afterEdit?.items.length}`);
   check(
     "subtotal คิดใหม่ = น้ำ × 1",
-    afterEdit!.subtotal === waterItem.basePrice,
-    `ได้ ${afterEdit!.subtotal} · ควรได้ ${waterItem.basePrice}`,
+    afterEdit!.subtotal === waterPrice,
+    `ได้ ${afterEdit!.subtotal} · ควรได้ ${waterPrice}`,
   );
 
   // 7. แก้บรรทัดของ session อื่นไม่ได้

@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { LiveRefresh } from "@/components/live-refresh";
 import { dailyOrderNumber } from "@/lib/order-number";
+import { PromoLineNote } from "@/components/promo-line-note";
 import { formatMoney } from "@/lib/money";
 import { orderItemStatusKey, orderStatusKey } from "@/lib/order-status";
 import { getPlacedOrders } from "@/lib/server/cart";
@@ -131,6 +132,12 @@ export default async function TableOrdersPage({
                                 .join(" · ")}
                             </span>
                           ) : null}
+                          <PromoLineNote
+                            name={line.promotionNameSnapshot}
+                            amount={line.unitDiscount * line.quantity}
+                            currency={currency}
+                            className="text-neutral-500"
+                          />
                         </span>
                         <span className="shrink-0 text-neutral-500">
                           {t(orderItemStatusKey(line.status))}

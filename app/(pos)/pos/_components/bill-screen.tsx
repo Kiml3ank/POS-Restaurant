@@ -1,10 +1,11 @@
 import Link from "next/link";
 
 import { LiveRefresh } from "@/components/live-refresh";
+import { PromoLineNote } from "@/components/promo-line-note";
 import { dailyOrderNumber } from "@/lib/order-number";
 import { formatBp } from "@/lib/bill";
 import { intlLocale, type Locale } from "@/lib/i18n/locales";
-import { formatMoney } from "@/lib/money";
+import { formatMoney, formatMoneyDelta } from "@/lib/money";
 import { orderItemStatusKey } from "@/lib/order-status";
 import { paymentMethodKey } from "@/lib/payment-method";
 import { canSetStaffMeal, canTakePayment } from "@/lib/rbac";
@@ -148,6 +149,12 @@ export async function BillScreen({
                         {/* ต้องเป็น block — บรรทัดที่ไม่มีตัวเลือก/หมายเหตุมาคั่น
                             จะมีเลขบิลไปต่อท้ายชื่อเมนูในบรรทัดเดียวกัน อ่านเป็น
                             "น้ำเปล่า#20260822-0003" ซึ่งดูเหมือนชื่อเมนูเพี้ยน */}
+                        <PromoLineNote
+                          name={line.promotionName}
+                          amount={line.promotionDiscount}
+                          currency={currency}
+                          className="text-[var(--color-neutral-700)]"
+                        />
                         <span className="kicker block">
                           #{dailyOrderNumber(line.orderNumber)} · {t(orderItemStatusKey(line.status))}
                         </span>
@@ -182,6 +189,14 @@ export async function BillScreen({
                 ทำให้สายตาลากจากป้ายไปหาตัวเลขไม่ถึง
               */}
               <div className="mt-6 flex max-w-[520px] flex-col gap-3">
+                {/* ส่วนลดโปรถูกหักในราคาต่อบรรทัดแล้ว — แถวนี้บอกยอดเท่านั้น ไม่หักซ้ำ (subtotal ด้านล่างเป็นยอดหลังโปร) */}
+                {detail.promotionTotal > 0 ? (
+                  <Row
+                    muted
+                    label={t("bill.promotionTotal")}
+                    value={formatMoneyDelta(-detail.promotionTotal, currency)}
+                  />
+                ) : null}
                 <Row label={t("bill.subtotal")} value={formatMoney(bill.subtotal, currency)} />
 
                 {bill.discountAmount > 0 ? (
@@ -394,6 +409,12 @@ export async function PaidSummary({ receipt, base }: { receipt: PaymentReceipt; 
                       {line.modifiers.join(" · ")}
                     </span>
                   ) : null}
+                  <PromoLineNote
+                    name={line.promotionName}
+                    amount={line.promotionDiscount}
+                    currency={currency}
+                    className="text-[var(--color-neutral-700)]"
+                  />
                   <span className="kicker tabular-nums">
                     {line.quantity} × {formatMoney(line.unitPrice, currency)}
                   </span>
@@ -407,6 +428,13 @@ export async function PaidSummary({ receipt, base }: { receipt: PaymentReceipt; 
 
           {/* ── ยอดเงิน ─────────────────────────────────────────────── */}
           <div className="flex flex-col gap-3 px-5 py-4 sm:px-6">
+            {receipt.promotionTotal > 0 ? (
+              <Row
+                muted
+                label={t("bill.promotionTotal")}
+                value={formatMoneyDelta(-receipt.promotionTotal, currency)}
+              />
+            ) : null}
             <Row label={t("bill.subtotal")} value={formatMoney(payment.subtotal, currency)} />
 
             {payment.discountAmount > 0 ? (

@@ -5,6 +5,7 @@ import { CURRENCIES, formatMoney, formatMoneyDelta, lineTotalOf } from "@/lib/mo
 import { addToCart, placeOrder } from "@/lib/server/cart";
 import { getTableBill } from "@/lib/server/billing";
 import { prisma } from "@/lib/server/db";
+import { chargedBasePrice } from "@/scripts/_shared/charged-price";
 import { seedHqBranch } from "@/scripts/_shared/seed-branch";
 import { getPosTable, getPosTables } from "@/lib/server/pos";
 import { openOrJoinServiceSession, resolveSessionByToken } from "@/lib/server/service-session";
@@ -265,12 +266,13 @@ async function main() {
   const detail = await getTableBill(branch.id, BILL_TABLE_ID);
 
   // ยอดคาดหวังคิดจากราคาใน DB ไม่ฮาร์ดโค้ด — seed เปลี่ยนราคา/สกุลเงินได้โดยเทสต์ไม่ต้องแก้
-  const krapaoItem = await prisma.menuItem.findUniqueOrThrow({ where: { id: KRAPAO } });
-  const waterItem = await prisma.menuItem.findUniqueOrThrow({ where: { id: WATER } });
+  // ราคาฐานที่ร้านคิดจริง (หลังโปรถ้ามี) — ไม่ใช่ basePrice ดิบ (scripts/_shared/charged-price.ts)
+  const krapaoPrice = await chargedBasePrice(branch, KRAPAO);
+  const waterPrice = await chargedBasePrice(branch, WATER);
   const krapaoMods = await prisma.modifier.findMany({ where: { id: { in: KRAPAO_OPTIONS } } });
-  const krapaoUnit = krapaoItem.basePrice + krapaoMods.reduce((sum, m) => sum + m.priceDelta, 0);
-  const round1Subtotal = krapaoUnit * 2 + waterItem.basePrice;
-  const round2Subtotal = round1Subtotal + waterItem.basePrice * 2;
+  const krapaoUnit = krapaoPrice + krapaoMods.reduce((sum, m) => sum + m.priceDelta, 0);
+  const round1Subtotal = krapaoUnit * 2 + waterPrice;
+  const round2Subtotal = round1Subtotal + waterPrice * 2;
 
   check("บิลรวมทุกบรรทัดของรอบโต๊ะ", detail?.bill.subtotal === round1Subtotal, `ได้ ${detail?.bill.subtotal} คาด ${round1Subtotal}`);
   check("แสดง 3 ชิ้นจาก 2 บรรทัด", detail?.lines.length === 2);

@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 import type { Currency } from "@/lib/generated/prisma/enums";
-import { formatMoney } from "@/lib/money";
+import { PriceTag } from "@/components/price-tag";
 import type { CustomerMenu } from "@/lib/server/menu";
 
 type MenuCard = CustomerMenu[number]["items"][number];
@@ -42,7 +42,15 @@ export function SuggestionStrip({
                 <Image src={item.imageUrl} alt="" width={112} height={72} className="h-18 w-full rounded-lg object-cover" />
               ) : null}
               <span className="line-clamp-2 text-sm font-medium">{item.name}</span>
-              <span className="mt-auto text-sm text-neutral-600">{formatMoney(item.basePrice, currency)}</span>
+              <span className="mt-auto text-sm text-neutral-600">
+                <PriceTag
+                  price={item.basePrice}
+                  listPrice={item.listPrice}
+                  promotionName={item.promotionName}
+                  currency={currency}
+                  align="start"
+                />
+              </span>
             </Link>
           </li>
         ))}

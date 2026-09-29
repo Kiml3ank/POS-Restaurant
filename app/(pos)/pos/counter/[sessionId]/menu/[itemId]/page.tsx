@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { ItemOptionsForm, type OptionGroupView } from "@/components/item-options-form";
-import { formatMoney } from "@/lib/money";
+import { PriceTag } from "@/components/price-tag";
 import { canAccessScreen } from "@/lib/rbac";
 import { salePointDisplayName } from "@/lib/sale-point";
 import { getT } from "@/lib/server/locale";
@@ -71,7 +71,15 @@ export default async function PosCounterMenuItemPage({
             </span>
             <h1 className="display text-[28px] leading-tight">{item.name}</h1>
           </div>
-          <span className="display shrink-0 text-[22px]">{formatMoney(item.basePrice, currency)}</span>
+          <span className="shrink-0">
+            <PriceTag
+              price={item.basePrice}
+              listPrice={item.listPrice}
+              promotionName={item.promotionName}
+              currency={currency}
+              className="display text-[22px]"
+            />
+          </span>
         </div>
 
         <div className="flex flex-col gap-6 p-4 lg:p-6">
