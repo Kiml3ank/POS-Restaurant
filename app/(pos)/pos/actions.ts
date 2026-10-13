@@ -1,6 +1,6 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { formError, type FormState } from "@/lib/form-state";
@@ -256,7 +256,19 @@ export async function takePaymentAction(
     return formError(result);
   }
 
+  refreshPosLayout();
   redirect(`${base}/bill?paid=${result.paymentId}`);
+}
+
+/**
+ * สั่งให้ layout ของ POS วาดใหม่ไปพร้อมกับ redirect (ลูกลอย "โต๊ะเรียกเช็คบิล" อยู่ที่ `app/(pos)/layout.tsx`)
+ *
+ * redirect จาก Server Action ส่งมาแค่ส่วนของหน้าใหม่ — layout ที่ใช้ร่วมกันถูกเก็บไว้ฝั่ง client ไม่ถูกวาดซ้ำ
+ * และหน้าปลายทาง (สรุปการรับเงิน) ไม่มี `<LiveRefresh>` สัญญาณ `payment.completed` จึงไม่มีใครรับ
+ * → ลูกลอยค้างทั้งที่รอบปิดไปแล้ว (เจอ 2026-10-03) · ต้องเรียก **ก่อน** `redirect()` (redirect โยน exception)
+ */
+function refreshPosLayout() {
+  revalidatePath("/", "layout");
 }
 
 /**
@@ -559,6 +571,8 @@ export async function moveTableAction(
   }
 
   // URL เดิมชี้โต๊ะที่ว่างไปแล้ว ถ้าไม่พาไปโต๊ะใหม่พนักงานจะเห็นจอ "เปิดโต๊ะ" ว่าง ๆ
+  // ลูกลอยเรียกเช็คบิลชี้โต๊ะเดิมอยู่ — วาด layout ใหม่ด้วย
+  refreshPosLayout();
   redirect(`/pos/table/${result.toTableId}`);
 }
 
@@ -583,6 +597,7 @@ export async function mergeTableAction(
   }
 
   // รอบของโต๊ะนี้ถูกกลืนไปแล้ว หน้าเดิมจึงไม่มีบิลให้ดูอีก — พาไปบิลที่รวมแล้ว
+  refreshPosLayout();
   redirect(`/pos/table/${result.toTableId}`);
 }
 

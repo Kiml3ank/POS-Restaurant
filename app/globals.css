@@ -326,6 +326,95 @@
 .pos-skin .tag-solid { background: var(--color-accent); color: #fff; }
 .pos-skin .tag-outline { border: 1px solid var(--color-line); background: var(--color-bg); }
 
+/* — โต๊ะบนผังโต๊ะ (`table-shape.tsx`) — หน้าโต๊ะ + เก้าอี้ล้อม
+   รูปทรงจาก data-form (round/square/long) · ความเข้มจาก data-tone:
+   free = เส้นโครง เก้าอี้โปร่ง · busy = หน้าโต๊ะเทา เก้าอี้ทึบ (มีคนนั่ง) · alert = ถ่านทึบ (ของพร้อมเสิร์ฟ/เรียกเช็คบิล) */
+.pos-skin .table-shape {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.pos-skin .table-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+}
+.pos-skin .table-chairs {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  height: 10px;
+}
+.pos-skin .table-chairs-side {
+  flex: none;
+  flex-direction: column;
+  width: 10px;
+  height: auto;
+}
+.pos-skin .table-chair {
+  flex: none;
+  width: 34px;
+  height: 10px;
+  border: 1px solid var(--color-neutral-400);
+  border-radius: var(--radius-pill);
+  transition: background-color 120ms ease;
+}
+.pos-skin .table-chairs-side .table-chair { width: 10px; height: 34px; }
+
+.pos-skin .table-top {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 116px;
+  height: 116px;
+  padding: 8px;
+  text-align: center;
+  background: var(--color-bg);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+.pos-skin .table-shape[data-form="round"] .table-top { border-radius: 50%; }
+/* โต๊ะยาวกว้างตามช่องกริด (มีเพดาน) · เก้าอี้กระจายตามความยาวโต๊ะ */
+.pos-skin .table-shape[data-form="long"] .table-top { flex: 0 1 188px; width: auto; min-width: 0; }
+.pos-skin .table-shape[data-form="long"] .table-chairs {
+  justify-content: space-evenly;
+  width: 100%;
+  max-width: 188px;
+}
+
+.pos-skin .table-shape[data-tone="busy"] .table-top {
+  background: var(--color-accent-300);
+  border-color: var(--color-neutral-400);
+}
+.pos-skin .table-shape[data-tone="busy"] .table-chair {
+  background: var(--color-neutral-600);
+  border-color: var(--color-neutral-600);
+}
+.pos-skin .table-shape[data-tone="alert"] .table-top {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: #fff;
+  box-shadow: var(--shadow-md);
+}
+.pos-skin .table-shape[data-tone="alert"] .table-chair {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.pos-skin a:hover .table-top { box-shadow: var(--shadow-md); }
+.pos-skin a:hover .table-shape[data-tone="free"] .table-top { background: var(--color-neutral-200); }
+.pos-skin a:hover .table-shape[data-tone="busy"] .table-top { background: var(--color-neutral-400); }
+.pos-skin a:hover .table-shape[data-tone="alert"] .table-top { background: var(--color-accent-600); }
+
 /* — ตัวเพิ่ม/ลดจำนวน — pill เดียว แบ่งในด้วยเส้นอ่อน */
 .pos-skin .stepper {
   display: flex;

@@ -15,6 +15,8 @@ import {
 import { getOpenShift } from "@/lib/server/shift";
 import { getCurrentStaff } from "@/lib/server/staff-session";
 
+import { TableShape, type TableTone } from "./_components/table-shape";
+
 /**
  * ผังโต๊ะ — หน้าแรกของเครื่องพนักงาน (บทที่ 9)
  *
@@ -23,10 +25,12 @@ import { getCurrentStaff } from "@/lib/server/staff-session";
  *   2. โต๊ะไหนมีของ "พร้อมเสิร์ฟ" ค้างอยู่ (ต้องรีบไปยก)
  *   3. โต๊ะไหนยอดเท่าไหร่แล้ว (เตรียมคิดเงิน)
  *
- * design "Modernist" มีสี accent สีเดียว จึงเปลี่ยนวิธีสื่อสถานะจาก "สีการ์ด
- * หลายสี" (เขียว/เหลือง/ขาว แบบเดิม) มาเป็น **ลำดับความเข้ม**: โต๊ะที่ต้องรีบ
- * ไปยกของได้พื้น accent เต็ม ๆ ใบเดียวในจอ ที่เหลือเป็นกระดาษเปล่า —
- * อ่านง่ายกว่าเพราะตาจับ "ใบที่ต่างจากพวก" ได้เร็วกว่าจับเฉดสี
+ * design มีสี accent สีเดียว จึงสื่อสถานะด้วย **ลำดับความเข้ม** ไม่ใช่สีหลายสี:
+ * โต๊ะที่ต้องรีบไปเป็นถ่านทึบ · โต๊ะที่มีลูกค้าเป็นเทา เก้าอี้ทึบ · โต๊ะว่างเป็นเส้นโครง —
+ * ตาจับ "ตัวที่ต่างจากพวก" ได้เร็วกว่าจับเฉดสี
+ *
+ * แต่ละโต๊ะวาดเป็นรูปโต๊ะจริง (หน้าโต๊ะ + เก้าอี้ตามจำนวนที่นั่ง · 2026-10-03) เรียงตาม `sortOrder`
+ * **ยังไม่ใช่ผังตามตำแหน่งจริงในร้าน** — `SalePoint` ไม่มีพิกัด
  */
 export default async function PosTableMapPage() {
   const i18n = await getT();
@@ -130,7 +134,8 @@ export default async function PosTableMapPage() {
       {tables.length === 0 ? (
         <p className="text-[var(--color-neutral-700)]">{t("pos.map.noTables")}</p>
       ) : (
-        <ul className="ink-grid ink-grid-sparse grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        // ไม่ใช้ `.ink-grid` — โต๊ะวางบน "พื้นร้าน" ตรง ๆ ไม่มีการ์ดครอบ (การ์ดสี่เหลี่ยมครอบโต๊ะกลมทำให้อ่านรูปโต๊ะไม่ออก)
+        <ul className="grid grid-cols-2 gap-x-3 gap-y-7 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
           {tables.map((table) => (
             <li key={table.id}>
               <TableCard table={table} currency={currency} i18n={i18n} />
@@ -141,6 +146,13 @@ export default async function PosTableMapPage() {
     </main>
   );
 }
+
+/**
+ * โต๊ะหนึ่งตัวบนผัง — รูปโต๊ะ (`TableShape`) + บรรทัดสถานะใต้โต๊ะ
+ *
+ * บนหน้าโต๊ะมีแค่ชื่อกับยอดสะสม (สองอย่างที่ต้องอ่านออกจากไกล) · ของที่เหลืออยู่ใต้โต๊ะ
+ * ทั้งก้อนเป็นลิงก์ใบเดียว — ไม่มีปุ่มปลอมท้ายการ์ดแล้ว (รูปโต๊ะบอกเองว่ากดได้)
+ */
 
 function TableCard({
   table,
@@ -157,54 +169,39 @@ function TableCard({
   const billRequested = table.billRequestedAt !== null;
   const needsAttention = table.readyItems > 0 || billRequested;
 
+  const tone: TableTone = needsAttention ? "alert" : isOpen ? "busy" : "free";
+
   return (
-    <Link
-      href={`/pos/table/${table.id}`}
-      className={`flex h-full min-h-[210px] flex-col gap-4 p-6 transition-colors ${
-        needsAttention
-          ? "bg-[var(--color-accent-100)] hover:bg-[var(--color-accent-200)]"
-          : "bg-[var(--color-bg)] hover:bg-[var(--color-neutral-200)]"
-      }`}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <span className="display text-[28px]">{table.name}</span>
+    <Link href={`/pos/table/${table.id}`} className="flex h-full flex-col items-center gap-2 rounded-[var(--radius-lg)] py-1">
+      <TableShape seats={table.seats} tone={tone}>
+        <span className="display max-w-full truncate text-[20px] leading-tight">{table.name}</span>
+        {/* สีรองใช้ opacity ไม่ใช่สีเทาตายตัว — หน้าโต๊ะ "alert" พื้นถ่าน ตัวหนังสือต้องเป็นขาวตามไปด้วย */}
+        {isOpen ? (
+          <span className="display whitespace-nowrap text-[13px]">{formatMoney(table.runningTotal, currency)}</span>
+        ) : (
+          <span className="text-[13px] opacity-60">{t("pos.card.empty")}</span>
+        )}
+      </TableShape>
+
+      <span className="flex flex-col items-center gap-1 text-center text-[13px] leading-snug text-[var(--color-neutral-700)]">
         {billRequested ? (
           <span className="tag tag-solid">{t("pos.card.billRequested")}</span>
         ) : table.readyItems > 0 ? (
           <span className="tag tag-solid">{t("pos.card.ready", { count: table.readyItems })}</span>
-        ) : isOpen ? null : (
-          <span className="kicker">{tc("pos.card.seats", table.seats)}</span>
-        )}
-      </div>
+        ) : null}
 
-      {isOpen ? (
-        <>
-          <div className="flex flex-1 flex-col gap-1 text-[var(--color-neutral-700)]">
+        {isOpen ? (
+          <>
             {table.pendingItems > 0 ? <span>{tc("pos.card.preparing", table.pendingItems)}</span> : null}
             {table.draftCount > 0 ? <span>{t("pos.card.cartPending")}</span> : null}
             {table.pendingItems === 0 && table.draftCount === 0 && !needsAttention ? (
               <span>{t("pos.card.allServed")}</span>
             ) : null}
-          </div>
-
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="kicker">{t("pos.card.runningTotal")}</span>
-            <span className="display text-[24px]">{formatMoney(table.runningTotal, currency)}</span>
-          </div>
-
-          {/* ปุ่มท้ายการ์ดตาม design ("Resume tab") — การ์ดทั้งใบเป็นลิงก์อยู่แล้ว
-              ตัวนี้จึงเป็น <span> ที่หน้าตาเป็นปุ่ม ไม่ใช่ <button> ซ้อนในลิงก์
-              มีไว้เพราะการ์ดที่เปิดอยู่ไม่เคยบอกเลยว่ากดแล้วเจออะไร */}
-          <span className="btn btn-secondary btn-block h-11">
-            {table.draftCount > 0 ? t("pos.card.viewCart") : t("pos.card.order")}
-          </span>
-        </>
-      ) : (
-        <>
-          <div className="flex flex-1 items-start text-[var(--color-neutral-600)]">{t("pos.card.empty")}</div>
-          <span className="btn btn-secondary btn-block h-11">{t("pos.openTable")}</span>
-        </>
-      )}
+          </>
+        ) : (
+          <span>{tc("pos.card.seats", table.seats)}</span>
+        )}
+      </span>
     </Link>
   );
 }

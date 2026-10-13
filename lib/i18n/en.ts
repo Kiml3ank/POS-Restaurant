@@ -662,8 +662,6 @@ export const en: Dictionary = {
   "pos.card.cartPending": "Cart not sent to prep yet",
   "pos.card.allServed": "All served — awaiting checkout",
   "pos.card.runningTotal": "Running total",
-  "pos.card.viewCart": "View cart / order more",
-  "pos.card.order": "Order / view bill",
   "pos.card.empty": "Empty",
   "pos.openTable": "Open table",
   "pos.openingBill": "Opening bill…",
@@ -783,6 +781,7 @@ export const en: Dictionary = {
   "meal.whoEats": "Staff member eating",
   "meal.select": "Select staff member…",
   "meal.apply": "Apply {pct} off",
+  "meal.notApplied": "A staff member is selected but the discount is not applied yet — press the discount button next to the name, or clear the selection to charge full price.",
 
   "receipt.phone": "Tel. {phone}",
   "receipt.taxId": "Tax ID {id}",

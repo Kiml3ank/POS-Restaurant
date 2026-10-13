@@ -679,8 +679,6 @@ export const vi = {
   "pos.card.cartPending": "Giỏ hàng chưa gửi chế biến",
   "pos.card.allServed": "Đã phục vụ hết — chờ thanh toán",
   "pos.card.runningTotal": "Tạm tính",
-  "pos.card.viewCart": "Xem giỏ / gọi thêm",
-  "pos.card.order": "Gọi món / xem hóa đơn",
   "pos.card.empty": "Trống",
   "pos.openTable": "Mở bàn",
   "pos.openingBill": "Đang mở hóa đơn…",
@@ -802,6 +800,7 @@ export const vi = {
   "meal.whoEats": "Nhân viên dùng bữa",
   "meal.select": "Chọn nhân viên…",
   "meal.apply": "Giảm {pct}",
+  "meal.notApplied": "Đã chọn nhân viên nhưng chưa giảm giá — bấm nút giảm giá bên cạnh, hoặc bỏ chọn để tính đủ giá.",
 
   // ── ตัวใบเสร็จ (components/receipt-document.tsx) ───────────────────────
   // ⚠ คำบนใบเป็น "กรอบ" เปลี่ยนตามภาษาของจอ — ส่วนตัวตนผู้ขาย/ยอดเงินเป็น snapshot ไม่แปล

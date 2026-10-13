@@ -1,7 +1,7 @@
 "use client";
 
 import { useT } from "@/components/i18n-provider";
-import { useActionState, useId, useState } from "react";
+import { useActionState, useEffect, useId, useState } from "react";
 
 import { SubmitButton } from "@/components/submit-button";
 import { IDLE_FORM_STATE, type FormState } from "@/lib/form-state";
@@ -10,6 +10,7 @@ import { formatAmount, formatMoney, minorUnitsPerMajor, parseMoneyInput } from "
 import { paymentMethodKey } from "@/lib/payment-method";
 
 import { takePaymentAction } from "../actions";
+import { STAFF_MEAL_PENDING_EVENT } from "./staff-meal-panel";
 
 /**
  * ส่วนรับเงินของหน้าคิดเงิน (บทที่ 11 — โหมดสาธิต)
@@ -48,6 +49,16 @@ export function PaymentPanel({
   const [method, setMethod] = useState<"CASH" | "QR">("CASH");
   const [cashText, setCashText] = useState("");
   const cashFieldId = useId();
+  /** เลือกชื่อพนักงานในแผงมื้อพนักงานไว้แต่ยังไม่ได้กดลด — ดู `data-staff-meal-pending` ใน staff-meal-panel.tsx */
+  const [mealPending, setMealPending] = useState(false);
+
+  // แคชเชียร์ไปแก้ที่แผงมื้อพนักงานแล้ว (กดลด/เลิกเลือก) → เก็บคำเตือนเก่า · ยังค้างอยู่จริงก็ขึ้นใหม่ตอนกดรับเงิน
+  useEffect(() => {
+    const hide = () => setMealPending(false);
+
+    window.addEventListener(STAFF_MEAL_PENDING_EVENT, hide);
+    return () => window.removeEventListener(STAFF_MEAL_PENDING_EVENT, hide);
+  }, []);
 
   const received = parseMoneyInput(cashText, currency);
   const change = received === null ? null : received - grandTotal;
@@ -61,7 +72,22 @@ export function PaymentPanel({
   }
 
   return (
-    <form action={formAction} className="flex flex-col gap-3">
+    <form
+      action={formAction}
+      /*
+        กันรับเงินเต็มราคาทั้งที่แคชเชียร์เลือกชื่อคนกินไว้แล้ว (แค่ยังไม่ได้กดปุ่มลด)
+        — เป็นด่านของหน้าจอเท่านั้น: ยอดจริงยังคิดใหม่ฝั่ง server จากธงที่บันทึกแล้วเหมือนเดิม
+      */
+      onSubmit={(event) => {
+        const pending = document.querySelector('[data-staff-meal-pending="true"]') !== null;
+
+        setMealPending(pending);
+        if (pending) {
+          event.preventDefault();
+        }
+      }}
+      className="flex flex-col gap-3"
+    >
       <input type="hidden" name="tableId" value={tableId} />
             <input type="hidden" name="sessionId" value={sessionId ?? ""} />
       <input type="hidden" name="method" value={method} />
@@ -145,6 +171,12 @@ export function PaymentPanel({
           hint={t("bill.qrDemoHint")}
         />
       )}
+
+      {mealPending ? (
+        <p role="alert" className="alert">
+          {t("meal.notApplied")}
+        </p>
+      ) : null}
 
       {state.status === "error" ? (
         <p role="alert" className="alert">

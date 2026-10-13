@@ -1,12 +1,15 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { useT } from "@/components/i18n-provider";
 
 import { SubmitButton } from "@/components/submit-button";
 import { IDLE_FORM_STATE } from "@/lib/form-state";
 
 import { clearStaffMealAction, setStaffMealAction } from "../actions";
+
+/** ยิงเมื่อการเลือกชื่อในแผงนี้เปลี่ยน (เลือก · เลิกเลือก · ติดธงสำเร็จ) — ฟอร์มรับเงินฟังอยู่ */
+export const STAFF_MEAL_PENDING_EVENT = "pos:staff-meal-pending";
 
 /**
  * ติด/ปลดธง "บิลนี้พนักงานกิน" (บทที่ 13)
@@ -45,6 +48,25 @@ export function StaffMealPanel({
   const [clearState, clearAction] = useActionState(clearStaffMealAction, IDLE_FORM_STATE);
 
   const { t } = useT();
+
+  /**
+   * คนที่ถูกเลือกในช่องแต่ **ยังไม่ได้กดปุ่มลด** — เลือกชื่อแล้วหน้าตาเหมือนติดธงไปแล้ว
+   * ทั้งที่ยังไม่ได้บันทึกอะไร (ผู้ใช้รับเงินเต็มราคาไปจริง 2026-10-03)
+   * ฟอร์มรับเงินอ่าน `data-staff-meal-pending` แล้วไม่ยอมปิดบิลจนกว่าจะกดลดหรือเลิกเลือก
+   * — ยังต้องกดปุ่มเองเหมือนเดิม (ไม่ลดให้ทันทีที่เลือก) เพราะทุกครั้งที่ติดธงลง AuditLog พร้อมชื่อคนกิน
+   */
+  const [picked, setPicked] = useState("");
+
+  // ติดธงสำเร็จแล้ว = ไม่มีอะไรค้าง — ล้างตอน render เลย (ไม่งั้นปลดธงทีหลังแล้วชื่อเดิมโผล่กลับมาเหมือนเลือกค้างไว้)
+  if (currentStaffCustomer && picked !== "") {
+    setPicked("");
+  }
+
+  // บอกฟอร์มรับเงินว่าสถานะ "เลือกค้าง" เปลี่ยนแล้ว — ให้เก็บคำเตือนเก่าทิ้ง (เป็นแค่สัญญาณ ไม่แบกข้อมูล)
+  const flaggedId = currentStaffCustomer?.id ?? null;
+  useEffect(() => {
+    window.dispatchEvent(new Event(STAFF_MEAL_PENDING_EVENT));
+  }, [picked, flaggedId]);
 
   const error =
     setState.status === "error"
@@ -99,7 +121,11 @@ export function StaffMealPanel({
     // พับไว้เป็นค่าเริ่มต้น (งาน UI ชิ้นที่ 2) — บิลที่ติดธงแล้วใช้กิ่งด้านบนซึ่งไม่พับ เห็นทันทีว่าบิลนี้ลดราคาอยู่
     <details>
       <summary className="kicker cursor-pointer">{t("meal.summary")}</summary>
-      <form action={setAction} className="flex flex-col gap-1.5 pt-2">
+      <form
+        action={setAction}
+        data-staff-meal-pending={picked !== "" ? "true" : undefined}
+        className="flex flex-col gap-1.5 pt-2"
+      >
         {/*
           ── ถ้อยคำต้องเป็น "คำถาม" ไม่ใช่ "ยอด" ──────────────────────────────
           รอบแรกเขียนหัวข้อว่า "ส่วนลดพนักงาน 10%" ซึ่งอยู่ต่อจากแถว
@@ -122,13 +148,13 @@ export function StaffMealPanel({
           <select
             name="staffCustomerId"
             required
-            defaultValue=""
+            value={picked}
+            onChange={(event) => setPicked(event.target.value)}
             aria-label={t("meal.whoEats")}
             className="input h-9 min-w-0 flex-1 text-[13px]"
           >
-            <option value="" disabled>
-              {t("meal.select")}
-            </option>
+            {/* ไม่ `disabled` — ต้องเลือกกลับมาที่ค่าว่างได้ (เลิกเลือก = คิดเต็มราคา) · `required` กันส่งค่าว่างอยู่แล้ว */}
+            <option value="">{t("meal.select")}</option>
             {staffOptions.map((option) => (
               <option key={option.id} value={option.id}>
                 {option.code} · {option.name}
@@ -139,7 +165,7 @@ export function StaffMealPanel({
           {/* เปอร์เซ็นต์อยู่บน "ปุ่ม" ไม่ใช่บนหัวข้อ — บอกว่ากดแล้วจะเกิดอะไร ไม่ใช่บอกว่าเกิดไปแล้ว */}
           <SubmitButton
             pendingLabel={t("common.saving")}
-            className="btn btn-secondary h-9 flex-none px-3 text-[13px] whitespace-nowrap"
+            className={`btn ${picked !== "" ? "btn-primary" : "btn-secondary"} h-9 flex-none px-3 text-[13px] whitespace-nowrap`}
           >
             {t("meal.apply", { pct: discountLabel })}
           </SubmitButton>

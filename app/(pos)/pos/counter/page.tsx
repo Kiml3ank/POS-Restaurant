@@ -140,46 +140,69 @@ async function QueueCard({
   const ready = entry.readyItems > 0;
 
   return (
-    <Link
-      href={`/pos/counter/${entry.id}`}
-      className={`flex h-[148px] flex-col justify-between p-[18px] transition-colors ${
+    <div
+      className={`flex h-full flex-col transition-colors ${
         ready
           ? "bg-[var(--color-accent)] text-white hover:bg-[var(--color-accent-600)]"
           : "bg-[var(--color-bg)] hover:bg-[var(--color-accent-100)]"
       }`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <span className="display text-[26px] leading-none">
-          {entry.queueNumber ? `#${entry.queueNumber}` : "—"}
-        </span>
-        <span className={ready ? "tag tag-solid" : "tag tag-neutral"}>
-          {t(salePointKey(entry.table.kind))}
-        </span>
-      </div>
-
-      <div className="flex flex-col gap-1">
-        {entry.customerName ? (
-          <span className="truncate text-[15px]">{entry.customerName}</span>
-        ) : null}
-
-        <span className={`text-xs ${ready ? "text-white/80" : "text-[var(--color-neutral-700)]"}`}>
-          {ready
-            ? tc("pos.counter.itemsReady", entry.readyItems)
-            : entry.pendingItems > 0
-              ? tc("pos.card.preparing", entry.pendingItems)
-              : entry.draftCount > 0
-                ? t("pos.cart.notSent")
-                : t("pos.cart.noItems")}
-        </span>
-
-        <span className="flex items-baseline justify-between gap-2">
-          <span className={`kicker ${ready ? "text-white/80" : ""}`}>
-            {formatTime(entry.openedAt, timezone)}
+      <Link
+        href={`/pos/counter/${entry.id}`}
+        className="flex min-h-[148px] flex-1 flex-col justify-between p-[18px]"
+      >
+        <div className="flex items-start justify-between gap-2">
+          <span className="display text-[26px] leading-none">
+            {entry.queueNumber ? `#${entry.queueNumber}` : "—"}
           </span>
-          <span className="display text-[19px]">{formatMoney(entry.runningTotal, currency)}</span>
-        </span>
-      </div>
-    </Link>
+          <span className={ready ? "tag tag-solid" : "tag tag-neutral"}>
+            {t(salePointKey(entry.table.kind))}
+          </span>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          {entry.customerName ? (
+            <span className="truncate text-[15px]">{entry.customerName}</span>
+          ) : null}
+
+          <span className={`text-xs ${ready ? "text-white/80" : "text-[var(--color-neutral-700)]"}`}>
+            {ready
+              ? tc("pos.counter.itemsReady", entry.readyItems)
+              : entry.pendingItems > 0
+                ? tc("pos.card.preparing", entry.pendingItems)
+                : entry.draftCount > 0
+                  ? t("pos.cart.notSent")
+                  : entry.sentOrderCount > 0
+                    ? t("pos.card.allServed")
+                    : t("pos.cart.noItems")}
+          </span>
+
+          <span className="flex items-baseline justify-between gap-2">
+            <span className={`kicker ${ready ? "text-white/80" : ""}`}>
+              {formatTime(entry.openedAt, timezone)}
+            </span>
+            <span className="display text-[19px]">{formatMoney(entry.runningTotal, currency)}</span>
+          </span>
+        </div>
+      </Link>
+
+      {/*
+        ทางลัดไปหน้าคิดเงิน — ลูกค้าซื้อกลับมักจ่ายทันทีที่สั่งหรือตอนมารับของ
+        แคชเชียร์ไม่ควรต้องเปิดจอสั่งอาหารก่อนเพียงเพื่อหาปุ่มคิดเงิน
+        · โผล่เฉพาะบิลที่ส่งครัวแล้ว (เงื่อนไขเดียวกับปุ่มในจอสั่ง — ไม่พาไปหน้าบิลเปล่า)
+        · เป็นลิงก์พี่น้องของลิงก์การ์ด ไม่ซ้อนใน <a> เดียวกัน
+      */}
+      {entry.sentOrderCount > 0 ? (
+        <div className="px-[18px] pb-[18px]">
+          <Link
+            href={`/pos/counter/${entry.id}/bill`}
+            className="btn btn-secondary btn-block whitespace-nowrap"
+          >
+            {t("pos.tab.checkout")}
+          </Link>
+        </div>
+      ) : null}
+    </div>
   );
 }
 

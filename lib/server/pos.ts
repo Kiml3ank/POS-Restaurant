@@ -219,6 +219,8 @@ export async function getOpenSalePointSessions(branchId: string) {
         .reduce((sum, order) => sum + order.subtotal, 0),
       /** ตะกร้าที่ยังไม่ได้กดส่งเข้าครัว — บิลที่ค้างตรงนี้คือของที่ครัวยังไม่รู้เลยว่ามี */
       draftCount: session.orders.filter((order) => order.status === "DRAFT").length,
+      /** ออร์เดอร์ที่ส่งครัวแล้ว — มีอย่างน้อยหนึ่งใบ = มีของให้คิดเงิน (เงื่อนไขเดียวกับปุ่มคิดเงินในจอสั่ง) */
+      sentOrderCount: session.orders.filter((order) => order.status !== "DRAFT").length,
       readyItems: items
         .filter((item) => item.status === "READY")
         .reduce((sum, item) => sum + item.quantity, 0),
