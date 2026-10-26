@@ -81,8 +81,10 @@
   เครื่องในวงเดียวกัน → ใช้ hotspot มือถือ · error `removeChild`/`Rendered more hooks` บนมือถือ = ดูว่าเบราว์เซอร์แปลหน้าอยู่ไหม
   (log มี `translated-ltr`) — `<html translate="no">` ใน `app/layout.tsx` ห้ามลบ
 - `npm` บล็อก install script ของ dependency — แพ็กเกจที่ต้องคอมไพล์ต้อง `npm approve-scripts <pkg>` แล้ว `npm rebuild`
-- **Docker Desktop ติดตั้งแบบ per-user** ที่ `C:\Users\ADMIN\AppData\Local\Programs\DockerDesktop` — สั่ง `docker` ไม่เจอให้เติม
-  `...\resources\bin` เข้า PATH · ต้อง `docker compose up -d` ก่อนทุกอย่าง (Postgres 17 · container `posrestaurant-db-1`)
+- **ที่อยู่ Docker Desktop ต่างกันตามเครื่อง:** เครื่อง `ADMIN` ติดตั้งแบบ per-user ที่ `C:\Users\ADMIN\AppData\Local\Programs\DockerDesktop` ·
+  เครื่อง `Trainer AM` อยู่ที่ `C:\Program Files\Docker\Docker` — สั่ง `docker` ไม่เจอให้เติม `...\resources\bin` เข้า PATH ·
+  daemon ไม่ขึ้น (`dockerDesktopLinuxEngine` not found) = ยังไม่ได้เปิดแอป Docker Desktop · ย้ายเครื่องแล้วฐานว่าง →
+  `npx prisma migrate deploy` + `npm run db:seed` · ต้อง `docker compose up -d` ก่อนทุกอย่าง (Postgres 17 · container `posrestaurant-db-1`)
   · ถ้ามี PostgreSQL แบบ native บน Windows ต้องปิด service ไม่งั้นชนพอร์ต 5432
 - **Git Bash แปลงอาร์กิวเมนต์ที่ขึ้นต้นด้วย `/`** เป็น `C:/Program Files/Git/...` → ตั้ง `MSYS_NO_PATHCONV=1`
   (แต่ตั้งแล้ว `-o /dev/null` ของ curl จะพัง) · heredoc ยาว ๆ ผ่าน Bash tool พังได้ ให้เขียนเป็นไฟล์แทน
@@ -91,8 +93,8 @@
 
 - **ทีละก้อน อย่าสั่งหลายบทรวดเดียว** · ก้อนใหญ่: spec → plan → โค้ด แล้ว **รายงานผู้ใช้ก่อนเริ่ม Task ถัดไป**
 - **จบก้อนต้องเขียนรายงานใน `archive/report/`** (ภาษาไทย) และอัปเดตหัวข้อ 6-7 ของไฟล์นี้
-- ตรวจก่อนบอกว่าเสร็จ: `npx tsc --noEmit` · `npx eslint` · `npm run build` · **smoke ทุกชุด** (`npm run smoke:<ชุด>` —
-  รายชื่อใน `package.json`) · วัดจอ **สองภาษา** กับ build จริง (วิธีอยู่ใน `scripts/CLAUDE.md`)
+- ตรวจก่อนบอกว่าเสร็จ: `npx tsc --noEmit` · `npx eslint` · `npm run build` · **smoke ทุกชุด** (`npm run smoke:all` —
+  รันทีละชุดจากรายชื่อใน `package.json` แล้วสรุปท้าย) · วัดจอ **สองภาษา** กับ build จริง (วิธีอยู่ใน `scripts/CLAUDE.md`)
 - **เทสต์เขียวไม่ได้แปลว่าจอถูก** (เกิดมาแล้วอย่างน้อยสามครั้ง) — เปิด HTML/ภาพหน้าจอจริงดูทุกครั้งที่แตะจอ
 - แผนที่เขียนก่อนก้อน i18n อาจมีโค้ดคืนประโยคไทยจาก `lib/server/*` — แปลงเป็น `errorKey` ตอนลงมือ อย่าลอกตรง ๆ
 - commit/push เฉพาะเมื่อผู้ใช้สั่ง · สาขางานแยกจาก `main` แล้ว fast-forward merge เมื่อผู้ใช้เลือก
@@ -112,7 +114,7 @@
 พิมพ์ QR โต๊ะ (A4) · **จำเครื่องลูกค้าแบบ opt-in** (ขั้นที่ 4) · **เมนูกำลังฮิต + เมนูที่คุณสั่งบ่อย** (ขั้นที่ 5a) ·
 **เทียบข้ามร้าน** (ขั้นที่ 5b · `/admin/chain/compare`) · **งาน UI ชิ้นที่ 2 (จอ POS)** · **สไตล์ "Organic" ขั้น A** (ทั้งระบบ · ฟอนต์ Fraunces/Nunito) · **อัปโหลดรูปเมนูจากหลังร้าน** (ลูกค้าเห็นรูปตอนสแกน QR) · **ลูกค้าเรียกเช็คบิลผ่าน QR** · โหมดสำรอง "Tự tải lại" · **ชื่อเมนูหลายภาษา** (คอลัมน์ `translations` · seed มีชื่ออังกฤษครบ) ·
 **หน้าตั้งค่าแบบรายการหัวข้อ** (`/admin/settings/{tax,receipt,stations,sale-points}`) · **โปรโมชันอัตโนมัติตามเวลา/เมนู** (`/admin/promotions` · ส่วนลดล็อกบนบรรทัดตอนใส่ตะกร้า) ·
-smoke 27 ชุด **1,354 เคส ผ่านทั้งหมด ณ 2026-09-29**
+smoke 27 ชุด **ผ่านทั้งหมด ณ 2026-10-21** (`npm run smoke:all` · ตรวจโปรเจกต์ + จัดโฟลเดอร์ `archive/report/2026-10-21-project-checkup.md`)
 
 **ตั้งใจเป็นโหมดสาธิต/ยังไม่ทำ:** รับเงินเป็นโหมดสาธิต (ไม่ต่อ gateway — ต่อจริงต้องแตก `takePayment()` เป็นสองขั้น) ·
 e-Tax ตัดออก · แยกบิล · บทที่ 14 สต็อก · Refund · `costPrice`/กำไรขั้นต้น · ปุ่มส่วนลดแบบกรอกเอง

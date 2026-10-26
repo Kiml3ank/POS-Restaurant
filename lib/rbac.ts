@@ -255,6 +255,12 @@ const ROLE_RANK: Record<StaffRole, number> = {
 };
 
 export function canAssignRole(actorRole: StaffRole, targetRole: StaffRole): boolean {
+  // ตำแหน่งมาจากฟอร์ม (หน้า action cast เป็น StaffRole เฉย ๆ) — ค่าที่ไม่รู้จักต้องตกที่นี่
+  // ไม่งั้นเจ้าของร้านผ่านด่านข้างล่างแล้ว Prisma โยน enum ผิดกลายเป็น 500 ทั้งหน้า
+  if (!isStaffRole(targetRole)) {
+    return false;
+  }
+
   if (actorRole === "OWNER") {
     return true;
   }

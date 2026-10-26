@@ -1,5 +1,6 @@
 import "dotenv/config";
 
+import type { StaffRole } from "@/lib/generated/prisma/enums";
 import { canAssignRole, canManageStaff } from "@/lib/rbac";
 import { prisma } from "@/lib/server/db";
 import { verifyPin } from "@/lib/server/pin";
@@ -82,6 +83,8 @@ async function main() {
   check("ผู้จัดการตั้งคนเป็นผู้จัดการไม่ได้ (ตำแหน่งเท่ากัน)", canAssignRole("MANAGER", "MANAGER") === false);
   check("ผู้จัดการตั้งคนเป็นแคชเชียร์ได้", canAssignRole("MANAGER", "CASHIER") === true);
   check("แคชเชียร์ตั้งใครไม่ได้เลย", canAssignRole("CASHIER", "SERVER") === false);
+  check("เจ้าของร้านตั้งตำแหน่งที่ไม่มีจริงไม่ได้", canAssignRole("OWNER", "HACKER" as StaffRole) === false);
+  check("ผู้จัดการตั้งตำแหน่งที่ไม่มีจริงไม่ได้", canAssignRole("MANAGER", "" as StaffRole) === false);
 
   console.log("\n── 2. เพิ่มพนักงาน ───────────────────────────────────────────────\n");
 

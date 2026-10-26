@@ -45,3 +45,9 @@ next-env.d.ts
 
 # prisma generated client (สร้างใหม่ด้วย `npx prisma generate` ทุกครั้ง)
 /lib/generated/
+
+# รายงานรายสัปดาห์ถึงอาจารย์ (.docx + สคริปต์ถ่ายภาพหน้าจอ) — เป็นของผู้ใช้ ไม่ commit
+/thesis weekly report/
+
+# ผลวิจารณ์ UI จาก skill impeccable (โน้ตทำงาน ไม่ commit — มีข้อเสนอสำหรับงาน UI ชิ้นที่ 3 หลังร้าน)
+/.impeccable/

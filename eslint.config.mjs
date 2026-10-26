@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // รายงานรายสัปดาห์ของผู้ใช้ (ไม่อยู่ใน git)
+    "thesis weekly report/**",
   ]),
 ]);
 
