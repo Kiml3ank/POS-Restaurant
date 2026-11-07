@@ -4,6 +4,8 @@ import { LiveRefresh } from "@/components/live-refresh";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { canAccessScreen, staffRoleKey } from "@/lib/rbac";
 import { getT } from "@/lib/server/locale";
+import { latestKitchenOrderAt } from "@/lib/server/order-alerts";
+import { OrderChime } from "@/components/order-chime";
 import { getCurrentStaff } from "@/lib/server/staff-session";
 
 import { kdsLogoutAction } from "./kds/actions";
@@ -38,6 +40,9 @@ export default async function KdsLayout({
     return <div className="pos-skin kds-skin flex min-h-dvh flex-col">{children}</div>;
   }
 
+  // เสียงเมื่อมีตั๋วใหม่เข้าครัว (feedback อาจารย์ 2026-11-07) — layout วาดใหม่ทุกครั้งที่ <LiveRefresh> สั่ง refresh
+  const kitchenOrderAt = await latestKitchenOrderAt(staff.branchId);
+
   return (
     <div className="pos-skin kds-skin flex h-dvh flex-col overflow-hidden">
       <header className="flex h-[58px] flex-none items-stretch border-b border-[var(--color-line)] lg:h-[66px]">
@@ -64,6 +69,10 @@ export default async function KdsLayout({
           */}
           <div className="hidden flex-none sm:block">
             <LocaleSwitcher />
+          </div>
+          {/* ปุ่มเสียงซ่อนที่ < sm (หัวจอ 390px ล้น — วัดแล้ว) แต่ component ยัง mount อยู่ เสียงจึงยังดังบนจอแคบ */}
+          <div className="hidden flex-none sm:block">
+            <OrderChime at={kitchenOrderAt} showToggle />
           </div>
           <span className="kicker hidden whitespace-nowrap lg:inline">
             {t(staffRoleKey(staff.role))}

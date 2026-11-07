@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
@@ -7,6 +8,7 @@ import { formatMoney } from "@/lib/money";
 import { getCart, getPlacedOrders } from "@/lib/server/cart";
 import { getT } from "@/lib/server/locale";
 import { getLineNameTranslations } from "@/lib/server/menu-i18n-lines";
+import { getLineImages } from "@/lib/server/menu-line-images";
 import { resolveCustomerContext } from "@/lib/server/service-session";
 
 import { CartLineControls } from "../_components/cart-line-controls";
@@ -54,6 +56,8 @@ export default async function CartPage({
   // ชื่อตามภาษาที่ลูกค้าเลือก (แสดงเท่านั้น — บิลยังเก็บ nameSnapshot ภาษาหลัก)
   const names = await getLineNameTranslations(context.branch.tenantId, cart?.items ?? [], locale);
   const lines = cart?.items ?? [];
+  // รูปเมนูข้างบรรทัด (feedback อาจารย์ 2026-11-07) — แสดงผลเท่านั้น
+  const images = await getLineImages(context.branch.tenantId, lines);
   const itemCount = lines.reduce((sum, line) => sum + line.quantity, 0);
   // ตะกร้าว่าง: เคยส่งอะไรไปแล้วไหม (อาจเป็นอีกเครื่องที่โต๊ะเดียวกันเพิ่งกดส่ง)
   const alreadySent = lines.length === 0 && (await getPlacedOrders(context.session.id)).length > 0;
@@ -108,6 +112,15 @@ export default async function CartPage({
                 key={line.id}
                 className="flex items-start gap-3 rounded-xl border border-neutral-200 bg-white p-3"
               >
+                {images.has(line.menuItemId) ? (
+                  <Image
+                    src={images.get(line.menuItemId)!}
+                    alt=""
+                    width={56}
+                    height={56}
+                    className="size-14 shrink-0 rounded-lg object-cover"
+                  />
+                ) : null}
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <span className="font-medium">{names.items.get(line.menuItemId) ?? line.nameSnapshot}</span>
 

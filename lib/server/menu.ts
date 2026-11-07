@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { Locale } from "@/lib/i18n/locales";
-import { localizedMenuText } from "@/lib/menu-i18n";
+import { dishTranslations, localizedMenuText } from "@/lib/menu-i18n";
 import { resolveBranchMenu, resolveBranchMenuItem } from "@/lib/server/menu-resolve";
 import type { MenuBranch } from "@/lib/server/menu-scope";
 
@@ -75,6 +75,8 @@ export async function getCustomerMenuItem(branch: MenuBranch, menuItemId: string
     id: item.id,
     name: localizedMenuText(item.name, item.translations, locale),
     description: localizedMenuText(item.description, item.translations, locale, "description"),
+    /** ชื่อ/คำอธิบายในภาษาเฉพาะเมนู (ไทย/ลาว/จีน/เกาหลี) ที่มีอยู่จริง — ปุ่ม "แปลเมนู" ของหน้าจาน (2026-11-07) */
+    dishTranslations: dishTranslations(item.translations),
     imageUrl: item.imageUrl,
     basePrice: item.promoPrice ?? item.price!,
     listPrice: item.promotion ? item.price! : null,

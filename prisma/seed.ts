@@ -5,6 +5,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../lib/generated/prisma/client";
 import { hashPin } from "../lib/server/pin";
 import { DOCUMENT_SERIES } from "../lib/receipt";
+import { DISH_TRANSLATIONS } from "./seed-dish-translations";
 
 /**
  * Seed สำหรับ dev — 1 เชน 2 สาขา (เมนูเป็นของเชน ทั้งสองร้านใช้ร่วมกัน · Q7 ไม่มีสถานี DESSERT จึงขายของหวานไม่ได้)
@@ -271,6 +272,12 @@ const MENU_EN: Record<string, { name: string; description?: string }> = {
 function menuEn(id: string) {
   const en = MENU_EN[id];
   return en ? { en } : undefined;
+}
+
+/** คำแปลของ "จาน" = อังกฤษ + ไทย/ลาว/จีน/เกาหลี (`seed-dish-translations.ts` · 2026-11-07) — หมวด/ตัวเลือกยังมีแค่อังกฤษ */
+function menuItemTranslations(id: string) {
+  const merged = { ...menuEn(id), ...DISH_TRANSLATIONS[id] };
+  return Object.keys(merged).length > 0 ? merged : undefined;
 }
 
 const MENU_ITEMS = [
@@ -805,9 +812,9 @@ async function main() {
         categoryId: itemData.categoryId,
         stationCode: itemData.stationCode,
         branchId: null,
-        translations: menuEn(itemData.id),
+        translations: menuItemTranslations(itemData.id),
       },
-      create: { ...itemData, tenantId: tenant.id, branchId: null, translations: menuEn(itemData.id) },
+      create: { ...itemData, tenantId: tenant.id, branchId: null, translations: menuItemTranslations(itemData.id) },
     });
 
     for (const [index, modifierGroupId] of groupIds.entries()) {

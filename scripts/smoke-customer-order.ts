@@ -3,7 +3,7 @@ import "dotenv/config";
 import { randomBytes } from "node:crypto";
 
 import { branchDayKey } from "@/lib/branch-day";
-import { dailyOrderNumber, orderNumberDay } from "@/lib/order-number";
+import { dailyOrderNumber, displayOrderNumber, orderNumberDay } from "@/lib/order-number";
 import { addToCart, getCart, getPlacedOrders, placeOrder, setCartLineQuantity } from "@/lib/server/cart";
 import { prisma } from "@/lib/server/db";
 import { chargedBasePrice } from "@/scripts/_shared/charged-price";
@@ -205,6 +205,22 @@ async function main() {
   );
   check("อ่านวันของบิลจากเลขที่ได้", orderNumberDay("20260824-0007") === "20260824");
   check("รูปแบบแปลก ๆ คืนวันเป็น null ไม่ใช่เดา", orderNumberDay("LEGACY-7") === null);
+
+  /** รูปแบบที่ขึ้นจอ (feedback อาจารย์ 2026-11-07): "ร้าน-วัน-ลำดับ" เช่น HQ-261107-07 */
+  check(
+    "เลขบนจอ = รหัสร้าน-YYMMDD-ลำดับสองหลัก",
+    displayOrderNumber("HQ", "20261107-0007") === "HQ-261107-07",
+    displayOrderNumber("HQ", "20261107-0007"),
+  );
+  check("ลำดับเกิน 99 ต่อหลักได้ ไม่ตัด", displayOrderNumber("Q7", "20261107-0123") === "Q7-261107-123");
+  check(
+    "คนละร้านวันเดียวกันเลขเดียวกันอ่านแยกกันออก",
+    displayOrderNumber("HQ", "20261107-0003") !== displayOrderNumber("Q7", "20261107-0003"),
+  );
+  check(
+    "เลขบนจอ: ค่าที่ไม่ตรงรูปแบบคืนทั้งก้อน",
+    displayOrderNumber("HQ", "LEGACY-7") === "LEGACY-7",
+  );
 
   /**
    * เลขจริงจากฐาน — เทสต์นี้จะแดงทันทีถ้าใครเปลี่ยนรูปแบบของ nextOrderNumber()

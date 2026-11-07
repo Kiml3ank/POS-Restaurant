@@ -1,12 +1,19 @@
 "use client";
 
 import { useT } from "@/components/i18n-provider";
-import { useActionState, useId, useState } from "react";
+import { useActionState, useId, useState, useTransition } from "react";
 
 import { SubmitButton } from "@/components/submit-button";
 import { IDLE_FORM_STATE, type FormState } from "@/lib/form-state";
 import { MENU_IMAGE_MAX_BYTES, detectImageType } from "@/lib/menu-image";
-import { readMenuTranslation } from "@/lib/menu-i18n";
+import {
+  DISH_LANGUAGES,
+  DISH_LANGUAGE_LABEL,
+  DISH_LANGUAGE_TAG,
+  readMenuTranslation,
+  type DishLanguage,
+} from "@/lib/menu-i18n";
+import type { MessageKey } from "@/lib/i18n/vi";
 import type { Currency } from "@/lib/generated/prisma/enums";
 import { formatAmount, formatMoney } from "@/lib/money";
 import type { MenuEntity } from "@/lib/server/menu-admin";
@@ -23,6 +30,7 @@ import {
   saveModifierGroupAction,
   setChainStoppedAction,
   toggleAvailabilityAction,
+  translateDishAction,
 } from "../actions";
 
 /**
@@ -396,6 +404,8 @@ export function MenuItemForm({
         defaultValue={readMenuTranslation(item?.translations, "en", "description")}
         multiline
       />
+
+      <DishLanguageFields translations={item?.translations} />
 
       <div className="flex flex-col gap-2">
         <label htmlFor={`${fieldId}-image`} className="kicker">
@@ -1004,5 +1014,111 @@ function EnglishTextField({
         />
       )}
     </div>
+  );
+}
+
+type DishDraft = Record<DishLanguage, { name: string; description: string }>;
+
+/**
+ * ชื่อ/คำอธิบายเมนูภาษาไทย · ลาว · จีน · เกาหลี (feedback อาจารย์ 2026-11-07 ข้อ 5)
+ *
+ * เป็นช่องธรรมดาในฟอร์มเมนู (ชื่อช่อง `name_<lang>` / `description_<lang>`) — บันทึกพร้อมเมนูด้วยปุ่ม "บันทึก" เดิม
+ * ปุ่ม "แปลด้วย AI" แค่ **เติมช่อง** จากชื่อ/คำอธิบายภาษาหลักที่อยู่ในฟอร์มตอนนี้ (ยังไม่บันทึก) ให้เจ้าของตรวจก่อน
+ * ช่องเป็น controlled เพราะ AI ต้องเขียนทับค่าได้ · กด AI ซ้ำ = เขียนทับทุกช่อง (ตั้งใจ — แก้ชื่อหลักแล้วแปลใหม่)
+ */
+function DishLanguageFields({ translations }: { translations: unknown }) {
+  const { t } = useT();
+  const id = useId();
+  const [draft, setDraft] = useState<DishDraft>(() =>
+    Object.fromEntries(
+      DISH_LANGUAGES.map((lang) => [
+        lang,
+        {
+          name: readMenuTranslation(translations, lang, "name") ?? "",
+          description: readMenuTranslation(translations, lang, "description") ?? "",
+        },
+      ]),
+    ) as DishDraft,
+  );
+  const [pending, startTransition] = useTransition();
+  const [message, setMessage] = useState<{ kind: "ok" | "error"; key: MessageKey } | null>(null);
+
+  function update(lang: DishLanguage, field: "name" | "description", value: string) {
+    setDraft((current) => ({ ...current, [lang]: { ...current[lang], [field]: value } }));
+  }
+
+  function autoTranslate(form: HTMLFormElement | null) {
+    // อ่านชื่อ/คำอธิบายภาษาหลัก "ที่พิมพ์อยู่ตอนนี้" — เมนูใหม่ที่ยังไม่บันทึกก็แปลได้
+    const field = (name: string) => {
+      const element = form?.elements.namedItem(name);
+      return element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement ? element.value : "";
+    };
+
+    setMessage(null);
+    startTransition(async () => {
+      const result = await translateDishAction({ name: field("name"), description: field("description") });
+
+      if (result.ok) {
+        setDraft(result.data);
+        setMessage({ kind: "ok", key: "admin.i18n.translated" });
+      } else {
+        setMessage({ kind: "error", key: result.errorKey });
+      }
+    });
+  }
+
+  return (
+    <fieldset className="flex flex-col gap-3 rounded-[var(--radius-md)] border border-[var(--color-line)] p-4">
+      <legend className="kicker px-1">{t("admin.i18n.dishLanguages")}</legend>
+      <p className="text-[13px] text-[var(--color-neutral-700)]">{t("admin.i18n.dishLanguagesHint")}</p>
+
+      <div>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={(event) => autoTranslate(event.currentTarget.form)}
+          className="btn btn-secondary h-11 whitespace-nowrap"
+        >
+          {pending ? t("admin.i18n.translating") : t("admin.i18n.autoTranslate")}
+        </button>
+      </div>
+
+      {message ? (
+        <p
+          role={message.kind === "error" ? "alert" : "status"}
+          className={message.kind === "error" ? "alert" : "text-[13px] text-[var(--color-neutral-700)]"}
+        >
+          {t(message.key)}
+        </p>
+      ) : null}
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        {DISH_LANGUAGES.map((lang) => (
+          <div key={lang} lang={DISH_LANGUAGE_TAG[lang]} className="flex flex-col gap-2">
+            <span className="display text-[15px]">{DISH_LANGUAGE_LABEL[lang]}</span>
+            <input
+              id={`${id}-${lang}-name`}
+              name={`name_${lang}`}
+              value={draft[lang].name}
+              onChange={(event) => update(lang, "name", event.target.value)}
+              aria-label={`${DISH_LANGUAGE_LABEL[lang]} · ${t("admin.i18n.dishName")}`}
+              placeholder={t("admin.i18n.dishName")}
+              autoComplete="off"
+              className="input h-11 text-[15px]"
+            />
+            <textarea
+              id={`${id}-${lang}-description`}
+              name={`description_${lang}`}
+              value={draft[lang].description}
+              onChange={(event) => update(lang, "description", event.target.value)}
+              aria-label={`${DISH_LANGUAGE_LABEL[lang]} · ${t("admin.i18n.dishDescription")}`}
+              placeholder={t("admin.i18n.dishDescription")}
+              rows={2}
+              className="input py-2 text-[14px]"
+            />
+          </div>
+        ))}
+      </div>
+    </fieldset>
   );
 }

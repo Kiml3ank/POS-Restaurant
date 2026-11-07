@@ -77,6 +77,12 @@
   แต่ยังไม่กดลด = ฟอร์มรับเงินไม่ยอมปิดบิล (`data-staff-meal-pending` + event `STAFF_MEAL_PENDING_EVENT`) — **ห้ามเปลี่ยนเป็นลดทันทีที่เลือก**
   (ติดธง = AuditLog พร้อมชื่อคนกิน) · ลองติดธงผ่านจอ dev แล้วต้องลบแถว AuditLog ของรอบนั้นด้วย ไม่งั้น `smoke:staff-meal` แดง
 
+## เสียงเตือน (2026-11-07)
+
+- `components/order-chime.tsx` ดังเมื่อ `at` (epoch ms จาก `lib/server/order-alerts.ts` หรือคิดในหน้า) **มากกว่าที่เคยเห็น** — ห้ามส่งข้อมูลเสียงผ่าน SSE
+  · จอครัว/POS อยู่ที่ layout (วาดใหม่ทุก refresh) · ปุ่มกระดิ่ง **ซ่อนที่ < sm ที่ `<div>` ครอบ** (หัวจอ 390px ล้น) แต่ห้ามถอด component ออก
+  · ทดสอบเสียงจริง: CDP + `--autoplay-policy=no-user-gesture-required` ดัก `createOscillator` (วิธีอยู่ใน `archive/report/2026-11-07-order-sound-cart-images.md`)
+
 ## ราคาโปร (2026-09-29)
 
 - ราคาบนเมนูใช้ `components/price-tag.tsx` (~~ราคาเดิม~~ + ราคาโปร + ป้าย) · บรรทัดตะกร้า/บิล/ใบเสร็จใช้ `components/promo-line-note.tsx`

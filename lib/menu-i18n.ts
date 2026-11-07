@@ -16,12 +16,41 @@ import { DEFAULT_LOCALE, LOCALES, type Locale } from "@/lib/i18n/locales";
 
 export type MenuTextField = "name" | "description";
 
-export type MenuTranslations = Partial<Record<Locale, Partial<Record<MenuTextField, string>>>>;
+/**
+ * ภาษา "เฉพาะชื่อเมนู" (feedback อาจารย์ 2026-11-07 ข้อ 5) — **ไม่ใช่ภาษาของหน้าจอ**
+ *
+ * หน้าจอยังมีสองภาษา (vi/en · `LOCALES`) · ภาษาพวกนี้แค่ให้ลูกค้าต่างชาติกดปุ่มดูชื่อ/คำอธิบาย
+ * "ของเมนูจานนั้น" ในภาษาตัวเอง โดยไม่แปลทั้งหน้า · เก็บในคอลัมน์ `translations` เดียวกับ `en`
+ * (คีย์ th/lo/zh/ko) — เติมด้วย AI ในหลังร้านแล้วเจ้าของแก้ก่อนบันทึก (`lib/server/dish-translate.ts`)
+ * · `zh` = จีนตัวย่อ · ป้ายบนปุ่มเป็นชื่อในภาษานั้นเอง (คนอ่านคือเจ้าของภาษา) ไม่ผ่าน i18n
+ */
+export const DISH_LANGUAGES = ["th", "lo", "zh", "ko"] as const;
+
+export type DishLanguage = (typeof DISH_LANGUAGES)[number];
+
+export const DISH_LANGUAGE_LABEL: Record<DishLanguage, string> = {
+  th: "ไทย",
+  lo: "ລາວ",
+  zh: "中文",
+  ko: "한국어",
+};
+
+/** แท็ก BCP 47 สำหรับ `lang=` (เลือกกลีฟถูกชุด โดยเฉพาะจีนตัวย่อ) */
+export const DISH_LANGUAGE_TAG: Record<DishLanguage, string> = {
+  th: "th",
+  lo: "lo",
+  zh: "zh-Hans",
+  ko: "ko",
+};
+
+type TranslationKey = Locale | DishLanguage;
+
+export type MenuTranslations = Partial<Record<TranslationKey, Partial<Record<MenuTextField, string>>>>;
 
 /** ชื่อแปลยาวสุดเท่าชื่อหลัก (กันข้อความยาวเกินจอมือถือ · ไม่ใช่ความปลอดภัย) */
 export const MENU_TRANSLATION_MAX = { name: 120, description: 500 } as const;
 
-export function readMenuTranslation(translations: unknown, locale: Locale, field: MenuTextField): string | null {
+export function readMenuTranslation(translations: unknown, locale: TranslationKey, field: MenuTextField): string | null {
   if (typeof translations !== "object" || translations === null || Array.isArray(translations)) {
     return null;
   }
@@ -53,16 +82,17 @@ export function localizedMenuText<T extends string | null>(
 
 /**
  * รวมค่าจากฟอร์มเป็น Json ที่เก็บได้ — ช่องว่าง = ไม่มีคำแปลภาษานั้น · ไม่มีเลยสักช่อง = `null`
- * ภาษาที่ไม่อยู่ใน `LOCALES` หรือเป็นภาษาหลัก (`DEFAULT_LOCALE`) ไม่ถูกเก็บ
+ * เก็บเฉพาะภาษาใน `LOCALES` (ยกเว้นภาษาหลัก `DEFAULT_LOCALE`) และ `DISH_LANGUAGES` — คีย์อื่นถูกทิ้ง
+ *
+ * ⚠ ผลลัพธ์ **แทนที่ทั้งคอลัมน์** — ฟอร์มที่บันทึกเมนูต้องส่งทุกภาษาที่มีช่อง ไม่งั้นคำแปลภาษาที่ไม่ได้ส่งหาย
  */
 export function buildMenuTranslations(
-  input: Partial<Record<Locale, Partial<Record<MenuTextField, string | null | undefined>>>>,
+  input: Partial<Record<TranslationKey, Partial<Record<MenuTextField, string | null | undefined>>>>,
 ): MenuTranslations | null {
   const out: MenuTranslations = {};
+  const keys: TranslationKey[] = [...LOCALES.filter((locale) => locale !== DEFAULT_LOCALE), ...DISH_LANGUAGES];
 
-  for (const locale of LOCALES) {
-    if (locale === DEFAULT_LOCALE) continue;
-
+  for (const locale of keys) {
     const fields: Partial<Record<MenuTextField, string>> = {};
 
     for (const field of ["name", "description"] as const) {
@@ -74,4 +104,14 @@ export function buildMenuTranslations(
   }
 
   return Object.keys(out).length > 0 ? out : null;
+}
+
+/** คำแปลเฉพาะเมนูที่มีอยู่จริง (มีชื่อแปล) ตามลำดับ `DISH_LANGUAGES` — ปุ่ม "แปลเมนู" ของลูกค้าแสดงเฉพาะภาษาเหล่านี้ */
+export function dishTranslations(
+  translations: unknown,
+): { lang: DishLanguage; name: string; description: string | null }[] {
+  return DISH_LANGUAGES.flatMap((lang) => {
+    const name = readMenuTranslation(translations, lang, "name");
+    return name ? [{ lang, name, description: readMenuTranslation(translations, lang, "description") }] : [];
+  });
 }

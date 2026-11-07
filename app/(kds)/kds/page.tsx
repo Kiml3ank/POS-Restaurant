@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 
 import { isKitchenActionable, orderItemStatusKey } from "@/lib/order-status";
 import { canAccessScreen, canCookOrderItem, canServeOrderItem } from "@/lib/rbac";
-import { dailyOrderNumber } from "@/lib/order-number";
+import { displayOrderNumber } from "@/lib/order-number";
 import { salePointDisplayName, salePointKey } from "@/lib/sale-point";
 import { getKitchenStations, getKitchenTickets, type KitchenTicket } from "@/lib/server/kds";
 import { getT, type Translator } from "@/lib/server/locale";
@@ -93,6 +93,7 @@ export default async function KdsPage({
               <li key={ticket.id}>
                 <TicketCard
                   ticket={ticket}
+                  branchCode={staff.branch.code}
                   stationId={activeStation?.id ?? null}
                   showStationName={activeStation === null}
                   canCook={canCook}
@@ -144,6 +145,7 @@ function StationTab({
  */
 function TicketCard({
   ticket,
+  branchCode,
   stationId,
   showStationName,
   canCook,
@@ -152,6 +154,7 @@ function TicketCard({
   tc,
 }: {
   ticket: KitchenTicket;
+  branchCode: string;
   stationId: string | null;
   showStationName: boolean;
   canCook: boolean;
@@ -196,7 +199,7 @@ function TicketCard({
               ? salePointDisplayName(ticket.salePoint, ticket.serviceSession, t)
               : t(salePointKey("DELIVERY"))}
           </span>
-          <span className="kicker truncate">#{dailyOrderNumber(ticket.orderNumber)}</span>
+          <span className="kicker truncate tabular-nums">{displayOrderNumber(branchCode, ticket.orderNumber)}</span>
         </div>
 
         <div className="flex flex-none flex-col items-end">

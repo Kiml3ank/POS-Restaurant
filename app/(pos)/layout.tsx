@@ -1,9 +1,11 @@
 import Link from "next/link";
 
 import { LocaleSwitcher } from "@/components/locale-switcher";
+import { OrderChime } from "@/components/order-chime";
 import { salePointBasePath, salePointDisplayName } from "@/lib/sale-point";
 import { getBillRequests } from "@/lib/server/bill-request";
 import { getT } from "@/lib/server/locale";
+import { latestCustomerOrderAt } from "@/lib/server/order-alerts";
 import { getCurrentStaff } from "@/lib/server/staff-session";
 
 import { logoutAction } from "./pos/actions";
@@ -54,6 +56,9 @@ export default async function PosLayout({
     };
   });
 
+  // เสียงเมื่อลูกค้าส่งออร์เดอร์จาก QR — อยู่ที่ layout เหตุผลเดียวกับลูกลอยเช็คบิล (ทุกหน้า POS ได้ยิน)
+  const customerOrderAt = await latestCustomerOrderAt(staff.branchId);
+
   return (
     <div className="pos-skin flex h-dvh flex-col overflow-hidden">
       {/* data-print-hide: แถบนี้เป็นของ "หน้าจอ" ไม่ใช่ของ "เอกสาร" — ใบเสร็จบทที่ 12
@@ -74,6 +79,11 @@ export default async function PosLayout({
 
         <div className="flex min-w-0 flex-1 items-center justify-end gap-3 px-4 lg:gap-6 lg:px-6">
           <span className="display truncate text-[15px]">{staff.name}</span>
+
+          {/* ปุ่มเสียงซ่อนที่ < sm (หัวจอ 390px ล้น — วัดแล้ว) แต่ component ยัง mount อยู่ เสียงจึงยังดังบนจอแคบ */}
+          <div className="hidden flex-none sm:block">
+            <OrderChime at={customerOrderAt} showToggle />
+          </div>
 
           {/* ซ่อนที่ <div> ครอบ ไม่ใช่ที่ตัวปุ่ม (กฎ specificity ของ .pos-skin) —
               จอแคบกว่า sm สลับภาษาได้ที่หน้าล็อกจอ (เหตุผลเดียวกับแถบจอครัว) */}

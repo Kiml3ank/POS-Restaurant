@@ -1,14 +1,17 @@
+import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { LiveRefresh } from "@/components/live-refresh";
-import { dailyOrderNumber } from "@/lib/order-number";
+import { OrderChime } from "@/components/order-chime";
+import { displayOrderNumber } from "@/lib/order-number";
 import { PromoLineNote } from "@/components/promo-line-note";
 import { formatMoney } from "@/lib/money";
 import { orderItemStatusKey, orderStatusKey } from "@/lib/order-status";
 import { getPlacedOrders } from "@/lib/server/cart";
 import { getT } from "@/lib/server/locale";
 import { getLineNameTranslations } from "@/lib/server/menu-i18n-lines";
+import { getLineImages } from "@/lib/server/menu-line-images";
 import { getGuestConsent } from "@/lib/server/guest-device";
 import { resolveCustomerContext } from "@/lib/server/service-session";
 
@@ -54,12 +57,27 @@ export default async function TableOrdersPage({
     orders.flatMap((order) => order.items),
     locale,
   );
+  const images = await getLineImages(
+    context.branch.tenantId,
+    orders.flatMap((order) => order.items),
+  );
   // มีของส่งครัวแล้ว (ไม่นับที่ยกเลิก) = เรียกเช็คบิลได้ — กติกาเดียวกับ requestBill() ฝั่ง server
   const canRequestBill = orders.some((order) => order.status !== "CANCELLED");
   const billRequested = context.session.billRequestedAt !== null;
   const runningTotal = orders
     .filter((order) => order.status !== "CANCELLED")
     .reduce((sum, order) => sum + order.subtotal, 0);
+
+  /**
+   * เสียงเมื่อครัว "รับออร์เดอร์" (feedback อาจารย์ 2026-11-07 ข้อ 3) = รายการล่าสุดที่ครัวกดเริ่มทำ
+   * ไม่มีปุ่มปิดเสียงบนหน้านี้ — เสียงสั้นครั้งเดียวต่อการรับ และมือถือปิดเสียงเองได้
+   */
+  const acceptedAt = orders
+    .flatMap((order) => order.items)
+    .reduce<number | null>((latest, item) => {
+      const at = item.startedAt?.getTime() ?? null;
+      return at !== null && (latest === null || at > latest) ? at : latest;
+    }, null);
 
   const timeFormatter = new Intl.DateTimeFormat("en-GB", {
     timeZone: context.branch.timezone,
@@ -103,6 +121,7 @@ export default async function TableOrdersPage({
                 ต้องไม่ได้รับแม้แต่สัญญาณเปล่าของโต๊ะอื่น
               */}
               <LiveRefresh src={`/api/realtime?table=${tableCode}`} className="text-emerald-800" />
+              <OrderChime at={acceptedAt} />
             </p>
 
             <ul className="flex flex-col gap-3">
@@ -111,18 +130,34 @@ export default async function TableOrdersPage({
                   key={order.id}
                   className="flex flex-col gap-2 rounded-xl border border-neutral-200 bg-white p-3"
                 >
-                  <div className="flex items-baseline justify-between">
-                    <span className="font-medium">#{dailyOrderNumber(order.orderNumber)}</span>
-                    <span className="text-sm text-neutral-500">
-                      {order.placedAt ? timeFormatter.format(order.placedAt) : "—"} ·{" "}
-                      {t(orderStatusKey(order.status))}
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="font-medium tabular-nums">
+                      {displayOrderNumber(context.branch.code, order.orderNumber)}
                     </span>
+                    <span className="text-sm text-neutral-500">{t(orderStatusKey(order.status))}</span>
                   </div>
+                  {/*
+                    สองเวลา (feedback อาจารย์ 2026-11-07): "เริ่มเลือก" = createdAt ของออร์เดอร์
+                    (ตะกร้าถูกสร้างตอนกดใส่ชิ้นแรก — lib/server/cart.ts) · "ส่ง" = placedAt
+                  */}
+                  <p className="text-xs text-neutral-500 tabular-nums">
+                    {t("order.addedAt", { time: timeFormatter.format(order.createdAt) })}
+                    {order.placedAt ? ` · ${t("order.sentAt", { time: timeFormatter.format(order.placedAt) })}` : ""}
+                  </p>
 
                   <ul className="flex flex-col gap-1">
                     {order.items.map((line) => (
                       <li key={line.id} className="flex items-start justify-between gap-3 text-sm">
-                        <span className="min-w-0">
+                        {images.has(line.menuItemId) ? (
+                          <Image
+                            src={images.get(line.menuItemId)!}
+                            alt=""
+                            width={40}
+                            height={40}
+                            className="size-10 shrink-0 rounded-md object-cover"
+                          />
+                        ) : null}
+                        <span className="min-w-0 flex-1">
                           <span className="font-medium">{line.quantity}×</span>{" "}
                           {names.items.get(line.menuItemId) ?? line.nameSnapshot}
                           {line.modifiers.length > 0 ? (

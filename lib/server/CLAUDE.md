@@ -24,7 +24,7 @@
   · ลูกค้าสแกน QR เคาน์เตอร์ไม่ได้ (กันทั้งใน `resolveCustomerContext()` และ `openServiceSession()`)
 - ตะกร้า = `Order.status = DRAFT` · บรรทัดเหมือนกันรวม quantity · สร้างออร์เดอร์ใช้ `session.tableId` **ไม่ใช่โต๊ะที่สแกน**
 - `orderNumber` = `YYYYMMDD-NNNN` ต่อสาขาต่อวัน (เวลาสาขา · ออกเลขตอนเปิดตะกร้า จึงมีเลขกระโดด) · **จอแสดงผ่าน
-  `dailyOrderNumber()` (`#7`) ห้ามพิมพ์ค่าดิบ** · คนละเรื่องกับเลขใบกำกับภาษีที่ห้ามรีเซ็ต
+  `displayOrderNumber(branch.code, …)` (`HQ-261107-07` · 2026-11-07) ห้ามพิมพ์ค่าดิบ** · คนละเรื่องกับเลขใบกำกับภาษีที่ห้ามรีเซ็ต
 - `placeOrder()` กันส่งซ้ำด้วย conditional update `status: "DRAFT"` · ส่งไปแล้ว = คืนสำเร็จ ไม่ใช่ error
   · ของที่ `stationId = null` (น้ำเปล่า) ข้ามไป `READY` ตอนส่ง ไม่งั้นบิลไม่มีวันถึง `SERVED`
 - หลายบิลเปิดพร้อมกันได้ที่เคาน์เตอร์ → `resolveOpenTarget()`/`takePayment()` **ปฏิเสธเมื่อมีหลายใบแต่ไม่ระบุ `sessionId`**
@@ -130,6 +130,9 @@
   `MenuItem.imageUrl` แล้ว **ผูกกับเมนูผ่าน `upsertMenuItem()` เดิม** (ไฟล์นี้ไม่แตะ `MenuItem` ไม่เขียน AuditLog) ·
   ชนิดไฟล์จาก **magic bytes** (`lib/menu-image.ts` · JPEG/PNG/WebP) **ห้ามรับ SVG** · ≤ 2 MB · `GET` ไม่ต้องล็อกอิน cache immutable
   · **ห้ามดึงคอลัมน์ `data` ในลิสต์** · เป็น Route Handler ไม่ใช่ Server Action (action จำกัด body 1 MB)
+- **แปลชื่อเมนูรายจาน (`dish-translate.ts` · 2026-11-07):** ภาษา `DISH_LANGUAGES` (th/lo/zh/ko) **ไม่ใช่ภาษาจอ** — เก็บในคอลัมน์ `translations`
+  เดียวกับ `en` · `translateDish()` **ไม่เขียนฐาน** คืนข้อความให้ฟอร์มเติม เจ้าของกดบันทึกเอง · ลูกค้าอ่านของที่บันทึกแล้ว (ไม่เรียก AI ตอนกด)
+  · ไม่มี `ANTHROPIC_API_KEY` = `error.ai_not_configured` · `buildMenuTranslations()` **แทนที่ทั้งคอลัมน์** — ฟอร์มเมนูต้องส่งทุกภาษา
 - `menu-admin.ts` แยกจาก `menu.ts` เด็ดขาด (ไฟล์หลังกรอง `isAvailable` ทุกชั้นให้ลูกค้า — ห้ามรวมเป็น flag)
 - ลบได้เฉพาะของที่ไม่เคยถูกใช้ (นับ `OrderItem`/`OrderItemModifier` ก่อน) ที่เหลือปิดขาย · `minSelect` > จำนวนตัวเลือก = ปฏิเสธ
   · `sortOrder` ไม่มี unique → เขียนเลขใหม่ทั้งชุด · AuditLog เก็บราคาก่อน-หลังเสมอแม้ไม่เปลี่ยน

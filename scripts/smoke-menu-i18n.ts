@@ -1,6 +1,7 @@
 import "dotenv/config";
 
-import { buildMenuTranslations, localizedMenuText, readMenuTranslation } from "@/lib/menu-i18n";
+import { buildMenuTranslations, dishTranslations, localizedMenuText, readMenuTranslation } from "@/lib/menu-i18n";
+import { translateDish } from "@/lib/server/dish-translate";
 import { prisma } from "@/lib/server/db";
 import { getCustomerMenu, getCustomerMenuItem } from "@/lib/server/menu";
 import {
@@ -59,6 +60,22 @@ async function main() {
     check("build: ตัดช่องว่างหัวท้าย", readMenuTranslation(buildMenuTranslations({ en: { name: "  Pho  " } }), "en", "name") === "Pho");
     check("build: ไม่เก็บภาษาหลัก", buildMenuTranslations({ vi: { name: "Phở" } } as never) === null);
 
+    // ── ภาษาเฉพาะชื่อเมนู ไทย/ลาว/จีน/เกาหลี (2026-11-07) ─────────────────
+    const dishBuilt = buildMenuTranslations({
+      en: { name: "Pho" },
+      th: { name: " เฝอเนื้อ ", description: "ซุปก๋วยเตี๋ยว" },
+      ko: { name: "소고기 쌀국수" },
+      zh: { name: "" },
+      ja: { name: "フォー" },
+    } as never);
+    check("build: เก็บไทย (ตัดช่องว่าง) + เกาหลี", readMenuTranslation(dishBuilt, "th", "name") === "เฝอเนื้อ" && readMenuTranslation(dishBuilt, "ko", "name") === "소고기 쌀국수");
+    check("build: ภาษาที่ไม่รองรับ (ja) ไม่ถูกเก็บ", !Object.keys(dishBuilt ?? {}).includes("ja"), JSON.stringify(dishBuilt));
+    check("build: ช่องว่าง (zh) ไม่ถูกเก็บ", !Object.keys(dishBuilt ?? {}).includes("zh"));
+    const listed = dishTranslations(dishBuilt);
+    check("dishTranslations: เฉพาะภาษาที่มีชื่อ ตามลำดับ th → ko", listed.map((x) => x.lang).join(",") === "th,ko", listed.map((x) => x.lang).join(","));
+    check("dishTranslations: ไม่มีคำอธิบาย = null", listed[1]?.description === null && listed[0]?.description === "ซุปก๋วยเตี๋ยว");
+    check("dishTranslations: Json ผิดรูปไม่พัง", dishTranslations("oops").length === 0 && dishTranslations(null).length === 0);
+
     // ── 3. บันทึกผ่านหลังร้าน → หน้าลูกค้า ──────────────────────────────────
     const cat = await upsertCategory(owner, {
       id: null, name: "I18N Món thử", owner: "branch",
@@ -108,6 +125,40 @@ async function main() {
     const names = g?.modifiers.map((m) => m.name) ?? [];
     check("หน้าจาน EN: ตัวเลือกที่แปลแล้ว", names.includes("I18N Not spicy"), names.join(", "));
     check("หน้าจาน EN: ตัวเลือกที่ไม่มีคำแปล = ชื่อหลัก", names.includes("I18N Cay"), names.join(", "));
+
+    // ── ภาษาเฉพาะชื่อเมนูผ่านทางบันทึกเดิม → หน้าจานลูกค้า ─────────────────────
+    await upsertMenuItem(owner, {
+      id: item.id, name: "I18N Cơm thử", description: "I18N Mô tả", categoryId: cat.id, stationCode: "HOT",
+      imageUrl: null, basePriceText: "30000",
+      translations: buildMenuTranslations({
+        en: { name: "I18N Test rice", description: "I18N Description" },
+        zh: { name: "I18N 试饭" },
+        th: { name: "I18N ข้าวทดสอบ", description: "I18N คำอธิบาย" },
+      }),
+    });
+    const viDetail = await getCustomerMenuItem(owner.branch, item.id, "vi");
+    check(
+      "หน้าจาน: มีคำแปลเฉพาะจาน th, zh (เรียงตาม DISH_LANGUAGES)",
+      viDetail?.dishTranslations.map((x) => x.lang).join(",") === "th,zh",
+      viDetail?.dishTranslations.map((x) => x.lang).join(","),
+    );
+    check("หน้าจาน VI: ชื่อบนจอยังเป็นภาษาหลัก (ไม่แปลทั้งหน้า)", viDetail?.name === "I18N Cơm thử", viDetail?.name);
+    const enStill = await getCustomerMenuItem(owner.branch, item.id, "en");
+    check("หน้าจาน EN: คำแปลอังกฤษไม่หายเมื่อเพิ่มภาษาอื่น", enStill?.name === "I18N Test rice", enStill?.name);
+
+    // ── แปลด้วย AI: ด่านก่อนเรียก API (ไม่เสียเงิน · ไม่ต้องมีกุญแจ) ─────────────
+    const kitchen = { ...owner, role: "KITCHEN" } as CurrentStaff;
+    const denied = await translateDish(kitchen, { name: "Phở", description: null });
+    check("AI แปล: ครัวไม่มีสิทธิ์ → cannot_edit_item", !denied.ok && denied.errorKey === "error.cannot_edit_item", denied.ok ? "ok" : denied.errorKey);
+    const noName = await translateDish(owner, { name: "   ", description: "x" });
+    check("AI แปล: ชื่อว่าง → ai_name_required", !noName.ok && noName.errorKey === "error.ai_name_required", noName.ok ? "ok" : noName.errorKey);
+    const savedKeys = { key: process.env.ANTHROPIC_API_KEY, token: process.env.ANTHROPIC_AUTH_TOKEN };
+    delete process.env.ANTHROPIC_API_KEY;
+    delete process.env.ANTHROPIC_AUTH_TOKEN;
+    const noKey = await translateDish(owner, { name: "Phở", description: null });
+    if (savedKeys.key !== undefined) process.env.ANTHROPIC_API_KEY = savedKeys.key;
+    if (savedKeys.token !== undefined) process.env.ANTHROPIC_AUTH_TOKEN = savedKeys.token;
+    check("AI แปล: ไม่มีกุญแจ → ai_not_configured (ไม่ยิง API)", !noKey.ok && noKey.errorKey === "error.ai_not_configured", noKey.ok ? "ok" : noKey.errorKey);
 
     // ── 4. ไม่ส่ง = ไม่แตะ · null = ล้าง ──────────────────────────────────
     await upsertMenuItem(owner, {

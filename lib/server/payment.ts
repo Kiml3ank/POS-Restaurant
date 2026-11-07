@@ -549,7 +549,7 @@ export async function getPayment(branchId: string, paymentId: string) {
        * — นี่เป็นข้อมูลการแสดงผล ไม่ใช่ตัวเลขเงิน จึงอ่านจาก Branch ได้
        * (ตัวเลขเงินทุกตัวยังอ่านจาก snapshot ในแถวนี้เท่านั้น)
        */
-      branch: { select: { timezone: true } },
+      branch: { select: { timezone: true, code: true } },
       /**
        * เอกสารที่ออกให้การรับเงินครั้งนี้ (บทที่ 12) — เอามาแค่ id กับเลขที่
        * เพื่อให้หน้าสรุปการรับเงินมีปุ่มไปหน้าใบเสร็จได้ **ไม่ใช่เพื่อเอาไปแสดงยอด**

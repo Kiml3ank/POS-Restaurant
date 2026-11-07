@@ -7,7 +7,7 @@ import { RefreshAt } from "@/components/refresh-at";
 import { refreshDelay } from "@/lib/refresh-delay";
 import type { Currency } from "@/lib/generated/prisma/enums";
 import { formatMoney } from "@/lib/money";
-import { dailyOrderNumber } from "@/lib/order-number";
+import { displayOrderNumber } from "@/lib/order-number";
 import { orderItemStatusKey, orderStatusKey } from "@/lib/order-status";
 import { canCancelOrderItem, canMoveServiceSession, canServeOrderItem } from "@/lib/rbac";
 import { needsQueueNumber, showsInTableMap } from "@/lib/sale-point";
@@ -269,6 +269,7 @@ export async function SalePointScreen({
                       <OrderCard
                         key={order.id}
                         order={order}
+                        branchCode={staff.branch.code}
                         timezone={staff.branch.timezone}
                         canCancel={canCancelOrderItem(staff.role)}
                         canServe={canServeOrderItem(staff.role)}
@@ -405,12 +406,14 @@ export async function SalePointScreen({
 
 async function OrderCard({
   order,
+  branchCode,
   timezone,
   canCancel,
   canServe,
   currency,
 }: {
   order: PosOrder;
+  branchCode: string;
   timezone: string;
   canCancel: boolean;
   canServe: boolean;
@@ -421,7 +424,7 @@ async function OrderCard({
   return (
     <article className="panel flex flex-col">
       <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[var(--color-line)] px-5 py-3">
-        <span className="display text-[17px]">#{dailyOrderNumber(order.orderNumber)}</span>
+        <span className="display text-[17px] tabular-nums">{displayOrderNumber(branchCode, order.orderNumber)}</span>
         <span className="kicker">
           {order.placedAt ? formatTime(order.placedAt, timezone) : "—"} ·{" "}
           {t(orderStatusKey(order.status))} ·{" "}

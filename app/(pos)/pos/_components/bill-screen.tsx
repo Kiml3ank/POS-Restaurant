@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { LiveRefresh } from "@/components/live-refresh";
 import { PromoLineNote } from "@/components/promo-line-note";
-import { dailyOrderNumber } from "@/lib/order-number";
+import { displayOrderNumber } from "@/lib/order-number";
 import { formatBp } from "@/lib/bill";
 import { intlLocale, type Locale } from "@/lib/i18n/locales";
 import { formatMoney, formatMoneyDelta } from "@/lib/money";
@@ -155,8 +155,24 @@ export async function BillScreen({
                           currency={currency}
                           className="text-[var(--color-neutral-700)]"
                         />
-                        <span className="kicker block">
-                          #{dailyOrderNumber(line.orderNumber)} · {t(orderItemStatusKey(line.status))}
+                        <span className="kicker block tabular-nums">
+                          {displayOrderNumber(detail.branch.code, line.orderNumber)} ·{" "}
+                          {t(orderItemStatusKey(line.status))}
+                        </span>
+                        {/* เวลาเริ่มเลือก (ตะกร้าสร้างตอนใส่ชิ้นแรก) กับเวลาส่ง — feedback อาจารย์ 2026-11-07 */}
+                        <span className="block text-xs text-[var(--color-neutral-700)] tabular-nums">
+                          {/* แต่ละวลีห้ามแตกบรรทัด — จอ 390px เคยตัดเป็น "Gửi lúc / 14:04" */}
+                          <span className="whitespace-nowrap">
+                            {t("order.addedAt", { time: formatClock(line.orderCreatedAt, detail.branch.timezone) })}
+                          </span>
+                          {line.orderPlacedAt ? (
+                            <>
+                              {" · "}
+                              <span className="whitespace-nowrap">
+                                {t("order.sentAt", { time: formatClock(line.orderPlacedAt, detail.branch.timezone) })}
+                              </span>
+                            </>
+                          ) : null}
                         </span>
                         {/* ราคา/หน่วยของจอแคบ ที่ตัดคอลัมน์ทิ้งไป */}
                         <span className="block text-xs text-[var(--color-neutral-700)] sm:hidden">
@@ -384,7 +400,7 @@ export async function PaidSummary({ receipt, base }: { receipt: PaymentReceipt; 
               <span className="display text-[20px]">{t("bill.billHeading", { name: tableName })}</span>
             </div>
             <span className="kicker tabular-nums">
-              {orderNumbers.map((number) => `#${dailyOrderNumber(number)}`).join(" · ")}
+              {orderNumbers.map((number) => displayOrderNumber(payment.branch.code, number)).join(" · ")}
             </span>
             <span className="kicker">
               {formatPaidAt(payment.paidAt, payment.branch.timezone, locale)}
@@ -547,6 +563,11 @@ export async function PaidSummary({ receipt, base }: { receipt: PaymentReceipt; 
  * เกิด hydration mismatch — และการระบุ timeZone ตรง ๆ ทำให้ผลลัพธ์ไม่ขึ้นกับ
  * เครื่องที่รัน (server ที่ตั้งเป็น UTC ต้องแสดงเวลาไทยให้ถูก)
  */
+/** เวลา HH:MM ตามเวลาร้าน — render บน server เท่านั้น (เหตุผลเดียวกับ formatPaidAt ด้านล่าง) */
+function formatClock(at: Date, timezone: string): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit" }).format(at);
+}
+
 function formatPaidAt(paidAt: Date, timezone: string, locale: Locale): string {
   return new Intl.DateTimeFormat(intlLocale(locale), {
     timeZone: timezone,

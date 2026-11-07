@@ -9,6 +9,7 @@ import { resolveCustomerContext } from "@/lib/server/service-session";
 import { ItemOptionsForm, type OptionGroupView } from "@/components/item-options-form";
 import { addToCartAction } from "../../actions";
 import { CustomerHeader } from "../../_components/customer-header";
+import { DishTranslate } from "../../_components/dish-translate";
 
 /**
  * หน้ารายละเอียดเมนู + เลือกตัวเลือก (บทที่ 6-7)
@@ -85,6 +86,12 @@ export default async function MenuItemPage({
           <h1 className="text-2xl font-semibold">{item.name}</h1>
           {item.description ? (
             <p className="text-sm text-neutral-600">{item.description}</p>
+          ) : null}
+          {/* แปลเฉพาะจานนี้ (ไทย/ลาว/จีน/เกาหลี) — ไม่มีคำแปลที่บันทึกไว้ = ไม่มีปุ่ม */}
+          {item.dishTranslations.length > 0 ? (
+            <div className="pt-1">
+              <DishTranslate translations={item.dishTranslations} />
+            </div>
           ) : null}
           <p className="pt-1 text-lg font-medium">
             <PriceTag

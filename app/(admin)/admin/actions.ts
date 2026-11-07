@@ -1,7 +1,7 @@
 "use server";
 
 import { countKey } from "@/lib/i18n/translate";
-import { buildMenuTranslations } from "@/lib/menu-i18n";
+import { buildMenuTranslations, DISH_LANGUAGES } from "@/lib/menu-i18n";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -9,6 +9,7 @@ import { formError, type FormState } from "@/lib/form-state";
 import { percentToBp } from "@/lib/percent";
 import { canAccessScreen } from "@/lib/rbac";
 import { createBranch } from "@/lib/server/chain";
+import { translateDish, type DishTranslationDraft } from "@/lib/server/dish-translate";
 import {
   deleteMenuEntity,
   moveSortOrder,
@@ -206,6 +207,16 @@ export async function saveMenuItemAction(
     basePriceText: String(formData.get("basePrice") ?? ""),
     translations: buildMenuTranslations({
       en: { name: String(formData.get("nameEn") ?? ""), description: String(formData.get("descriptionEn") ?? "") },
+      // ภาษาเฉพาะชื่อเมนู (ไทย/ลาว/จีน/เกาหลี · 2026-11-07) — ต้องส่งครบทุกภาษา ไม่งั้นคำแปลที่ไม่ได้ส่งหาย
+      ...Object.fromEntries(
+        DISH_LANGUAGES.map((lang) => [
+          lang,
+          {
+            name: String(formData.get(`name_${lang}`) ?? ""),
+            description: String(formData.get(`description_${lang}`) ?? ""),
+          },
+        ]),
+      ),
     }),
   });
 
@@ -214,6 +225,26 @@ export async function saveMenuItemAction(
   }
 
   redirect("/admin/menu");
+}
+
+/**
+ * เติมคำแปลไทย/ลาว/จีน/เกาหลีของเมนูด้วย AI (2026-11-07) — **ไม่บันทึก** คืนข้อความให้ฟอร์มเติมช่อง
+ * เจ้าของแก้แล้วกด "บันทึก" ผ่าน saveMenuItemAction ตามปกติ · สิทธิ์ตรวจซ้ำใน translateDish()
+ */
+export async function translateDishAction(input: {
+  name: string;
+  description: string;
+}): Promise<{ ok: true; data: DishTranslationDraft } | { ok: false; errorKey: MessageKey }> {
+  const staff = await requireAdminStaff();
+
+  if (!staff) {
+    return { ok: false, errorKey: "error.cannot_edit_item" };
+  }
+
+  return translateDish(staff, {
+    name: String(input?.name ?? ""),
+    description: String(input?.description ?? ""),
+  });
 }
 
 /** ผูก/ถอดกลุ่มตัวเลือกของเมนูหนึ่งรายการ — ส่งมาทั้งชุด ไม่ใช่ทีละกลุ่ม */

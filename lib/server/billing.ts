@@ -159,6 +159,9 @@ async function buildBill(
       id: item.id,
       orderId: order.id,
       orderNumber: order.orderNumber,
+      /** เวลาที่เริ่มเลือก (ตะกร้าถูกสร้างตอนใส่ชิ้นแรก) กับเวลาส่ง — แสดงบนหน้าคิดเงิน (feedback อาจารย์ 2026-11-07) */
+      orderCreatedAt: order.createdAt,
+      orderPlacedAt: order.placedAt,
       name: item.nameSnapshot,
       quantity: item.quantity,
       // ราคาต่อชิ้นที่คิดจริง (หลังโปร) — ให้ unitPrice × quantity = lineTotal บนจอเสมอ

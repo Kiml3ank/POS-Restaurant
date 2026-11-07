@@ -1,0 +1,175 @@
+"use client";
+
+import { useEffect, useRef, useSyncExternalStore } from "react";
+
+import { useT } from "@/components/i18n-provider";
+
+/**
+ * เสียงเตือนเมื่อมีออร์เดอร์ใหม่ / ครัวรับออร์เดอร์ (feedback อาจารย์ 2026-11-07 ข้อ 3)
+ *
+ * ── ดังเมื่อไหร่ ──────────────────────────────────────────────────────────
+ * server ส่ง `at` (epoch ms ของเหตุการณ์ล่าสุด · lib/server/order-alerts.ts) มากับทุกการ refresh
+ * ดังเมื่อ `at` **มากกว่าค่าที่เคยเห็น** เท่านั้น — เปิดจอครั้งแรกไม่ดัง · ค่าเท่าเดิม/ลดลงไม่ดัง
+ *
+ * ── ทำไมสร้างเสียงเอง (Web Audio) ไม่ใช้ไฟล์ ───────────────────────────────
+ * ไม่ต้องมีไฟล์เสียงในโปรเจกต์ ไม่มีเรื่องลิขสิทธิ์ และเล่นได้ทันทีไม่ต้องโหลด
+ *
+ * ── นโยบาย autoplay ของเบราว์เซอร์ ─────────────────────────────────────────
+ * เบราว์เซอร์ไม่ยอมให้เล่นเสียงจนกว่าผู้ใช้จะแตะหน้าเว็บสักครั้ง → ปลดล็อก AudioContext
+ * ตอน pointerdown/keydown แรก (พนักงานแตะจออยู่แล้วตลอดกะ · ลูกค้าแตะ "ส่ง" มาก่อนถึงหน้านี้)
+ * AudioContext เป็นตัวเดียวทั้งแท็บ (ระดับโมดูล) จึงรอดข้ามการเปลี่ยนหน้าแบบ client
+ *
+ * ── ปิดเสียง ─────────────────────────────────────────────────────────────
+ * เก็บใน localStorage ต่อเครื่อง (ความสะดวกของเครื่องนั้น ไม่ใช่ข้อมูลร้าน) · อ่านไม่ได้ = เปิดเสียง
+ */
+
+const MUTED_KEY = "pos_order_chime_muted";
+const MUTED_EVENT = "pos-order-chime-muted";
+
+let audioContext: AudioContext | null = null;
+
+function getAudioContext(): AudioContext | null {
+  if (audioContext) {
+    return audioContext;
+  }
+
+  const Ctor =
+    window.AudioContext ??
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+
+  if (!Ctor) {
+    return null;
+  }
+
+  audioContext = new Ctor();
+  return audioContext;
+}
+
+function unlockAudio() {
+  const ctx = getAudioContext();
+
+  if (ctx && ctx.state === "suspended") {
+    void ctx.resume();
+  }
+}
+
+/** เสียง "ติ๊ง-ต่อง" สองโน้ตสั้น ๆ — ไม่ถึงครึ่งวินาที ได้ยินในครัวที่เสียงดังแต่ไม่ตกใจ */
+function playChime() {
+  const ctx = getAudioContext();
+
+  if (!ctx || ctx.state !== "running") {
+    return;
+  }
+
+  const notes: Array<[frequency: number, offset: number]> = [
+    [880, 0],
+    [1320, 0.16],
+  ];
+
+  for (const [frequency, offset] of notes) {
+    const start = ctx.currentTime + offset;
+    const oscillator = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    oscillator.type = "sine";
+    oscillator.frequency.value = frequency;
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(0.35, start + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.3);
+
+    oscillator.connect(gain).connect(ctx.destination);
+    oscillator.start(start);
+    oscillator.stop(start + 0.32);
+  }
+}
+
+function readMuted(): boolean {
+  try {
+    return window.localStorage.getItem(MUTED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeMuted(muted: boolean) {
+  try {
+    window.localStorage.setItem(MUTED_KEY, muted ? "1" : "0");
+  } catch {
+    // เก็บไม่ได้ (โหมดส่วนตัว) — ยังสลับได้ในแท็บนี้ผ่าน event ด้านล่าง แค่ไม่จำข้ามการเปิดใหม่
+  }
+
+  window.dispatchEvent(new Event(MUTED_EVENT));
+}
+
+function subscribeMuted(onChange: () => void) {
+  window.addEventListener(MUTED_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+
+  return () => {
+    window.removeEventListener(MUTED_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
+export function OrderChime({
+  at,
+  showToggle = false,
+}: {
+  /** epoch ms ของเหตุการณ์ล่าสุด — null = ยังไม่เคยมี */
+  at: number | null;
+  /** ปุ่มเปิด/ปิดเสียง (จอพนักงาน) · หน้าลูกค้าไม่มีปุ่ม */
+  showToggle?: boolean;
+}) {
+  const { t } = useT();
+  // server render = เปิดเสียงเสมอ (ไม่รู้ localStorage) — ค่าจริงมาหลัง hydrate ไม่มี mismatch
+  const muted = useSyncExternalStore(subscribeMuted, readMuted, () => false);
+  const lastSeen = useRef(at);
+
+  useEffect(() => {
+    window.addEventListener("pointerdown", unlockAudio);
+    window.addEventListener("keydown", unlockAudio);
+
+    return () => {
+      window.removeEventListener("pointerdown", unlockAudio);
+      window.removeEventListener("keydown", unlockAudio);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (at === null || (lastSeen.current !== null && at <= lastSeen.current)) {
+      return;
+    }
+
+    lastSeen.current = at;
+
+    if (!muted) {
+      playChime();
+    }
+  }, [at, muted]);
+
+  if (!showToggle) {
+    return null;
+  }
+
+  const label = muted ? t("sound.unmute") : t("sound.mute");
+
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-pressed={!muted}
+      title={label}
+      onClick={() => {
+        unlockAudio();
+        writeMuted(!muted);
+      }}
+      className="grid size-[38px] flex-none place-items-center rounded-full border border-[var(--color-line)]"
+    >
+      <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+        <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" strokeLinecap="round" />
+        {muted ? <path d="M3 3l18 18" strokeLinecap="round" /> : null}
+      </svg>
+    </button>
+  );
+}

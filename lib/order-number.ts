@@ -40,6 +40,30 @@ export function dailyOrderNumber(orderNumber: string): string {
   return String(Number.parseInt(match[2], 10));
 }
 
+/**
+ * เลขบิลที่ขึ้นจอทุกจอ — "20261107-0007" ของสาขา HQ → "HQ-261107-07" (feedback อาจารย์ 2026-11-07)
+ *
+ * อาจารย์ขอให้เลขบิลบอก "ร้านไหน · วันไหน · ลำดับที่เท่าไรของวัน" ในตัวเดียว
+ * ตัวที่เก็บในฐานไม่เปลี่ยน (`YYYYMMDD-NNNN` · รีเซ็ตทุกวันตามเวลาสาขาอยู่แล้ว) —
+ * เปลี่ยนแค่การแสดงผล จึงไม่ต้อง migrate และบิลเก่าก็ขึ้นรูปแบบใหม่ทันที
+ *
+ * - ปีเหลือสองหลัก (YYMMDD) ให้สั้นพออ่านออกเสียงได้ · ลำดับ pad อย่างน้อย 2 หลัก
+ *   (วันที่ขายเกิน 99 บิลได้ "100" ต่อเลย ไม่ตัด)
+ * - **ไม่ใช่เลขที่ใบเสร็จ** — ใบเสร็จยังเป็น `HQ-00000123` เดินต่อเนื่องไม่รีเซ็ต (lib/receipt.ts)
+ * - ค่าที่ไม่ตรงรูปแบบคืนกลับทั้งก้อน ด้วยเหตุผลเดียวกับ `dailyOrderNumber()`
+ */
+export function displayOrderNumber(branchCode: string, orderNumber: string): string {
+  const match = ORDER_NUMBER_PATTERN.exec(orderNumber);
+
+  if (!match) {
+    return orderNumber;
+  }
+
+  const seq = String(Number.parseInt(match[2], 10)).padStart(2, "0");
+
+  return `${branchCode}-${match[1].slice(2)}-${seq}`;
+}
+
 /** วันของบิลจากเลขที่ (`YYYYMMDD`) — null เมื่อรูปแบบไม่ตรง */
 export function orderNumberDay(orderNumber: string): string | null {
   return ORDER_NUMBER_PATTERN.exec(orderNumber)?.[1] ?? null;
