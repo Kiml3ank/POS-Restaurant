@@ -59,7 +59,8 @@ export function CartPanel({
   return (
     <aside
       className={
-        // จอแคบ: กล่องเตี้ย ๆ ปิดท้ายคอลัมน์ · จอกว้าง (xl): แผงปักขวา 1/3 ของจอ
+        // จอแคบ: กล่องเตี้ย ๆ ปิดท้ายคอลัมน์ · lg (≥1024 · iPad แนวนอน): แผงปักขวา 340px
+        // (2026-11-10 · เดิมเริ่มที่ xl iPad 1180 ได้แถบล่างที่ต้องกดกางทุกครั้ง) · xl: 1/3 ของจอ
         //
         // เดิมตรึงไว้ที่ 412px ซึ่งพอดีที่ 1280px (32%) แต่บนจอ 1920px เหลือแค่ 21%
         // แล้วชื่อเมนูยาว ๆ ในตะกร้าตัดบรรทัดทั้งที่ฝั่งเมนูมีที่ว่างเหลือเฟือ
@@ -68,11 +69,11 @@ export function CartPanel({
         // (1280/3 = 426px ผ่านพอดี) · ไม่มี max แล้วบนจอ 4K ตะกร้าจะกว้าง 1280px
         // ซึ่งกว้างกว่าที่ตะกร้ามีอะไรให้แสดงมาก
         "flex flex-none flex-col border-t border-[var(--color-line)] bg-[var(--color-neutral-100)] " +
-        "xl:w-1/3 xl:max-w-[560px] xl:min-w-[412px] xl:border-t-0 xl:border-l"
+        "lg:w-[340px] lg:border-t-0 lg:border-l xl:w-1/3 xl:max-w-[560px] xl:min-w-[412px]"
       }
     >
       {/* หัวแบบจอกว้าง — ไม่มีปุ่ม เพราะแผงกางอยู่ตลอดเวลาอยู่แล้ว */}
-      <div className="hidden flex-none items-center justify-between gap-3 border-b border-[var(--color-line)] px-6 py-4 xl:flex">
+      <div className="hidden flex-none items-center justify-between gap-3 border-b border-[var(--color-line)] px-6 py-4 lg:flex">
         <div className="flex flex-col gap-0.5">
           <span className="display text-[20px]">{t("pos.cart.title")}</span>
           <span className="kicker">{t("pos.cart.notSent")}</span>
@@ -85,7 +86,7 @@ export function CartPanel({
         type="button"
         onClick={() => setOpen((current) => !current)}
         aria-expanded={open}
-        className="flex min-h-[62px] w-full flex-none items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--color-accent-100)] xl:hidden"
+        className="flex min-h-[62px] w-full flex-none items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--color-accent-100)] lg:hidden"
       >
         <span className="flex min-w-0 flex-col">
           <span className="kicker">
@@ -112,7 +113,7 @@ export function CartPanel({
       <div
         className={`min-h-0 flex-col ${
           open ? "flex max-h-[60dvh]" : "hidden"
-        } xl:flex xl:max-h-none xl:flex-1`}
+        } lg:flex lg:max-h-none lg:flex-1`}
       >
         {children}
       </div>

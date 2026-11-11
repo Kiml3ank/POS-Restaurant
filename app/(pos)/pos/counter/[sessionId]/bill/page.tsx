@@ -3,6 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { canAccessScreen } from "@/lib/rbac";
 import { salePointDisplayName } from "@/lib/sale-point";
 import { getSessionBill } from "@/lib/server/billing";
+import { demoPayPanel, paidPaymentIdForQr } from "@/lib/server/demo-bank";
+import { appOrigin } from "@/lib/server/request-origin";
 import { getT } from "@/lib/server/locale";
 import { getPayment } from "@/lib/server/payment";
 import { getCurrentStaff } from "@/lib/server/staff-session";
@@ -25,7 +27,7 @@ export default async function PosCounterBillPage({
   searchParams,
 }: {
   params: Promise<{ sessionId: string }>;
-  searchParams: Promise<{ paid?: string }>;
+  searchParams: Promise<{ paid?: string; qr?: string; qrError?: string }>;
 }) {
   const { t } = await getT();
   const staff = await getCurrentStaff("pos");
@@ -35,7 +37,9 @@ export default async function PosCounterBillPage({
   }
 
   const { sessionId } = await params;
-  const { paid } = await searchParams;
+  const { paid: paidParam, qr, qrError } = await searchParams;
+  // ลูกค้าจ่ายผ่านธนาคารสาธิตแล้ว → ไปหน้าสรุปเอง (2026-11-07)
+  const paid = paidParam ?? (await paidPaymentIdForQr(staff.branchId, qr));
 
   if (paid) {
     const receipt = await getPayment(staff.branchId, paid);
@@ -62,6 +66,7 @@ export default async function PosCounterBillPage({
       base={`/pos/counter/${sessionId}`}
       heading={`${t("pos.tab.checkout")} · ${salePointDisplayName(detail.table, detail.session, t)}`}
       sessionId={detail.session.id}
+      demoPay={await demoPayPanel(staff.branchId, detail.session.id, detail.bill.grandTotal, { qr, qrError, origin: await appOrigin() })}
     />
   );
 }

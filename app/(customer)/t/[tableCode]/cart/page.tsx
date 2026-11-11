@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { LiveRefresh } from "@/components/live-refresh";
 import { PromoLineNote } from "@/components/promo-line-note";
+import { menuPricesAreFinal } from "@/lib/bill";
 import { formatMoney } from "@/lib/money";
 import { getCart, getPlacedOrders } from "@/lib/server/cart";
 import { getT } from "@/lib/server/locale";
@@ -66,7 +67,7 @@ export default async function CartPage({
     <>
       <CustomerHeader
         tableName={context.table.name}
-        branchName={context.branch.name}
+        branch={context.branch}
         currency={currency}
         backHref={`/t/${tableCode}`}
       />
@@ -168,7 +169,10 @@ export default async function CartPage({
             <span className="text-neutral-600">{t("customer.cart.subtotal")}</span>
             <span className="text-lg font-semibold">{formatMoney(cart?.subtotal ?? 0, currency)}</span>
           </div>
-          <p className="pb-2 text-xs text-neutral-500">{t("common.taxHint")}</p>
+          {/* ร้านที่ราคาเมนู = ราคาจ่ายจริง ไม่ต้องเตือน (menuPricesAreFinal) */}
+          {menuPricesAreFinal(context.branch) ? null : (
+            <p className="pb-2 text-xs text-neutral-500">{t("common.taxHint")}</p>
+          )}
 
           <PlaceOrderForm
             tableCode={tableCode}

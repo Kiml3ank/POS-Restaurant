@@ -68,7 +68,7 @@ export default async function KdsLoginPage({
         ) : null}
       </div>
 
-      <div className="flex items-center justify-center bg-[var(--color-neutral-100)] p-5 sm:p-10 xl:p-14">
+      <div className="login-pane flex items-center justify-center bg-[var(--color-neutral-100)] p-5 sm:p-10 xl:p-14">
         <div className="w-full max-w-[440px]">
           <StaffLoginPanel
             screen="kds"

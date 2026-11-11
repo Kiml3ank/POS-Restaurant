@@ -4,12 +4,13 @@ import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { formError, type FormState } from "@/lib/form-state";
-import { canAccessScreen } from "@/lib/rbac";
+import { canAccessScreen, posHomePath } from "@/lib/rbac";
 import { parseMoneyInput } from "@/lib/money";
 import { salePointBasePath, showsInTableMap } from "@/lib/sale-point";
 import type { SalePointKind } from "@/lib/generated/prisma/enums";
 import { addToCart, placeOrder, setCartLineQuantity } from "@/lib/server/cart";
-import { serveOrderItem } from "@/lib/server/kds";
+import { createDemoPayRequest } from "@/lib/server/demo-bank";
+import { serveOrderItem, serveOrderReadyItems } from "@/lib/server/kds";
 import { takePayment } from "@/lib/server/payment";
 import {
   cancelOrderItemByStaff,
@@ -115,7 +116,8 @@ export async function loginAction(_prevState: FormState, formData: FormData): Pr
     return { status: "error", messageKey: "error.no_access_pos" };
   }
 
-  redirect("/pos");
+  // พนักงานเสิร์ฟไปจอ "พร้อมเสิร์ฟ" · ตำแหน่งอื่นไปผังโต๊ะ (ตัดสินที่ lib/rbac.ts)
+  redirect(posHomePath(result.staff.role));
 }
 
 export async function logoutAction(): Promise<void> {
@@ -201,6 +203,25 @@ export async function posServeItemAction(
   return { status: "success", messageKey: "msg.served" };
 }
 
+/** จอพนักงานเสิร์ฟ: ยกของที่พร้อมทั้งออร์เดอร์ไปโต๊ะแล้ว — สิทธิ์ตรวจใน serveOrderReadyItems() */
+export async function serveOrderAction(_prevState: FormState, formData: FormData): Promise<FormState> {
+  const staff = await requirePosStaff();
+
+  if (!staff) {
+    return NOT_SIGNED_IN;
+  }
+
+  const result = await serveOrderReadyItems(staff, String(formData.get("orderId") ?? ""));
+
+  if (!result.ok) {
+    return formError(result);
+  }
+
+  refresh();
+
+  return { status: "success", messageKey: "msg.served" };
+}
+
 /**
  * รับเงินและปิดบิลของโต๊ะ (บทที่ 11 — โหมดสาธิต)
  *
@@ -213,6 +234,30 @@ export async function posServeItemAction(
  * — ต้อง redirect ไม่ใช่ refresh() เพราะพอปิดบิลแล้วรอบโต๊ะถูกปิดไปด้วย
  * หน้าคิดเงินเดิมจะไม่มีอะไรให้แสดงอีกเลย
  */
+/**
+ * สร้าง QR ของธนาคารสาธิต (2026-11-07) — ปุ่ม "Tạo mã QR" ในแผงรับเงิน (ปุ่มใช้ `formAction` ในฟอร์มรับเงิน)
+ *
+ * สำเร็จ → กลับหน้าคิดเงินพร้อม `?qr=<token>` (หน้านั้นวาด QR และรอ event `payment.completed`)
+ * ล้ม → `?qrError=<คีย์>` (หน้านั้นรับเฉพาะคีย์ในรายการ `DEMO_PAY_ERROR_KEYS` ห้ามแสดงค่าดิบจาก URL)
+ * · ยอดเงิน **ไม่รับจากฟอร์ม** — createDemoPayRequest() คิดจากบิลจริงฝั่ง server
+ */
+export async function createDemoPayAction(formData: FormData): Promise<void> {
+  const staff = await requirePosStaff();
+
+  if (!staff) {
+    redirect("/pos/login");
+  }
+
+  const tableId = String(formData.get("tableId") ?? "");
+  const sessionId = sessionIdOf(formData);
+  const target = await resolveOpenTarget(staff.branchId, tableId, sessionId);
+  const base = target ? salePointBase(target) : `/pos/table/${tableId}`;
+
+  const result = await createDemoPayRequest(staff, { tableId, sessionId: sessionId ?? null });
+
+  redirect(result.ok ? `${base}/bill?qr=${encodeURIComponent(result.token)}` : `${base}/bill?qrError=${result.errorKey}`);
+}
+
 export async function takePaymentAction(
   _prevState: FormState,
   formData: FormData,

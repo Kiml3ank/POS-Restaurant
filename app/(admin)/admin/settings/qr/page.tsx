@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { branchDisplayName } from "@/lib/branch-name";
 import { canAccessScreen, canEditSettings } from "@/lib/rbac";
 import { getT } from "@/lib/server/locale";
+import { appOrigin } from "@/lib/server/request-origin";
 import { buildQrCards } from "@/lib/server/table-qr";
 import { getCurrentStaff } from "@/lib/server/staff-session";
 
@@ -25,7 +26,7 @@ export default async function TableQrSheetPage({
 }: {
   searchParams: Promise<{ table?: string }>;
 }) {
-  const { t } = await getT();
+  const { t, locale } = await getT();
   const staff = await getCurrentStaff("admin");
 
   if (!staff || !canAccessScreen(staff.role, "admin")) {
@@ -36,7 +37,7 @@ export default async function TableQrSheetPage({
     redirect("/admin/menu");
   }
 
-  const origin = process.env.APP_ORIGIN || (await requestOrigin());
+  const origin = await appOrigin();
   const { table } = await searchParams;
   const cards = await buildQrCards(staff.branchId, origin, table ?? null);
 
@@ -64,7 +65,7 @@ export default async function TableQrSheetPage({
               key={card.id}
               className="qr-card flex flex-col items-center gap-3 border border-[var(--color-line)] bg-white p-6 text-center text-black"
             >
-              <span className="kicker">{staff.branch.name}</span>
+              <span className="kicker">{branchDisplayName(staff.branch, locale)}</span>
               <span className="display text-[34px] leading-none">{card.name}</span>
               {/* SVG สร้างเองบน server จากรหัสของเรา (qrcode) — ไม่มีข้อความจากผู้ใช้อยู่ข้างใน */}
               <div
@@ -81,11 +82,4 @@ export default async function TableQrSheetPage({
       )}
     </main>
   );
-}
-
-async function requestOrigin(): Promise<string> {
-  const store = await headers();
-  const host = store.get("x-forwarded-host") ?? store.get("host") ?? "localhost:3000";
-  const proto = store.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  return `${proto}://${host}`;
 }

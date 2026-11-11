@@ -3,6 +3,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 
 import type { Currency, SalePointKind } from "@/lib/generated/prisma/enums";
+import { branchEnglishName } from "@/lib/branch-name";
 import { CURRENCIES } from "@/lib/money";
 import { canEditChainInfo, canEditSettings, canEditTaxSettings } from "@/lib/rbac";
 import { clientIp } from "@/lib/server/client-ip";
@@ -273,6 +274,42 @@ export async function updateTaxSettings(
   };
 }
 
+/**
+ * เขียนชื่ออังกฤษลง `Branch.translations` โดย **ไม่ลบคีย์อื่น** ที่อาจมีอยู่ (ภาษาอื่น/ช่องอื่นในอนาคต)
+ * · ค่าว่าง = ลบ `en.name` ออก (จอกลับไปใช้ชื่อหลัก) · Json ที่อ่านมาห้ามเชื่อรูปร่าง
+ */
+function withEnglishName(translations: unknown, name: string): Record<string, Record<string, string>> {
+  const base: Record<string, Record<string, string>> = {};
+
+  if (typeof translations === "object" && translations !== null && !Array.isArray(translations)) {
+    for (const [key, entry] of Object.entries(translations as Record<string, unknown>)) {
+      if (typeof entry === "object" && entry !== null && !Array.isArray(entry)) {
+        base[key] = Object.fromEntries(
+          Object.entries(entry as Record<string, unknown>).filter(
+            (pair): pair is [string, string] => typeof pair[1] === "string",
+          ),
+        );
+      }
+    }
+  }
+
+  const en = { ...base.en };
+
+  if (name) {
+    en.name = name;
+  } else {
+    delete en.name;
+  }
+
+  if (Object.keys(en).length > 0) {
+    base.en = en;
+  } else {
+    delete base.en;
+  }
+
+  return base;
+}
+
 /** ข้อมูลร้านที่ขึ้นบนใบเสร็จ — ชื่อกิจการ · เลขผู้เสียภาษี · ที่อยู่ · เบอร์ · ท้ายใบ */
 export async function updateBusinessInfo(
   actor: CurrentStaff,
@@ -280,6 +317,8 @@ export async function updateBusinessInfo(
     tenantName: string;
     taxId: string;
     branchName: string;
+    /** ชื่อร้านภาษาอังกฤษ (ขึ้นจอเมื่อเลือก EN) · ว่าง = ลบ (ใช้ชื่อหลัก) · ไม่ส่ง = คงค่าเดิม */
+    branchNameEn?: string;
     addressLine: string;
     phone: string;
     receiptFooter: string;
@@ -329,6 +368,7 @@ export async function updateBusinessInfo(
     tenantName: branch.tenant.name,
     taxId: branch.tenant.taxId,
     branchName: branch.name,
+    branchNameEn: branchEnglishName(branch.translations),
     addressLine: branch.addressLine,
     phone: branch.phone,
     receiptFooter: branch.receiptFooter,
@@ -338,6 +378,10 @@ export async function updateBusinessInfo(
     tenantName,
     taxId: taxId || null,
     branchName,
+    branchNameEn:
+      input.branchNameEn === undefined
+        ? branchEnglishName(branch.translations)
+        : input.branchNameEn.trim().slice(0, 120),
     addressLine: input.addressLine.trim() || null,
     phone: input.phone.trim() || null,
     receiptFooter: input.receiptFooter.trim() || null,
@@ -360,6 +404,7 @@ export async function updateBusinessInfo(
       where: { id: branch.id },
       data: {
         name: after.branchName,
+        translations: withEnglishName(branch.translations, after.branchNameEn),
         addressLine: after.addressLine,
         phone: after.phone,
         receiptFooter: after.receiptFooter,

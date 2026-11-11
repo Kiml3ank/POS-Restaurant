@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { branchDisplayName } from "@/lib/branch-name";
 import { LiveRefresh } from "@/components/live-refresh";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { canAccessScreen, staffRoleKey } from "@/lib/rbac";
@@ -32,7 +33,7 @@ import { kdsLogoutAction } from "./kds/actions";
 export default async function KdsLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const { t } = await getT();
+  const { t, locale } = await getT();
   const staff = await getCurrentStaff("kds");
 
   // หน้าใส่ PIN — ยังไม่มีใครล็อกอิน จึงไม่มีแถบหัวจอและไม่มีสาย SSE
@@ -49,7 +50,7 @@ export default async function KdsLayout({
         <div className="flex flex-none items-center gap-2 border-r border-[var(--color-line)] px-4 lg:gap-3 lg:px-6">
           <span className="size-3.5 flex-none bg-[var(--color-accent)]" />
           <span className="display text-[17px] whitespace-nowrap">{t("kds.brand")}</span>
-          <span className="kicker hidden truncate sm:inline">{staff.branch.name}</span>
+          <span className="kicker hidden truncate sm:inline">{branchDisplayName(staff.branch, locale)}</span>
         </div>
 
         <div className="flex min-w-0 flex-1 items-center justify-end gap-3 px-4 lg:gap-6 lg:px-6">

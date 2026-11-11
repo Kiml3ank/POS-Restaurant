@@ -6,6 +6,7 @@ import { LiveRefresh } from "@/components/live-refresh";
 import { OrderChime } from "@/components/order-chime";
 import { displayOrderNumber } from "@/lib/order-number";
 import { PromoLineNote } from "@/components/promo-line-note";
+import { menuPricesAreFinal } from "@/lib/bill";
 import { formatMoney } from "@/lib/money";
 import { orderItemStatusKey, orderStatusKey } from "@/lib/order-status";
 import { getPlacedOrders } from "@/lib/server/cart";
@@ -89,7 +90,7 @@ export default async function TableOrdersPage({
     <>
       <CustomerHeader
         tableName={context.table.name}
-        branchName={context.branch.name}
+        branch={context.branch}
         currency={currency}
         backHref={`/t/${tableCode}`}
       />
@@ -190,7 +191,9 @@ export default async function TableOrdersPage({
             </ul>
 
             <div className="flex justify-between rounded-xl bg-neutral-100 px-3 py-3">
-              <span className="text-sm text-neutral-600">{t("customer.orders.tableTotal")}</span>
+              <span className="text-sm text-neutral-600">
+                {t(menuPricesAreFinal(context.branch) ? "customer.orders.tableTotalFinal" : "customer.orders.tableTotal")}
+              </span>
               <span className="font-semibold">{formatMoney(runningTotal, currency)}</span>
             </div>
 

@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useT } from "@/components/i18n-provider";
 import type { StaffRole } from "@/lib/generated/prisma/enums";
 import type { MessageKey } from "@/lib/i18n/vi";
-import { canAccessScreen, staffRoleKey, type StaffScreen } from "@/lib/rbac";
+import { canAccessScreen, staffRoleKey, usesWaiterScreen, type StaffScreen } from "@/lib/rbac";
 
 /**
  * แถบโมดูลด้านซ้ายของเครื่องพนักงาน (ตาม design "Cafe POS")
@@ -35,11 +35,57 @@ type Module = {
    * คือประสบการณ์ที่แย่กว่าการไม่มีปุ่มให้กดตั้งแต่แรก
    */
   screen?: StaffScreen;
+  /** แสดงให้พนักงานเสิร์ฟด้วย (`usesWaiterScreen`) — พนักงานเสิร์ฟเห็นเฉพาะโมดูลที่ติดธงนี้ (2026-11-07) */
+  forWaiter?: boolean;
+  /** ป้ายสั้นใต้ไอคอน — แถบแคบ (lg–xl · แท็บเล็ตแนวนอน) และแถบล่างจอแคบ ไม่มีที่ให้ป้ายเต็ม */
+  short: MessageKey;
+  icon: ModuleIconName;
 };
+
+/**
+ * ไอคอนโมดูล — วาดเองเป็น SVG เส้น 1.75 ชุดเดียวกัน (2026-11-10 · แถบแคบของแท็บเล็ต)
+ * ระบบยังไม่มี icon set และไม่ควรเพิ่ม dependency ทั้งตัวเพื่อห้าไอคอน · ห้ามใช้อีโมจิ/ตัวอักษรแทนไอคอน
+ * สีตาม `currentColor` (ขาวตอนเลือกอยู่ · ถ่านตอนปกติ)
+ */
+type ModuleIconName = "tables" | "serve" | "kds" | "menu" | "reports";
+
+const ICON_PATHS: Record<ModuleIconName, string[]> = {
+  // โต๊ะมองจากบน + เก้าอี้สี่ด้าน
+  tables: ["M7 7h10v10H7z", "M9.5 3.5h5", "M9.5 20.5h5", "M3.5 9.5v5", "M20.5 9.5v5"],
+  // ฝาครอบจาน (cloche) บนถาด
+  serve: ["M4.5 16.5a7.5 7.5 0 0 1 15 0", "M12 9V7.5", "M10.5 7.5h3", "M3 16.5h18", "M5 20h14"],
+  // จอครัว: หน้าจอ + ขา + แถวตั๋ว
+  kds: ["M3.5 4.5h17v11h-17z", "M12 15.5v4", "M8 19.5h8", "M7 8.5h6", "M7 11.5h10"],
+  // เล่มเมนู
+  menu: ["M6 3.5h12v17H6z", "M9 8h6", "M9 11.5h6", "M9 15h3.5"],
+  // กราฟแท่ง
+  reports: ["M4 20h16", "M7.5 16.5v-4", "M12 16.5v-9", "M16.5 16.5v-6"],
+};
+
+function ModuleIcon({ name }: { name: ModuleIconName }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      className="size-6 flex-none"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {ICON_PATHS[name].map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </svg>
+  );
+}
 
 const MODULES: Module[] = [
   {
     label: "pos.module.tables",
+    short: "pos.module.tablesShort",
+    icon: "tables",
     href: "/pos",
     /**
      * `/pos/counter` (ซื้อกลับ) นับเป็นโมดูลเดียวกับผังโต๊ะโดยตั้งใจ
@@ -49,21 +95,37 @@ const MODULES: Module[] = [
      */
     isCurrent: (pathname) =>
       pathname === "/pos" || pathname.startsWith("/pos/table") || pathname.startsWith("/pos/counter"),
+    forWaiter: true,
+  },
+  {
+    // จอพนักงานเสิร์ฟ — ของที่ครัวทำเสร็จรอยกไปโต๊ะ (หน้าแรกของพนักงานเสิร์ฟ · `posHomePath()`)
+    label: "pos.module.serve",
+    short: "pos.module.serveShort",
+    icon: "serve",
+    href: "/pos/serve",
+    isCurrent: (pathname) => pathname.startsWith("/pos/serve"),
+    forWaiter: true,
   },
   {
     label: "pos.module.kds",
+    short: "pos.module.kdsShort",
+    icon: "kds",
     href: "/kds",
     isCurrent: (pathname) => pathname.startsWith("/kds"),
     screen: "kds",
   },
   {
     label: "pos.module.menu",
+    short: "pos.module.menuShort",
+    icon: "menu",
     href: "/admin/menu",
     isCurrent: (pathname) => pathname.startsWith("/admin"),
     screen: "admin",
   },
   {
     label: "pos.module.reports",
+    short: "pos.module.reportsShort",
+    icon: "reports",
     href: "/pos/shift",
     isCurrent: (pathname) => pathname.startsWith("/pos/shift"),
     screen: "pos",
@@ -77,6 +139,9 @@ export function PosSidebar({ role }: { role: StaffRole }) {
   const isAllowed = (module: Module) =>
     module.screen ? canAccessScreen(role, module.screen) : true;
 
+  // พนักงานเสิร์ฟ: เฉพาะ "พร้อมเสิร์ฟ" + "ผังโต๊ะ/รับออร์เดอร์" — ไม่มีแถวจาง ๆ ของสิ่งที่ไม่ใช่งานของเขา
+  const modules = usesWaiterScreen(role) ? MODULES.filter((module) => module.forWaiter) : MODULES;
+
   /**
    * บนจอแคบแสดงเฉพาะโมดูลที่ตำแหน่งนี้ "กดได้จริง" เท่านั้น
    *
@@ -84,16 +149,22 @@ export function PosSidebar({ role }: { role: StaffRole }) {
    * มีจำกัดจนต้องเลือกอย่างเดียว — เลือก "ปุ่มที่กดแล้วไปไหนได้" ทิ้งของที่กดไม่ได้
    * เพราะแถบล่างที่เต็มไปด้วยของกดไม่ได้คือแถบที่คนเลิกมองภายในวันเดียว
    */
-  const barModules = MODULES.filter(isAllowed);
+  const barModules = modules.filter(isAllowed);
 
   return (
     <>
       {/* ── จอกว้าง: แถบซ้ายเต็มรูป ─────────────────────────────────────── */}
       <nav
         data-print-hide
-        className="hidden w-[268px] flex-none flex-col gap-1 overflow-auto border-r border-[var(--color-line)] bg-[var(--color-bg)] p-3 lg:flex"
+        aria-label={t("pos.module.aria")}
+        className="hidden w-[92px] flex-none flex-col gap-1 overflow-auto border-r border-[var(--color-line)] bg-[var(--color-bg)] p-2 lg:flex xl:w-[268px] xl:p-3"
       >
-        {MODULES.map((module) => {
+        {/*
+          lg–xl (1024–1279 · iPad แนวนอน 1180) = แถบแคบ 92px ไอคอน + ป้ายสั้น — คืนที่ให้ตะกร้าปักขวาได้
+          (ผู้ใช้เลือก 2026-11-10 · เดิมแถบ 268px กินที่จนตะกร้าต้องยุบไปเป็นแถบล่าง) · xl ขึ้นไปหน้าตาเดิม
+          ต้องกว้างเท่ากับโลโก้บนหัวจอใน app/(pos)/layout.tsx
+        */}
+        {modules.map((module) => {
           const current = module.isCurrent?.(pathname) ?? false;
           // ตำแหน่งนี้เข้าไม่ได้ → แสดงจางพร้อมบอกเหตุผล
           const allowed = isAllowed(module);
@@ -104,25 +175,38 @@ export function PosSidebar({ role }: { role: StaffRole }) {
                 <Link
                   href={module.href}
                   aria-current={current ? "page" : undefined}
-                  className={`flex min-h-12 w-full items-center gap-3 rounded-full px-5 transition-colors ${
+                  title={t(module.label)}
+                  className={`flex min-h-[68px] w-full flex-col items-center justify-center gap-1 rounded-[var(--radius-md)] px-1 transition-colors xl:min-h-12 xl:flex-row xl:justify-start xl:gap-3 xl:rounded-full xl:px-5 ${
                     current
                       ? "bg-[var(--color-accent)] text-white"
                       : "hover:bg-[var(--color-accent-100)]"
                   }`}
                 >
-                  <span className="display text-[15px]">{t(module.label)}</span>
+                  <span className="xl:hidden">
+                    <ModuleIcon name={module.icon} />
+                  </span>
+                  <span className="display text-center text-[12px] leading-tight xl:hidden">{t(module.short)}</span>
+                  <span className="display hidden text-[15px] xl:inline">{t(module.label)}</span>
                 </Link>
               ) : (
-                <div className="flex min-h-12 w-full items-center gap-3 px-5 opacity-40">
-                  <span className="display text-[15px]">{t(module.label)}</span>
-                  <span className="kicker ml-auto whitespace-nowrap">{t("pos.module.noAccess")}</span>
+                <div
+                  title={`${t(module.label)} · ${t("pos.module.noAccess")}`}
+                  className="flex min-h-[68px] w-full flex-col items-center justify-center gap-1 px-1 opacity-40 xl:min-h-12 xl:flex-row xl:justify-start xl:gap-3 xl:px-5"
+                >
+                  <span className="xl:hidden">
+                    <ModuleIcon name={module.icon} />
+                  </span>
+                  <span className="display text-center text-[12px] leading-tight xl:hidden">{t(module.short)}</span>
+                  <span className="display hidden text-[15px] xl:inline">{t(module.label)}</span>
+                  <span className="kicker ml-auto hidden whitespace-nowrap xl:inline">{t("pos.module.noAccess")}</span>
                 </div>
               )}
             </div>
           );
         })}
 
-        <div className="mt-auto flex flex-col gap-1 border-t border-[var(--color-line)] p-4">
+        {/* ตำแหน่งงานอยู่บนแถบเต็มเท่านั้น — แถบแคบ 92px ใส่ไม่พอ (ชื่อคนอยู่บนหัวจอแล้ว) */}
+        <div className="mt-auto hidden flex-col gap-1 border-t border-[var(--color-line)] p-4 xl:flex">
           <span className="kicker">{t("pos.module.role")}</span>
           <span className="display text-[14px]">{t(staffRoleKey(role))}</span>
         </div>
@@ -158,13 +242,13 @@ export function PosSidebar({ role }: { role: StaffRole }) {
               href={module.href}
               aria-current={current ? "page" : undefined}
               // min-h 56px = เป้าสัมผัสที่กดได้ด้วยนิ้วโป้งโดยไม่ต้องเล็ง
-              className={`flex min-h-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-2 transition-colors ${
+              title={t(module.label)}
+              className={`flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 rounded-[var(--radius-md)] px-2 transition-colors ${
                 current ? "is-active" : "hover:bg-[var(--color-neutral-200)]"
               }`}
             >
-              <span className="display text-center text-[13px] leading-tight">
-                {t(module.label)}
-              </span>
+              <ModuleIcon name={module.icon} />
+              <span className="display text-center text-[12px] leading-tight">{t(module.short)}</span>
             </Link>
           );
         })}

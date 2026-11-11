@@ -103,6 +103,22 @@ export function canServeOrderItem(role: StaffRole): boolean {
 }
 
 /**
+ * ตำแหน่งที่ใช้ "จอพนักงานเสิร์ฟ" เป็นหน้าแรกของ POS (feedback ผู้ใช้ 2026-11-07)
+ *
+ * พนักงานเสิร์ฟไม่ได้ทำงานแบบผู้จัดการ — งานหลักคือรอของพร้อมแล้วยกไปโต๊ะ · ล็อกอินแล้วไป `/pos/serve`
+ * และแถบโมดูลเหลือแค่ "พร้อมเสิร์ฟ" + "ผังโต๊ะ/รับออร์เดอร์" (ไม่มีครัว/เมนู/รายงานให้เห็นจาง ๆ)
+ * · ตำแหน่งอื่นยังเข้า `/pos/serve` ได้ (เห็นในแถบ) แต่หน้าแรกยังเป็นผังโต๊ะ
+ */
+export function usesWaiterScreen(role: StaffRole): boolean {
+  return role === "SERVER";
+}
+
+/** หน้าแรกของ POS หลังล็อกอิน */
+export function posHomePath(role: StaffRole): string {
+  return usesWaiterScreen(role) ? "/pos/serve" : "/pos";
+}
+
+/**
  * รับเงินปิดบิลได้ไหม — บทที่ 11
  *
  * ชุดเดียวกับ canCancelOrderItem() ด้วยเหตุผลเดียวกัน: **แตะเงิน**
@@ -388,18 +404,16 @@ export function canActInBranch(role: StaffRole, homeBranchId: string, branchId: 
 }
 
 /**
- * ตั้งเครื่องให้สาขาได้ไหม (ก้อนเชน · spec §5.2)
+ * ตั้งเครื่องให้สาขาได้ไหม (ก้อนเชน · เปลี่ยนกติกา 2026-11-07)
  *
- * แคบกว่า `canActInBranch()` โดยตั้งใจ — แคชเชียร์ทำงานที่สาขาตัวเองได้ แต่ **ต้องไม่
- * เปลี่ยนโน้ตบุ๊กที่บ้านให้เป็นเครื่องของร้านเองได้** คนที่ตัดสินว่าเครื่องไหนเป็นของร้าน
- * คือคนที่รับผิดชอบสาขา
+ * เดิมต้องเป็นเจ้าของหรือผู้จัดการ — ผู้ใช้ตัดสินให้ **พนักงาน active ทุกตำแหน่ง** ตั้งได้ด้วย
+ * PIN ของตัวเอง (ยอมเสีย: ผู้จัดการไม่ได้อนุมัติเครื่องอีกต่อไป) · ยังผูกได้เฉพาะสาขาที่ตัวเอง
+ * ทำงานได้ (เจ้าของ = ทุกสาขาในเชน · ตำแหน่งอื่น = สาขาบ้าน) — ตอนนี้ `verifyDeviceSetup()`
+ * ส่งสาขาบ้านมาเสมอ แต่ด่านนี้คงไว้ เผื่อวันหน้ามีทางเลือกสาขาอีก
+ * · ครัวผูกเครื่องได้ แต่เข้าได้เฉพาะจอที่ `canAccessScreen()` อนุญาต
  */
 export function canBindDevice(role: StaffRole, homeBranchId: string, branchId: string): boolean {
-  if (role === "OWNER") {
-    return true;
-  }
-
-  return role === "MANAGER" && homeBranchId === branchId;
+  return canActInBranch(role, homeBranchId, branchId);
 }
 
 /**

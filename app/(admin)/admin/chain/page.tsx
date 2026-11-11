@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { branchDisplayName } from "@/lib/branch-name";
 import { formatMoney } from "@/lib/money";
 import { canAccessScreen, canManageChain } from "@/lib/rbac";
 import { getChainOverview } from "@/lib/server/chain";
@@ -21,7 +22,7 @@ import { SwitchBranchForm } from "./_components/chain-forms";
  * ตำแหน่งที่ไม่ใช่เจ้าของเชนถูกพากลับ `/admin` ไม่ใช่ขึ้นว่า "ไม่มีสิทธิ์" (ท่าเดียวกับหน้าสรุปวันนี้)
  */
 export default async function ChainPage() {
-  const { t, tc } = await getT();
+  const { t, tc, locale } = await getT();
   const staff = await getCurrentStaff("admin");
 
   if (!staff || !canAccessScreen(staff.role, "admin")) {
@@ -90,7 +91,7 @@ export default async function ChainPage() {
               <li key={branch.id} className="panel flex flex-col gap-4 p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <span className="flex min-w-0 flex-col gap-1">
-                    <span className="display text-[17px]">{branch.name}</span>
+                    <span className="display text-[17px]">{branchDisplayName(branch, locale)}</span>
                     <span className="kicker">
                       {branch.code} · {branch.currency} · {branch.timezone}
                     </span>

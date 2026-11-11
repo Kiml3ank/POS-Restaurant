@@ -4,7 +4,7 @@ import { intlLocale, type Locale } from "@/lib/i18n/locales";
 import { formatMoney, formatMoneyDelta } from "@/lib/money";
 import { paymentMethodKey } from "@/lib/payment-method";
 import { receiptKindTitleKey } from "@/lib/receipt";
-import { dailyOrderNumber } from "@/lib/order-number";
+import { displayBillNumber } from "@/lib/order-number";
 import { salePointDisplayName, salePointFieldLabel, showsInTableMap } from "@/lib/sale-point";
 import { getT } from "@/lib/server/locale";
 import type { ReceiptDetail } from "@/lib/server/receipt";
@@ -31,7 +31,14 @@ import type { ReceiptDetail } from "@/lib/server/receipt";
  *
  * ⚠ รูปแบบเอกสารนี้ไม่ใช่คำแนะนำทางกฎหมาย ต้องให้ผู้สอบบัญชี/สรรพากรตรวจก่อนใช้จริง
  */
-export async function ReceiptDocument({ detail }: { detail: ReceiptDetail }) {
+export async function ReceiptDocument({
+  detail,
+  statusQrSvg = null,
+}: {
+  detail: ReceiptDetail;
+  /** QR หน้าสถานะบิล (2026-11-08 · `receiptQrSvg()`) — สแกนแล้วเห็น "Đã thanh toán" จากฐาน · null = ไม่พิมพ์ QR */
+  statusQrSvg?: string | null;
+}) {
   const { t, locale } = await getT();
   const { receipt, payment, lines, promotionTotal } = detail;
   const currency = payment.currency;
@@ -86,7 +93,14 @@ export async function ReceiptDocument({ detail }: { detail: ReceiptDetail }) {
 
       {/* ── ข้อมูลใบ ─────────────────────────────────────────────────── */}
       <dl className="flex flex-col gap-1 text-[11px]">
-        <Line label={t("receipt.number")} value={receipt.number} strong />
+        {/* บรรทัดแรกเป็นเลขบิล (HQ-261110-07) ตัวเดียวกับที่ขึ้นทุกจอ (ผู้ใช้สั่ง 2026-11-10)
+            เลขที่ใบเสร็จ (HQ-00000463 · เดินต่อเนื่องไม่รีเซ็ต) ยังพิมพ์อยู่ด้านล่าง
+            เพราะหลังร้านค้นใบเสร็จด้วยเลขนี้ */}
+        <Line
+          label={t("receipt.billNumber")}
+          value={displayBillNumber(payment.branch.code, orderNumbers)}
+          strong
+        />
         <Line
           label={t("receipt.date")}
           value={formatDateTime(payment.paidAt, payment.branch.timezone, locale)}
@@ -106,10 +120,7 @@ export async function ReceiptDocument({ detail }: { detail: ReceiptDetail }) {
         />
         {/* บรรทัด "จำนวนลูกค้า" ตัดออก (ผู้ใช้สั่ง 2026-09-26 · ไม่ถามจำนวนลูกค้าแล้ว ค่าในฐานเป็น 1 เสมอ) */}
         {payment.paidByStaff ? <Line label={t("receipt.staff")} value={payment.paidByStaff.name} /> : null}
-        <Line
-          label={t("receipt.orderRef")}
-          value={orderNumbers.map((number) => `#${dailyOrderNumber(number)}`).join(" ")}
-        />
+        <Line label={t("receipt.receiptNumber")} value={receipt.number} />
       </dl>
 
       <div className="my-3 border-t border-dashed border-[var(--color-line)]" />
@@ -243,6 +254,17 @@ export async function ReceiptDocument({ detail }: { detail: ReceiptDetail }) {
       </dl>
 
       <div className="my-3 border-t border-dashed border-[var(--color-line)]" />
+
+      {/* ── QR ตรวจสถานะการจ่าย (ผู้ใช้ขอ 2026-11-08: ทุกใบที่พิมพ์ต้องมี QR ที่เช็คได้ว่าจ่ายแล้ว) ── */}
+      {statusQrSvg ? (
+        <>
+          <div className="flex flex-col items-center gap-1 text-center">
+            <span className="text-[11px]">{t("receipt.scanStatus")}</span>
+            <div className="size-[36mm] bg-white [&>svg]:size-full" dangerouslySetInnerHTML={{ __html: statusQrSvg }} />
+          </div>
+          <div className="my-3 border-t border-dashed border-[var(--color-line)]" />
+        </>
+      ) : null}
 
       <footer className="flex flex-col items-center gap-1 text-center text-[11px]">
         {/*

@@ -31,7 +31,7 @@ export async function DemoLoginHint({ accounts }: { accounts: DemoAccount[] }) {
       </div>
       <div className="kicker flex flex-wrap justify-between gap-3">
         <span>{t("login.devDevice")}</span>
-        <span>sen-vang · HQ · Q7</span>
+        <span>sen-vang</span>
       </div>
     </>
   );

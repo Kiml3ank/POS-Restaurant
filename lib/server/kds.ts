@@ -318,6 +318,42 @@ export async function serveOrderItem(
 }
 
 /**
+ * พนักงานเสิร์ฟยก "ของที่พร้อมทั้งหมดของออร์เดอร์นี้" ไปโต๊ะแล้ว (จอ `/pos/serve` · 2026-11-07)
+ *
+ * แตะเฉพาะรายการที่ READY **ณ ตอนกด** — ของที่ครัวยังทำอยู่ไม่ถูกปิดไปด้วย (จะขึ้นการ์ดใหม่เมื่อพร้อม)
+ * · สิทธิ์เดียวกับเสิร์ฟทีละรายการ (`canServeOrderItem`) · กดซ้ำ/สองเครื่องพร้อมกัน = changed 0 ไม่ error
+ */
+export async function serveOrderReadyItems(staff: CurrentStaff, orderId: string): Promise<KitchenResult> {
+  if (!canServeOrderItem(staff.role)) {
+    return { ok: false, errorKey: "error.cannot_serve_item" as const };
+  }
+
+  const order = await prisma.order.findFirst({
+    where: { id: orderId, branchId: staff.branchId },
+    select: { id: true, salePointId: true, items: { where: { status: "READY" }, select: { id: true } } },
+  });
+
+  if (!order) {
+    return { ok: false, errorKey: "error.item_not_found" as const };
+  }
+
+  if (order.items.length === 0) {
+    return { ok: true, changed: 0 };
+  }
+
+  const changed = await applyItemStatus(
+    order.id,
+    order.items.map((item) => item.id),
+    "READY",
+    { READY: "SERVED" },
+  );
+
+  await publishItemStatusChanged(staff.branchId, order.salePointId);
+
+  return { ok: true, changed };
+}
+
+/**
  * แกนกลางของการเปลี่ยนสถานะรายการ — ที่เดียวที่เขียน OrderItem.status ในบทนี้
  *
  * สามอย่างที่ต้องเกิดพร้อมกันหรือไม่เกิดเลย จึงอยู่ใน `$transaction` เดียว:

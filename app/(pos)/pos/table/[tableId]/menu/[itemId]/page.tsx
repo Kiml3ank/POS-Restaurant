@@ -87,7 +87,9 @@ export default async function PosMenuItemPage({
           </span>
         </div>
 
-        <div className="flex flex-col gap-6 p-4 lg:p-6">
+        {/* ตัวการ์ด (.modal) ถูกจำกัดสูงเท่าจอ + overflow hidden → เนื้อในต้องเลื่อนเอง
+            (2026-11-10 · iPad: ตัวเลือกยาวกว่าจอ ปุ่มใส่ตะกร้าตกขอบ เลื่อนไม่ได้) · ชื่อจานบนหัวการ์ดอยู่กับที่ */}
+        <div className="flex min-h-0 flex-col gap-6 overflow-y-auto overscroll-contain p-4 lg:p-6">
           <ItemOptionsForm
             action={posAddToCartAction}
             hiddenFields={{ tableId, menuItemId: item.id }}

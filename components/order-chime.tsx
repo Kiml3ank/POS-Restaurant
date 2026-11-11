@@ -16,7 +16,11 @@ import { useT } from "@/components/i18n-provider";
  *
  * ── นโยบาย autoplay ของเบราว์เซอร์ ─────────────────────────────────────────
  * เบราว์เซอร์ไม่ยอมให้เล่นเสียงจนกว่าผู้ใช้จะแตะหน้าเว็บสักครั้ง → ปลดล็อก AudioContext
- * ตอน pointerdown/keydown แรก (พนักงานแตะจออยู่แล้วตลอดกะ · ลูกค้าแตะ "ส่ง" มาก่อนถึงหน้านี้)
+ * ตอนแตะ/กดแป้นครั้งแรก (พนักงานแตะจออยู่แล้วตลอดกะ · ลูกค้าแตะ "ส่ง" มาก่อนถึงหน้านี้)
+ * · ⚠ **`pointerdown` จากนิ้วไม่นับเป็นการแตะ** (สเปก HTML: นับเฉพาะ pointerdown ของเมาส์ ·
+ *   จอสัมผัสนับที่ pointerup/touchend/click) — เดิมฟังแค่ pointerdown → มือถือไม่เคยปลดล็อก
+ *   เสียงเงียบทั้งกะ แต่บน PC ที่ใช้เมาส์ดังปกติ (เจอ 2026-11-08 · จอพนักงานเสิร์ฟบนมือถือ)
+ * · ปลดล็อกแล้วเล่นเสียงเงียบหนึ่งครั้งในจังหวะแตะ — iOS บางรุ่นยอม resume แต่ไม่ออกเสียงจนกว่าจะมีเสียงแรกในจังหวะแตะ
  * AudioContext เป็นตัวเดียวทั้งแท็บ (ระดับโมดูล) จึงรอดข้ามการเปลี่ยนหน้าแบบ client
  *
  * ── ปิดเสียง ─────────────────────────────────────────────────────────────
@@ -45,26 +49,60 @@ function getAudioContext(): AudioContext | null {
   return audioContext;
 }
 
+/** event ที่เบราว์เซอร์นับเป็น "ผู้ใช้แตะ" ทั้งเมาส์และนิ้ว (pointerdown ไว้สำหรับเมาส์) */
+const UNLOCK_EVENTS = ["pointerdown", "pointerup", "touchend", "click", "keydown"] as const;
+
 function unlockAudio() {
   const ctx = getAudioContext();
 
-  if (ctx && ctx.state === "suspended") {
-    void ctx.resume();
+  if (!ctx || ctx.state === "running") {
+    return;
   }
+
+  void ctx.resume().catch(() => {});
+
+  // เสียงเงียบสั้น ๆ ในจังหวะแตะ — ปลดล็อก iOS ให้เด็ดขาด
+  const oscillator = ctx.createOscillator();
+  const gain = ctx.createGain();
+  gain.gain.value = 0;
+  oscillator.connect(gain).connect(ctx.destination);
+  oscillator.start();
+  oscillator.stop(ctx.currentTime + 0.01);
 }
 
-/** เสียง "ติ๊ง-ต่อง" สองโน้ตสั้น ๆ — ไม่ถึงครึ่งวินาที ได้ยินในครัวที่เสียงดังแต่ไม่ตกใจ */
-function playChime() {
+type ChimeTone = "order" | "ready";
+
+/**
+ * order = "ติ๊ง-ต่อง" สองโน้ต (ออร์เดอร์ใหม่ · ครัวรับ) · ready = สามโน้ตไล่ขึ้น + สั่น (อาหารพร้อมเสิร์ฟ · จอพนักงานเสิร์ฟ)
+ * เสียงต่างกันเพื่อให้คนที่ถือเครื่องเดียวกันแยกออกว่า "มีของเข้า" หรือ "มีของต้องยก"
+ */
+function playChime(tone: ChimeTone) {
+  // สั่นก่อนตรวจเสียง — เครื่องที่เสียงยังไม่ปลดล็อก (หรือ iPhone ปิดเสียงด้วยสวิตช์) อย่างน้อยยังสั่น (Android)
+  if (tone === "ready" && typeof navigator.vibrate === "function") {
+    try {
+      navigator.vibrate([250, 120, 250]);
+    } catch {
+      // ยังไม่เคยแตะ = เบราว์เซอร์ไม่ให้สั่น — ไม่ใช่เรื่องร้ายแรง
+    }
+  }
+
   const ctx = getAudioContext();
 
   if (!ctx || ctx.state !== "running") {
     return;
   }
 
-  const notes: Array<[frequency: number, offset: number]> = [
-    [880, 0],
-    [1320, 0.16],
-  ];
+  const notes: Array<[frequency: number, offset: number]> =
+    tone === "ready"
+      ? [
+          [988, 0],
+          [1319, 0.15],
+          [1568, 0.3],
+        ]
+      : [
+          [880, 0],
+          [1320, 0.16],
+        ];
 
   for (const [frequency, offset] of notes) {
     const start = ctx.currentTime + offset;
@@ -114,11 +152,14 @@ function subscribeMuted(onChange: () => void) {
 export function OrderChime({
   at,
   showToggle = false,
+  tone = "order",
 }: {
   /** epoch ms ของเหตุการณ์ล่าสุด — null = ยังไม่เคยมี */
   at: number | null;
   /** ปุ่มเปิด/ปิดเสียง (จอพนักงาน) · หน้าลูกค้าไม่มีปุ่ม */
   showToggle?: boolean;
+  /** order = ออร์เดอร์ใหม่/ครัวรับ · ready = อาหารพร้อมเสิร์ฟ (สามโน้ต + สั่น) */
+  tone?: ChimeTone;
 }) {
   const { t } = useT();
   // server render = เปิดเสียงเสมอ (ไม่รู้ localStorage) — ค่าจริงมาหลัง hydrate ไม่มี mismatch
@@ -126,12 +167,14 @@ export function OrderChime({
   const lastSeen = useRef(at);
 
   useEffect(() => {
-    window.addEventListener("pointerdown", unlockAudio);
-    window.addEventListener("keydown", unlockAudio);
+    for (const type of UNLOCK_EVENTS) {
+      window.addEventListener(type, unlockAudio, { passive: true });
+    }
 
     return () => {
-      window.removeEventListener("pointerdown", unlockAudio);
-      window.removeEventListener("keydown", unlockAudio);
+      for (const type of UNLOCK_EVENTS) {
+        window.removeEventListener(type, unlockAudio);
+      }
     };
   }, []);
 
@@ -143,9 +186,9 @@ export function OrderChime({
     lastSeen.current = at;
 
     if (!muted) {
-      playChime();
+      playChime(tone);
     }
-  }, [at, muted]);
+  }, [at, muted, tone]);
 
   if (!showToggle) {
     return null;

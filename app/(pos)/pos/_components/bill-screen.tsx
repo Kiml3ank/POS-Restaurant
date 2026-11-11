@@ -1,8 +1,9 @@
 import Link from "next/link";
 
 import { LiveRefresh } from "@/components/live-refresh";
+import { PreBillDocument } from "@/components/pre-bill-document";
 import { PromoLineNote } from "@/components/promo-line-note";
-import { displayOrderNumber } from "@/lib/order-number";
+import { displayBillNumber, displayOrderNumber } from "@/lib/order-number";
 import { formatBp } from "@/lib/bill";
 import { intlLocale, type Locale } from "@/lib/i18n/locales";
 import { formatMoney, formatMoneyDelta } from "@/lib/money";
@@ -10,13 +11,17 @@ import { orderItemStatusKey } from "@/lib/order-status";
 import { paymentMethodKey } from "@/lib/payment-method";
 import { canSetStaffMeal, canTakePayment } from "@/lib/rbac";
 import { salePointDisplayName, showsInTableMap } from "@/lib/sale-point";
+import { billQrSvg } from "@/lib/server/bill-qr";
 import type { TableBill } from "@/lib/server/billing";
+import type { DemoPayPanel } from "@/lib/server/demo-bank";
 import type { PaymentReceipt } from "@/lib/server/payment";
 import { prisma } from "@/lib/server/db";
 import { getT } from "@/lib/server/locale";
+import { appOrigin } from "@/lib/server/request-origin";
 import type { CurrentStaff } from "@/lib/server/staff-session";
 
 import { PaymentPanel } from "./payment-panel";
+import { PreBillPrintButton } from "./pre-bill-print-button";
 import { StaffMealPanel } from "./staff-meal-panel";
 
 /**
@@ -46,6 +51,7 @@ export async function BillScreen({
   base,
   heading,
   sessionId,
+  demoPay = null,
 }: {
   staff: CurrentStaff;
   detail: TableBill;
@@ -55,6 +61,8 @@ export async function BillScreen({
   heading: string;
   /** บิลใบไหน — จำเป็นเฉพาะจุดขายที่มีหลายบิลเปิดพร้อมกัน (เคาน์เตอร์ซื้อกลับ) */
   sessionId?: string;
+  /** QR ธนาคารสาธิตของบิลนี้ (จาก `?qr=`) — null = ยังไม่ได้สร้าง */
+  demoPay?: DemoPayPanel | null;
 }) {
   const { t, tc } = await getT();
   const { table, session, lines, bill, discountBp, unservedCount, isEmpty } = detail;
@@ -76,7 +84,7 @@ export async function BillScreen({
 
   return (
     <main className="flex min-h-0 flex-1 flex-col">
-      <div className="flex h-[58px] flex-none items-stretch border-b border-[var(--color-line)]">
+      <div data-print-hide className="flex h-[58px] flex-none items-stretch border-b border-[var(--color-line)]">
         <Link
           href={base}
           aria-label={t("common.back")}
@@ -116,10 +124,10 @@ export async function BillScreen({
           บนจอสูง 800px ตารางรายการจะเหลือพื้นที่แค่ประมาณหนึ่งบรรทัดครึ่ง
           แล้วพนักงานต้องเลื่อนในกล่องจิ๋ว ๆ เพื่ออ่านบิลให้ลูกค้าฟัง
         */
-        <div className="flex min-h-0 flex-1 flex-col overflow-auto xl:flex-row xl:overflow-hidden">
+        <div data-print-hide className="flex min-h-0 flex-1 flex-col overflow-auto lg:flex-row lg:overflow-hidden">
           {/* ── ซ้าย: รายการทั้งหมดในรอบโต๊ะนี้ ───────────────────────── */}
-          <section className="flex min-w-0 flex-none flex-col xl:min-h-0 xl:flex-1">
-            <div className="p-4 lg:p-6 xl:min-h-0 xl:flex-1 xl:overflow-auto">
+          <section className="flex min-w-0 flex-none flex-col lg:min-h-0 lg:flex-1">
+            <div className="p-4 lg:min-h-0 lg:flex-1 lg:overflow-auto lg:p-6">
               <table className="table">
                 <thead>
                   <tr>
@@ -237,27 +245,15 @@ export async function BillScreen({
                   />
                 ) : null}
 
-                <div className="rule my-1" />
+                {bill.pricesIncludeVat ? null : <div className="rule my-1" />}
 
                 {/*
                 ข้อความ VAT ต่างกันตามว่าราคารวม VAT แล้วหรือยัง
                 ไม่ใช่แค่ถ้อยคำ — ตัวเลขที่ได้มาจากคนละสูตร (ดู lib/bill.ts)
                 และบรรทัดนี้คือสิ่งที่ต้องตรงกับใบกำกับภาษีในบทที่ 12
               */}
-                {bill.pricesIncludeVat ? (
-                  <>
-                    <Row
-                      label={t("bill.netAmount")}
-                      value={formatMoney(bill.netAmount, currency)}
-                      muted
-                    />
-                    <Row
-                      label={t("bill.vatIncludedRow", { pct: formatBp(bill.vatRateBp) })}
-                      value={formatMoney(bill.vatAmount, currency)}
-                      muted
-                    />
-                  </>
-                ) : (
+                {/* ราคารวม VAT แล้ว = ไม่แสดงบรรทัด VAT (ผู้ใช้ขอ 2026-11-07 · VAT ยัง snapshot ลง Payment ตามเดิม) */}
+                {bill.pricesIncludeVat ? null : (
                   <Row
                     label={t("bill.vat", { pct: formatBp(bill.vatRateBp) })}
                     value={formatMoney(bill.vatAmount, currency)}
@@ -294,9 +290,11 @@ export async function BillScreen({
           {/* ── ขวา: ยอดที่ต้องจ่าย ───────────────────────────────────── */}
           {/* กว้างเท่าตะกร้าในหน้าโต๊ะเสมอ — สองแพเนลนี้อยู่ตำแหน่งเดียวกันบนจอ
               พนักงานสลับไปมาระหว่างสองหน้านี้ตลอดเวลา ความกว้างที่ขยับไปมาทำให้สายตาเสียจังหวะ */}
-          <aside className="flex flex-none flex-col border-t border-[var(--color-line)] bg-[var(--color-neutral-100)] xl:w-1/3 xl:max-w-[560px] xl:min-w-[412px] xl:border-t-0 xl:border-l">
+          <aside className="flex flex-none flex-col border-t border-[var(--color-line)] bg-[var(--color-neutral-100)] lg:w-[340px] lg:border-t-0 lg:border-l xl:w-1/3 xl:max-w-[560px] xl:min-w-[412px]">
             <div className="flex flex-none items-center justify-between gap-3 border-b border-[var(--color-line)] px-6 py-4">
               <span className="display text-[20px]">{t("bill.amountDue")}</span>
+              {/* พิมพ์ใบก่อนจ่ายได้ทุกเมื่อ — QR บนใบชี้หน้าสถานะบิล (จ่ายแล้วหรือยัง · 2026-11-08) */}
+              {session && !isEmpty ? <PreBillPrintButton label={t("bill.printPreBill")} /> : null}
             </div>
 
             {/*
@@ -312,7 +310,7 @@ export async function BillScreen({
               `overflow-auto` ตรงนี้เป็นตาข่ายรองรับ ไม่ใช่พฤติกรรมปกติ:
               เนื้อหาที่เหลือสูงราว 550px ซึ่งพอดีทุกจอตั้งแต่ 700px ขึ้นไป
             */}
-            <div className="flex flex-col gap-3 border-t border-[var(--color-line)] px-6 py-4 xl:min-h-0 xl:flex-1 xl:overflow-auto">
+            <div className="flex flex-col gap-3 border-t border-[var(--color-line)] px-6 py-4 lg:min-h-0 lg:flex-1 lg:overflow-auto">
               {unservedCount > 0 ? (
                 <p role="status" className="alert">
                   {tc("bill.unserved", unservedCount)}
@@ -332,6 +330,7 @@ export async function BillScreen({
                 currency={currency}
                 grandTotal={bill.grandTotal}
                 canTake={canTakePayment(staff.role)}
+                demoPay={demoPay}
               />
               <Link href={base} className="btn btn-ghost btn-block h-10 text-[13px]">
                 {t("bill.backNoPayment")}
@@ -340,6 +339,25 @@ export async function BillScreen({
           </aside>
         </div>
       )}
+
+      {/* ── ใบที่พิมพ์ให้ลูกค้า (2026-11-07) — หน้าตาเดียวกับใบเสร็จ · ขึ้นเฉพาะตอนพิมพ์ ───────────────────
+          QR = หน้าสถานะบิล (2026-11-08 · `lib/server/bill-qr.ts`) ไม่ใช่คำขอ DemoPay — ใบที่พิมพ์ไว้นาน/สั่งเพิ่มหลังพิมพ์
+          ยังสแกนได้ และสแกนหลังจ่ายแล้วขึ้น "Đã thanh toán" · มีทุกครั้งที่บิลมีของ (ไม่ต้องกดสร้าง QR ก่อน) */}
+      {session && !isEmpty ? (
+        <PreBillDocument
+          detail={detail}
+          tenantName={
+            (await prisma.tenant.findUnique({ where: { id: detail.branch.tenantId }, select: { name: true } }))?.name ??
+            detail.branch.name
+          }
+          staffName={staff.name}
+          qrSvg={await billQrSvg(await appOrigin(), {
+            sessionId: session.id,
+            branchId: staff.branchId,
+            staffId: staff.id,
+          })}
+        />
+      ) : null}
     </main>
   );
 }
@@ -400,7 +418,7 @@ export async function PaidSummary({ receipt, base }: { receipt: PaymentReceipt; 
               <span className="display text-[20px]">{t("bill.billHeading", { name: tableName })}</span>
             </div>
             <span className="kicker tabular-nums">
-              {orderNumbers.map((number) => displayOrderNumber(payment.branch.code, number)).join(" · ")}
+              {displayBillNumber(payment.branch.code, orderNumbers)}
             </span>
             <span className="kicker">
               {formatPaidAt(payment.paidAt, payment.branch.timezone, locale)}
@@ -468,18 +486,17 @@ export async function PaidSummary({ receipt, base }: { receipt: PaymentReceipt; 
               />
             ) : null}
 
-            <Row
-              label={t("bill.netAmount")}
-              value={formatMoney(payment.netAmount, currency)}
-              muted
-            />
-            <Row
-              label={t(payment.pricesIncludeVat ? "bill.vatIncludedRow" : "bill.vat", {
-                pct: formatBp(payment.vatRateBp),
-              })}
-              value={formatMoney(payment.vatAmount, currency)}
-              muted
-            />
+            {/* ราคารวม VAT แล้ว = ไม่แสดงบรรทัด VAT บนจอ (ใบกำกับภาษีไทยยังแสดงตามกฎหมายใน receipt-document) */}
+            {payment.pricesIncludeVat ? null : (
+              <>
+                <Row label={t("bill.netAmount")} value={formatMoney(payment.netAmount, currency)} muted />
+                <Row
+                  label={t("bill.vat", { pct: formatBp(payment.vatRateBp) })}
+                  value={formatMoney(payment.vatAmount, currency)}
+                  muted
+                />
+              </>
+            )}
           </div>
 
           <div className="flex flex-col gap-3 border-t border-[var(--color-line)] px-5 py-4 sm:px-6">
@@ -509,7 +526,7 @@ export async function PaidSummary({ receipt, base }: { receipt: PaymentReceipt; 
 
             {payment.method === "QR" ? (
               <p role="status" className="alert">
-                {t("bill.qrDemoNotice")}
+                {t(payment.demoPayRequest ? "bill.demoBankNotice" : "bill.qrDemoNotice")}
               </p>
             ) : null}
           </div>
@@ -622,3 +639,4 @@ function EmptyState({
     </div>
   );
 }
+

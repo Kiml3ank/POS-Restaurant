@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { ReceiptDocument } from "@/components/receipt-document";
+import { receiptQrSvg } from "@/lib/server/bill-qr";
+import { appOrigin } from "@/lib/server/request-origin";
 import { ReceiptPrintButton } from "@/components/receipt-print-button";
 import { canAccessScreen, canReprintReceipt } from "@/lib/rbac";
 import { salePointBasePath, salePointDisplayName, showsInTableMap } from "@/lib/sale-point";
@@ -92,7 +94,10 @@ export default async function PosReceiptPage({
       </div>
 
       <div className="flex-1 p-4 lg:p-8">
-        <ReceiptDocument detail={detail} />
+        <ReceiptDocument
+          detail={detail}
+          statusQrSvg={await receiptQrSvg(await appOrigin(), detail.receipt.id, staff.branchId, staff.id)}
+        />
       </div>
     </main>
   );

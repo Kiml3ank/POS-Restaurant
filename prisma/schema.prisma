@@ -242,6 +242,9 @@ model Branch {
   /// รหัสสาขาที่คนอ่านได้ เช่น "HQ", "BR-02" — ไม่ซ้ำภายใน tenant เดียวกัน
   code     String
   name     String
+  /// ชื่อร้านภาษาอื่นของจอ รูป `{ "en": { "name": "…" } }` (ผู้ใช้สั่ง 2026-11-10) — อ่านผ่าน `branchDisplayName()` เท่านั้น
+  /// `name` ยังเป็นชื่อหลักและเป็นค่าที่ snapshot ลงใบเสร็จ (`Receipt.sellerBranchName`) · ไม่มีคำแปล = ใช้ `name`
+  translations Json?
 
   /// ค่าเซอร์วิสชาร์จ หน่วยเป็น basis point (1000 = 10.00%) — เก็บเป็น Int ห้ามใช้ float
   serviceChargeBp  Int     @default(0)
@@ -301,6 +304,7 @@ model Branch {
   receipts          Receipt[]
   promotionBranches PromotionBranch[]
   documentCounters  DocumentCounter[]
+  demoPayRequests   DemoPayRequest[]
 
   @@unique([tenantId, code])
   @@index([tenantId])
@@ -642,15 +646,16 @@ model ServiceSession {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  branch         Branch    @relation(fields: [branchId], references: [id], onDelete: Cascade)
-  salePoint      SalePoint @relation(fields: [salePointId], references: [id], onDelete: Cascade)
-  openedByStaff  Staff?    @relation(fields: [openedByStaffId], references: [id], onDelete: SetNull)
+  branch          Branch           @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  salePoint       SalePoint        @relation(fields: [salePointId], references: [id], onDelete: Cascade)
+  openedByStaff   Staff?           @relation(fields: [openedByStaffId], references: [id], onDelete: SetNull)
   /// SetNull: ลบบัญชีพนักงานแล้วบิลเก่าต้องไม่หายตาม — ชื่อคนกินที่ตรวจสอบย้อนหลังได้จริง
   /// อยู่ใน Payment.staffCustomerId (บิลที่ปิดแล้ว) และใน AuditLog
-  staffCustomer  Staff?    @relation("StaffMealCustomer", fields: [staffCustomerId], references: [id], onDelete: SetNull)
-  staffMealSetBy Staff?    @relation("StaffMealSetBy", fields: [staffMealSetById], references: [id], onDelete: SetNull)
-  orders         Order[]
-  payments       Payment[]
+  staffCustomer   Staff?           @relation("StaffMealCustomer", fields: [staffCustomerId], references: [id], onDelete: SetNull)
+  staffMealSetBy  Staff?           @relation("StaffMealSetBy", fields: [staffMealSetById], references: [id], onDelete: SetNull)
+  orders          Order[]
+  payments        Payment[]
+  demoPayRequests DemoPayRequest[]
 
   /// รอบที่กลืนรอบนี้ไป / รอบที่ถูกรอบนี้กลืนมา (รวมโต๊ะ)
   mergedInto ServiceSession?  @relation("SessionMerge", fields: [mergedIntoSessionId], references: [id], onDelete: SetNull)
@@ -876,18 +881,19 @@ model Payment {
   paidAt        DateTime @default(now())
   createdAt     DateTime @default(now())
 
-  branch         Branch         @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  branch         Branch          @relation(fields: [branchId], references: [id], onDelete: Cascade)
   /// Restrict: รอบโต๊ะที่จ่ายเงินแล้วห้ามถูกลบจนหลักฐานการรับเงินหายตาม
-  serviceSession ServiceSession @relation(fields: [serviceSessionId], references: [id], onDelete: Restrict)
-  paidByStaff    Staff?         @relation(fields: [paidByStaffId], references: [id], onDelete: SetNull)
-  staffCustomer  Staff?         @relation("StaffMealPaidFor", fields: [staffCustomerId], references: [id], onDelete: SetNull)
+  serviceSession ServiceSession  @relation(fields: [serviceSessionId], references: [id], onDelete: Restrict)
+  paidByStaff    Staff?          @relation(fields: [paidByStaffId], references: [id], onDelete: SetNull)
+  staffCustomer  Staff?          @relation("StaffMealPaidFor", fields: [staffCustomerId], references: [id], onDelete: SetNull)
   /// SetNull: ลบกะทิ้งไม่ได้อยู่แล้วในทางปฏิบัติ แต่ถ้าเกิดขึ้น หลักฐานการรับเงิน
   /// ต้องไม่หายตามไปด้วย (หลักการเดียวกับ paidByStaff)
-  shift          Shift?         @relation(fields: [shiftId], references: [id], onDelete: SetNull)
+  shift          Shift?          @relation(fields: [shiftId], references: [id], onDelete: SetNull)
   orders         Order[]
   /// เอกสารที่ออกให้ลูกค้าสำหรับการรับเงินครั้งนี้ — หนึ่งต่อหนึ่งในก้อนนี้
   /// (Restrict ฝั่ง Receipt: ลบการรับเงินทิ้งแล้วเอกสารหายตามไม่ได้)
   receipt        Receipt?
+  demoPayRequest DemoPayRequest?
 
   @@index([branchId, paidAt])
   @@index([serviceSessionId])
@@ -939,6 +945,7 @@ model Staff {
   openedShifts       Shift[]          @relation("ShiftOpenedBy")
   closedShifts       Shift[]          @relation("ShiftClosedBy")
   uploadedMenuImages MenuImage[]
+  demoPayRequests    DemoPayRequest[]
 
   @@unique([tenantId, code])
   @@index([branchId, isActive])
@@ -1335,4 +1342,45 @@ model PromotionBranch {
   @@id([promotionId, branchId])
   @@index([branchId])
   @@map("promotion_branches")
+}
+
+enum DemoPayStatus {
+  PENDING
+  PAID
+}
+
+/// คำขอจ่ายเงินผ่าน "ธนาคารสาธิต" ของระบบ (feedback อาจารย์ 2026-11-07 ข้อ 8)
+///
+/// แคชเชียร์กด "สร้าง QR" → แถวนี้ (ยอด **คิดฝั่ง server** ณ ตอนสร้าง) → QR ชี้ `/pay/<token>`
+/// → ลูกค้าสแกนด้วยกล้องมือถือ เปิดหน้าธนาคารสาธิต (ยอดเงินไม่จำกัด) กดจ่าย
+/// → `payDemoRequest()` เรียก `takePayment()` เดิมในนามแคชเชียร์คนที่สร้าง QR → บิลปิด ใบเสร็จออก
+///
+/// **ไม่มีเงินจริง** — เป็นตัวแทน "gateway + callback" สำหรับสาธิต · `token` คือสิทธิ์จ่าย (ใครมี URL ก็กดจ่ายได้)
+/// · หมดอายุ 15 นาที · ยอดไม่ตรงบิลปัจจุบัน = `takePayment()` ปฏิเสธ (expectedTotal) ต้องสร้าง QR ใหม่
+/// · ไม่มีเงินผูกในแถวนี้เอง (เงินอยู่ที่ `Payment`) → ลบตามรอบขายได้ (Cascade) · `paymentId` SetNull
+model DemoPayRequest {
+  id                 String        @id @default(cuid())
+  branchId           String
+  serviceSessionId   String
+  salePointId        String
+  /// สุ่ม 24 ไบต์ base64url — อยู่ใน URL ของ QR
+  token              String        @unique
+  /// ยอดที่ต้องจ่าย (หน่วยย่อยของสกุลสาขา) ณ ตอนสร้าง — ส่งเป็น expectedTotal ให้ takePayment()
+  amount             Int
+  currency           Currency
+  status             DemoPayStatus @default(PENDING)
+  /// แคชเชียร์ที่สร้าง QR — กลายเป็น `Payment.paidByStaffId` เมื่อลูกค้าจ่าย
+  requestedByStaffId String?
+  paymentId          String?       @unique
+  expiresAt          DateTime
+  paidAt             DateTime?
+  createdAt          DateTime      @default(now())
+
+  branch         Branch         @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  serviceSession ServiceSession @relation(fields: [serviceSessionId], references: [id], onDelete: Cascade)
+  requestedBy    Staff?         @relation(fields: [requestedByStaffId], references: [id], onDelete: SetNull)
+  payment        Payment?       @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@index([serviceSessionId, status])
+  @@map("demo_pay_requests")
 }

@@ -80,7 +80,7 @@ export function PinForm({
   };
 
   return (
-    <form action={formAction} className="flex w-full flex-col gap-6">
+    <form action={formAction} className="pin-form flex w-full flex-col gap-6">
       {lastStaff ? (
         /**
          * "คนล่าสุดที่ใช้เครื่องนี้" — ช่วยตอนรับกะต่อกันว่ากดต่อจากใคร
@@ -175,7 +175,7 @@ export function PinForm({
               return (
                 <span
                   key={index}
-                  className={`flex h-20 flex-1 items-center justify-center rounded-[var(--radius-sm)] border text-[36px] leading-none ${
+                  className={`pin-box flex h-20 flex-1 items-center justify-center rounded-[var(--radius-sm)] border text-[36px] leading-none ${
                     optional ? "border-[var(--color-neutral-400)]" : "border-[var(--color-line)]"
                   } ${isNext ? "bg-[var(--color-accent-100)]" : "bg-[var(--color-bg)]"}`}
                 >

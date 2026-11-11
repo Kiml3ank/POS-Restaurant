@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { branchDisplayName } from "@/lib/branch-name";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import type { Currency } from "@/lib/generated/prisma/enums";
 import { formatMoney } from "@/lib/money";
@@ -13,19 +14,20 @@ import { getT } from "@/lib/server/locale";
  */
 export async function CustomerHeader({
   tableName,
-  branchName,
+  branch,
   backHref,
   cart,
   currency,
 }: {
   tableName: string;
-  branchName: string;
+  /** ชื่อร้านเลือกตามภาษาของเครื่องลูกค้าใน component นี้ (`branchDisplayName`) */
+  branch: { name: string; translations?: unknown };
   backHref?: string;
   cart?: { href: string; itemCount: number; subtotal: number };
   /** สกุลเงินของสาขา — บังคับส่งเสมอ ห้ามเดาเป็นบาท (ดู lib/money.ts) */
   currency: Currency;
 }) {
-  const { t } = await getT();
+  const { t, locale } = await getT();
 
   return (
     <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-neutral-200 bg-white/95 px-4 py-3 backdrop-blur">
@@ -40,7 +42,7 @@ export async function CustomerHeader({
       ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-xs text-neutral-500">{branchName}</span>
+        <span className="truncate text-xs text-neutral-500">{branchDisplayName(branch, locale)}</span>
         <span className="truncate font-semibold">{t("salePoint.tableNamed", { name: tableName })}</span>
       </div>
 

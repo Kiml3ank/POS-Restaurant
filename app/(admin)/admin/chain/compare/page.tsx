@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { branchDisplayName } from "@/lib/branch-name";
 import { formatMoney } from "@/lib/money";
 import { canAccessScreen, canManageChain } from "@/lib/rbac";
 import { MAX_REPORT_DAYS, resolveReportRange } from "@/lib/report-range";
@@ -36,7 +37,7 @@ export default async function ChainComparePage({
   }
 
   const params = await searchParams;
-  const { t } = await getT();
+  const { t, locale } = await getT();
   const todayYmd = new Intl.DateTimeFormat("en-CA", { timeZone: staff.branch.timezone }).format(new Date());
   const resolved = resolveReportRange({ ...params, todayYmd });
 
@@ -155,7 +156,7 @@ export default async function ChainComparePage({
                       <th className="kicker py-2 pr-4 text-left">{t("admin.compare.col.item")}</th>
                       {branches.map((branch) => (
                         <th key={branch.id} className="kicker px-3 py-2 text-right whitespace-nowrap">
-                          {branch.name}
+                          {branchDisplayName(branch, locale)}
                         </th>
                       ))}
                       <th className="kicker py-2 pl-3 text-right">{t("admin.compare.col.total")}</th>

@@ -10,7 +10,8 @@ import {
   lastStaffCookieName,
   type LastStaffOnDevice,
 } from "@/lib/last-staff-cookie";
-import type { StaffScreen } from "@/lib/rbac";
+import type { StaffRole } from "@/lib/generated/prisma/enums";
+import { canAccessScreen, type StaffScreen } from "@/lib/rbac";
 import { STAFF_SESSION_COOKIES } from "@/lib/staff-session-cookie";
 import { switchActingBranch } from "@/lib/server/chain";
 import { clientIp } from "@/lib/server/client-ip";
@@ -116,6 +117,19 @@ export async function loginStaff(staffCode: string, pin: string, screen: StaffSc
   }
 
   const { staff, session } = result;
+  await writeScreenSession(screen, staff, session);
+
+  return { ok: true as const, staff, sessionId: session.id };
+}
+
+/**
+ * เขียน cookie ของ session ที่เพิ่งออก + "คนล่าสุดที่ใช้เครื่องนี้" — ใช้ทั้งล็อกอินปกติและตั้งเครื่อง
+ */
+async function writeScreenSession(
+  screen: StaffScreen,
+  staff: { id: string; name: string; role: StaffRole },
+  session: { id: string; branchId: string; expiresAt: Date },
+) {
   const store = await cookies();
 
   store.set(
@@ -153,8 +167,6 @@ export async function loginStaff(staffCode: string, pin: string, screen: StaffSc
       maxAge: LAST_STAFF_TTL_DAYS * 24 * 60 * 60,
     },
   );
-
-  return { ok: true as const, staff, sessionId: session.id };
 }
 
 /** เครื่องนี้เป็นของสาขาไหน — `null` = ยังไม่ได้ตั้ง / cookie ปลอม / สาขาถูกปิด */
@@ -164,13 +176,17 @@ export async function readDeviceOnRequest(): Promise<DeviceBinding | null> {
 }
 
 /**
- * ตั้งเครื่องนี้ให้สาขา (spec เชน §5.2) — **ไม่ล็อกอินให้** พากลับหน้าล็อกอินเสมอ
+ * ตั้งเครื่องนี้ให้สาขาบ้านของคนกรอก **แล้วล็อกอินจอที่เปิดอยู่ให้เลย** (ผู้ใช้ตัดสิน 2026-11-07)
  *
- * สำเร็จแล้วปิด session ทุกจอที่ค้างอยู่ในเบราว์เซอร์นี้ (ใบเก่าเป็นของสาขาเดิม) และล้างชื่อ
- * "คนล่าสุดที่ใช้เครื่องนี้" (ชื่อคนของอีกสาขาจะหลอกคนที่มารับกะ) · ล้มเหลว = ไม่แตะอะไรเลย
- * เครื่องยังเป็นของสาขาเดิมต่อไป
+ * ลำดับ: ตรวจ (`verifyDeviceSetup`) → ปิด session ทุกจอที่ค้างอยู่ในเบราว์เซอร์นี้ (ใบเก่าเป็นของ
+ * สาขาเดิม) + ล้างชื่อ "คนล่าสุด" → เขียน cookie เครื่อง → ล็อกอินจอ `screen` ผ่าน
+ * `authenticateStaff()` ตัวเดียวกับแป้น PIN (ด่าน throttle · `canActInBranch` · AuditLog `staff.login`
+ * อยู่ที่นั่นที่เดียว ไม่เขียนซ้ำ)
+ *
+ * ตำแหน่งที่เข้าจอนี้ไม่ได้ (ครัวตั้งเครื่องจากหน้า POS) = ผูกเครื่องสำเร็จแต่ **ไม่ออก session**
+ * (`loggedIn: false`) — ไม่ออกแล้วค่อยเตะทิ้งแบบหน้าล็อกอิน · ล้มเหลวที่ขั้นตรวจ = ไม่แตะอะไรเลย
  */
-export async function setUpDevice(input: DeviceSetupInput) {
+export async function setUpDevice(input: DeviceSetupInput, screen: StaffScreen) {
   const result = await verifyDeviceSetup(input);
 
   if (!result.ok) {
@@ -179,16 +195,16 @@ export async function setUpDevice(input: DeviceSetupInput) {
 
   const store = await cookies();
 
-  for (const screen of Object.keys(STAFF_SESSION_COOKIES) as StaffScreen[]) {
-    const token = store.get(STAFF_SESSION_COOKIES[screen])?.value;
+  for (const each of Object.keys(STAFF_SESSION_COOKIES) as StaffScreen[]) {
+    const token = store.get(STAFF_SESSION_COOKIES[each])?.value;
     const payload = token ? readToken(token) : null;
 
     if (payload) {
       await revokeStaffSession(payload.jti, { reason: SESSION_REVOKE_REASONS.deviceRebind });
     }
 
-    store.delete(STAFF_SESSION_COOKIES[screen]);
-    store.delete(lastStaffCookieName(screen));
+    store.delete(STAFF_SESSION_COOKIES[each]);
+    store.delete(lastStaffCookieName(each));
   }
 
   store.set(DEVICE_COOKIE, createDeviceToken(result.branch), {
@@ -199,7 +215,28 @@ export async function setUpDevice(input: DeviceSetupInput) {
     maxAge: DEVICE_COOKIE_MAX_AGE_DAYS * 24 * 60 * 60,
   });
 
-  return { ok: true as const, branch: result.branch };
+  if (!canAccessScreen(result.staff.role, screen)) {
+    return { ok: true as const, branch: result.branch, staff: result.staff, loggedIn: false as const };
+  }
+
+  const device: DeviceBinding = {
+    branchId: result.branch.id,
+    tenantId: result.branch.tenantId,
+    branchCode: result.branch.code,
+    branchName: result.branch.name,
+    // ใช้แค่ตรวจ PIN ด้านล่าง ไม่ได้ขึ้นจอ — ไม่ต้องโหลดคำแปลชื่อร้าน
+    branchTranslations: null,
+  };
+  const login = await authenticateStaff(device, input.staffCode, input.pin, screen);
+
+  // เพิ่งตรวจ PIN ผ่านเมื่อครู่ — ล้มตรงนี้ได้แค่บัญชีถูกปิดระหว่างทาง: เครื่องผูกแล้ว ให้ใส่ PIN เอง
+  if (!login.ok) {
+    return { ok: true as const, branch: result.branch, staff: result.staff, loggedIn: false as const };
+  }
+
+  await writeScreenSession(screen, login.staff, login.session);
+
+  return { ok: true as const, branch: result.branch, staff: result.staff, loggedIn: true as const };
 }
 
 /**

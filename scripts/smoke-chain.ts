@@ -1,6 +1,6 @@
 import "dotenv/config";
 
-import { canEditChainInfo, canManageChain, isStaffScreen } from "@/lib/rbac";
+import { canBindDevice, canEditChainInfo, canManageChain, isStaffScreen } from "@/lib/rbac";
 import { DOCUMENT_SERIES } from "@/lib/receipt";
 import { getTableBill } from "@/lib/server/billing";
 import { addToCart, placeOrder } from "@/lib/server/cart";
@@ -57,6 +57,7 @@ const SEED_STAFF = {
   cashierHq: { id: "seed-staff-cashier", code: "002", pin: "2345" },
   managerQ7: { id: "seed-q7-manager", code: "101", pin: "5678" },
   cashierQ7: { id: "seed-q7-cashier", code: "102", pin: "6789" },
+  kitchenHq: { id: "seed-staff-kitchen", code: "004", pin: "4567" },
 };
 const SEED_IDS = Object.values(SEED_STAFF).map((staff) => staff.id);
 const SEED_CODES = Object.values(SEED_STAFF).map((staff) => staff.code);
@@ -229,32 +230,51 @@ async function main() {
       (await resolveDeviceToken(createDeviceToken(closedBranch))) === null,
     );
 
-    const setup = (staff: { code: string; pin: string }, branchCode: string, slug = SEED_TENANT_SLUG) =>
-      verifyDeviceSetup({ tenantSlug: slug, branchCode, staffCode: staff.code, pin: staff.pin });
+    // กติกา 2026-11-07: รหัสเชน + รหัสพนักงาน + PIN ของตัวเอง → ผูกกับสาขาบ้านเสมอ (ไม่ถามรหัสสาขา)
+    const setup = (staff: { code: string; pin: string }, slug = SEED_TENANT_SLUG) =>
+      verifyDeviceSetup({ tenantSlug: slug, staffCode: staff.code, pin: staff.pin });
 
-    const ownerQ7 = await setup(SEED_STAFF.owner, "Q7");
+    const ownerSetup = await setup(SEED_STAFF.owner);
     check(
-      "เจ้าของเชนตั้งเครื่องให้ Q7 ได้",
-      ownerQ7.ok && ownerQ7.branch.id === q7.id,
-      ownerQ7.ok ? "" : ownerQ7.errorKey,
+      "เจ้าของเชนตั้งเครื่อง = ได้สาขาบ้าน (HQ)",
+      ownerSetup.ok && ownerSetup.branch.id === hq.id,
+      ownerSetup.ok ? ownerSetup.branch.code : ownerSetup.errorKey,
     );
-    const ownerHq = await setup(SEED_STAFF.owner, "hq");
-    check("เจ้าของเชนตั้งเครื่องให้ HQ ได้ (รหัสสาขาตัวเล็กก็ได้)", ownerHq.ok && ownerHq.branch.id === hq.id);
-    const managerOwn = await setup(SEED_STAFF.managerQ7, "Q7");
-    check("ผู้จัดการตั้งเครื่องให้สาขาตัวเองได้", managerOwn.ok, managerOwn.ok ? "" : managerOwn.errorKey);
+    const managerOwn = await setup(SEED_STAFF.managerQ7);
+    check(
+      "ผู้จัดการ Q7 ตั้งเครื่อง = ได้ Q7",
+      managerOwn.ok && managerOwn.branch.id === q7.id,
+      managerOwn.ok ? managerOwn.branch.code : managerOwn.errorKey,
+    );
+    const cashierHqSetup = await setup(SEED_STAFF.cashierHq);
+    check(
+      "แคชเชียร์ตั้งเครื่องเองได้ (ไม่ต้องใช้ผู้จัดการ) → สาขาบ้าน HQ",
+      cashierHqSetup.ok && cashierHqSetup.branch.id === hq.id,
+      cashierHqSetup.ok ? cashierHqSetup.branch.code : cashierHqSetup.errorKey,
+    );
+    const cashierQ7Setup = await setup(SEED_STAFF.cashierQ7);
+    check(
+      "แคชเชียร์ Q7 ตั้งเครื่อง = ได้ Q7 (ไม่ใช่ HQ)",
+      cashierQ7Setup.ok && cashierQ7Setup.branch.id === q7.id,
+    );
+    const kitchenSetup = await setup(SEED_STAFF.kitchenHq);
+    check("ครัวตั้งเครื่องได้ (เข้าจอไหนได้ตัดสินตอนล็อกอิน)", kitchenSetup.ok && kitchenSetup.branch.id === hq.id);
+    check(
+      "canBindDevice: ตำแหน่งอื่นผูกสาขาอื่นไม่ได้ · เจ้าของได้ทุกสาขา",
+      !canBindDevice("CASHIER", hq.id, q7.id) &&
+        !canBindDevice("MANAGER", q7.id, hq.id) &&
+        canBindDevice("CASHIER", hq.id, hq.id) &&
+        canBindDevice("OWNER", hq.id, q7.id),
+    );
 
     const refusals = [
-      await setup(SEED_STAFF.managerQ7, "HQ"),
-      await setup(SEED_STAFF.cashierHq, "HQ"),
-      await setup(SEED_STAFF.owner, "HQ", "no-such-chain"),
-      await setup(SEED_STAFF.owner, "ZZ"),
-      await setup({ code: SEED_STAFF.owner.code, pin: "0000" }, "HQ"),
+      await setup(SEED_STAFF.owner, "no-such-chain"),
+      await setup({ code: "ไม่มีรหัสนี้", pin: "1234" }),
+      await setup({ code: SEED_STAFF.owner.code, pin: "0000" }),
     ];
-    check("ผู้จัดการตั้งเครื่องให้สาขาอื่นไม่ได้", !refusals[0].ok);
-    check("แคชเชียร์ตั้งเครื่องไม่ได้", !refusals[1].ok);
-    check("รหัสเชนผิด = ไม่ได้", !refusals[2].ok);
-    check("รหัสสาขาผิด = ไม่ได้", !refusals[3].ok);
-    check("PIN ผิด = ไม่ได้", !refusals[4].ok);
+    check("รหัสเชนผิด = ไม่ได้", !refusals[0].ok);
+    check("รหัสพนักงานไม่มีจริง = ไม่ได้", !refusals[1].ok);
+    check("PIN ผิด = ไม่ได้", !refusals[2].ok);
     check(
       "ทุกกรณีที่ปฏิเสธใช้ข้อความเดียวกัน (ไม่บอกว่าข้อไหนผิด)",
       refusals.every((result) => !result.ok && result.errorKey === "error.device_setup_invalid"),
@@ -270,7 +290,7 @@ async function main() {
       String(ownerThrottle?.failedCount),
     );
 
-    const empty = await verifyDeviceSetup({ tenantSlug: "", branchCode: "", staffCode: "", pin: "" });
+    const empty = await verifyDeviceSetup({ tenantSlug: "", staffCode: "", pin: "" });
     check("ช่องว่าง = ข้อความให้กรอกให้ครบ", !empty.ok && empty.errorKey === "error.device_setup_fields_required");
 
     check(
@@ -279,7 +299,7 @@ async function main() {
         where: {
           action: "device.bind",
           branchId: q7.id,
-          staffId: SEED_STAFF.owner.id,
+          staffId: SEED_STAFF.managerQ7.id,
           createdAt: { gte: startedAt },
         },
       })) > 0,
@@ -357,7 +377,7 @@ async function main() {
       !lockedLogin.ok && lockedLogin.errorKey.startsWith("error.locked_out."),
       lockedLogin.ok ? "" : lockedLogin.errorKey,
     );
-    const lockedSetup = await setup(SEED_STAFF.managerQ7, "Q7");
+    const lockedSetup = await setup(SEED_STAFF.managerQ7);
     check(
       "ตัวนับเดียวกันกันการตั้งเครื่องด้วย",
       !lockedSetup.ok && lockedSetup.errorKey.startsWith("error.locked_out."),

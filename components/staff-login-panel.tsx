@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { branchDisplayName } from "@/lib/branch-name";
 import { DeviceSetupForm } from "@/components/device-setup-form";
 import { PinForm } from "@/components/pin-form";
 import type { FormState } from "@/lib/form-state";
@@ -28,7 +29,7 @@ export async function StaffLoginPanel({
   submitLabel?: string;
   setup: boolean;
 }) {
-  const { t } = await getT();
+  const { t, locale } = await getT();
   const device = await readDeviceOnRequest();
   const loginPath = `/${screen}/login`;
 
@@ -57,7 +58,7 @@ export async function StaffLoginPanel({
       <div className="flex items-center justify-between gap-3 border border-[var(--color-line)] px-4 py-2">
         <span className="flex min-w-0 items-baseline gap-2">
           <span className="kicker whitespace-nowrap">{t("device.branch")}</span>
-          <span className="display truncate text-[15px]">{device.branchName}</span>
+          <span className="display truncate text-[15px]">{branchDisplayName({ name: device.branchName, translations: device.branchTranslations }, locale)}</span>
         </span>
         <Link href={`${loginPath}?setup=1`} className="kicker whitespace-nowrap underline">
           {t("device.change")}

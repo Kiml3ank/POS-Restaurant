@@ -12,8 +12,9 @@ import type { StaffScreen } from "@/lib/rbac";
 /**
  * ฟอร์มตั้งเครื่องให้สาขา (ก้อนเชน · spec §5.2) — ใช้ร่วมกันทั้งสามหน้าล็อกอิน
  *
- * ช่อง PIN เป็น input ธรรมดา ไม่ใช่แป้นของ PinForm โดยตั้งใจ — งานนี้ทำครั้งเดียวต่อเครื่อง
- * โดยเจ้าของ/ผู้จัดการ ไม่ใช่งานที่ต้องกดเร็วทุกกะ
+ * สามช่อง: รหัสเชน + รหัสพนักงาน + PIN ของตัวเอง (2026-11-07 · ไม่ถามรหัสสาขา — ได้สาขาบ้าน)
+ * สำเร็จแล้วล็อกอินจอนี้ให้เลย · ช่อง PIN เป็น input ธรรมดา ไม่ใช่แป้นของ PinForm โดยตั้งใจ —
+ * งานนี้ทำครั้งเดียวต่อเครื่อง ไม่ใช่งานที่ต้องกดเร็วทุกกะ
  * **ห้ามก๊อปไฟล์นี้ไปทำอีกใบต่อจอ** — จอที่ต่างกันมีแค่ `screen` ที่ action ใช้พากลับถูกหน้า
  */
 export function DeviceSetupForm({
@@ -48,20 +49,7 @@ export function DeviceSetupForm({
       </label>
 
       <label className="flex flex-col gap-1">
-        <span className="kicker">{t("device.branchCode")}</span>
-        <input
-          name="branchCode"
-          type="text"
-          required
-          autoComplete="off"
-          autoCapitalize="characters"
-          maxLength={10}
-          className="input h-14 text-[20px] uppercase"
-        />
-      </label>
-
-      <label className="flex flex-col gap-1">
-        <span className="kicker">{t("device.managerCode")}</span>
+        <span className="kicker">{t("pin.staffCode")}</span>
         <input
           name="staffCode"
           type="text"

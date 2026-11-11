@@ -33,6 +33,8 @@ export type DeviceBinding = {
   tenantId: string;
   branchCode: string;
   branchName: string;
+  /** `Branch.translations` ดิบ — จอเลือกชื่อตามภาษาด้วย `branchDisplayName()` */
+  branchTranslations: unknown;
 };
 
 type DeviceTokenPayload = { typ: "device"; bid: string; tid: string; iat: number };
@@ -74,7 +76,7 @@ export async function resolveDeviceToken(
 
   const branch = await prisma.branch.findFirst({
     where: { id: payload.bid, tenantId: payload.tid, isActive: true },
-    select: { id: true, tenantId: true, code: true, name: true },
+    select: { id: true, tenantId: true, code: true, name: true, translations: true },
   });
 
   return branch
@@ -83,13 +85,13 @@ export async function resolveDeviceToken(
         tenantId: branch.tenantId,
         branchCode: branch.code,
         branchName: branch.name,
+        branchTranslations: branch.translations,
       }
     : null;
 }
 
 export type DeviceSetupInput = {
   tenantSlug: string;
-  branchCode: string;
   staffCode: string;
   pin: string;
 };
@@ -103,18 +105,20 @@ export type DeviceSetupResult =
   | { ok: false; errorKey: MessageKey; params?: MessageParams };
 
 /**
- * ตรวจการตั้งเครื่อง — ผ่านเมื่อคนกรอกเป็นเจ้าของเชน หรือผู้จัดการของสาขานั้น
+ * ตรวจการตั้งเครื่อง — รหัสเชน + รหัสพนักงาน + PIN ของตัวเอง (ผู้ใช้ตัดสิน 2026-11-07)
  *
- * ผิดข้อไหนก็ตามได้ **ข้อความเดียว** (`error.device_setup_invalid`) — ไม่บอกว่ารหัสเชน/
- * รหัสสาขามีจริงไหม และไม่บอกว่า PIN ถูกแต่ตำแหน่งไม่พอ (ท่าเดียวกับหน้าล็อกอิน)
+ * เครื่องผูกกับ **สาขาบ้าน** ของคนที่กรอก (`Staff.branchId`) — ไม่ถามรหัสสาขา จึงไม่มีทาง
+ * ผูกเครื่องให้สาขาที่ตัวเองไม่ได้ทำงาน · เจ้าของเชนก็ได้สาขาบ้าน (สลับสาขาในหลังร้านเหมือนเดิม)
+ * · สิทธิ์ยังตัดสินที่ `canBindDevice()` ที่เดียว
+ *
+ * ผิดข้อไหนก็ตามได้ **ข้อความเดียว** (`error.device_setup_invalid`) — ไม่บอกว่ารหัสเชนมีจริงไหม
  * · ตรวจตัวนับ PIN ผิด **ก่อน** ตรวจ PIN และนับรวมกับตัวนับของการล็อกอิน
  */
 export async function verifyDeviceSetup(input: DeviceSetupInput): Promise<DeviceSetupResult> {
   const slug = input.tenantSlug.trim().toLowerCase();
-  const branchCode = input.branchCode.trim().toUpperCase();
   const staffCode = input.staffCode.trim();
 
-  if (!slug || !branchCode || !staffCode || !input.pin) {
+  if (!slug || !staffCode || !input.pin) {
     return { ok: false, errorKey: "error.device_setup_fields_required" };
   }
 
@@ -136,16 +140,17 @@ export async function verifyDeviceSetup(input: DeviceSetupInput): Promise<Device
     };
   }
 
-  const [branch, staff] = await Promise.all([
-    prisma.branch.findFirst({
-      where: { tenantId: tenant.id, code: branchCode, isActive: true },
-      select: { id: true, tenantId: true, code: true, name: true },
-    }),
-    prisma.staff.findFirst({
-      where: { tenantId: tenant.id, code: staffCode, isActive: true },
-      select: { id: true, name: true, role: true, branchId: true, pinHash: true },
-    }),
-  ]);
+  const staff = await prisma.staff.findFirst({
+    where: { tenantId: tenant.id, code: staffCode, isActive: true },
+    select: {
+      id: true,
+      name: true,
+      role: true,
+      branchId: true,
+      pinHash: true,
+      branch: { select: { id: true, tenantId: true, code: true, name: true, isActive: true } },
+    },
+  });
 
   // รหัสที่ไม่มีอยู่จริงไม่มีแถวให้นับ — กันการไล่สุ่มรหัสต้องเป็น rate limit ระดับ IP (งานก่อน deploy)
   if (!staff) {
@@ -177,10 +182,18 @@ export async function verifyDeviceSetup(input: DeviceSetupInput): Promise<Device
     return invalid;
   }
 
-  // PIN ถูกแต่ไม่มีสิทธิ์ตั้งเครื่องให้สาขานี้ — ไม่นับเป็นการเดา PIN แต่ตอบข้อความเดียวกัน
-  if (!branch || !canBindDevice(staff.role, staff.branchId, branch.id)) {
+  // สาขาบ้านถูกปิด = ไม่มีที่ให้ผูก — PIN ถูกจึงไม่นับเป็นการเดา แต่ตอบข้อความเดียวกัน
+  const { branch: home } = staff;
+
+  if (
+    !home.isActive ||
+    home.tenantId !== tenant.id ||
+    !canBindDevice(staff.role, staff.branchId, home.id)
+  ) {
     return invalid;
   }
+
+  const branch = { id: home.id, tenantId: home.tenantId, code: home.code, name: home.name };
 
   await clearLoginThrottle(tenant.id, staffCode);
 

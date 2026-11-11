@@ -2,6 +2,8 @@ import { notFound, redirect } from "next/navigation";
 
 import { canAccessScreen } from "@/lib/rbac";
 import { getTableBill } from "@/lib/server/billing";
+import { demoPayPanel, paidPaymentIdForQr } from "@/lib/server/demo-bank";
+import { appOrigin } from "@/lib/server/request-origin";
 import { getT } from "@/lib/server/locale";
 import { getPayment } from "@/lib/server/payment";
 import { getCurrentStaff } from "@/lib/server/staff-session";
@@ -19,7 +21,7 @@ export default async function PosBillPage({
   searchParams,
 }: {
   params: Promise<{ tableId: string }>;
-  searchParams: Promise<{ paid?: string }>;
+  searchParams: Promise<{ paid?: string; qr?: string; qrError?: string }>;
 }) {
   const { t } = await getT();
   const staff = await getCurrentStaff("pos");
@@ -29,8 +31,10 @@ export default async function PosBillPage({
   }
 
   const { tableId } = await params;
-  const { paid } = await searchParams;
+  const { paid: paidParam, qr, qrError } = await searchParams;
   const base = `/pos/table/${tableId}`;
+  // ลูกค้าจ่ายผ่านธนาคารสาธิตแล้ว → event ทำให้หน้านี้โหลดใหม่ → ไปหน้าสรุปเอง (2026-11-07)
+  const paid = paidParam ?? (await paidPaymentIdForQr(staff.branchId, qr));
 
   if (paid) {
     const receipt = await getPayment(staff.branchId, paid);
@@ -56,6 +60,7 @@ export default async function PosBillPage({
       detail={detail}
       base={base}
       heading={`${t("pos.tab.checkout")} · ${t("salePoint.tableNamed", { name: detail.table.name })}`}
+      demoPay={await demoPayPanel(staff.branchId, detail.session?.id, detail.bill.grandTotal, { qr, qrError, origin: await appOrigin() })}
     />
   );
 }

@@ -2,14 +2,16 @@
 
 import { useT } from "@/components/i18n-provider";
 import { useActionState, useEffect, useId, useState } from "react";
+import { useFormStatus } from "react-dom";
 
 import { SubmitButton } from "@/components/submit-button";
 import { IDLE_FORM_STATE, type FormState } from "@/lib/form-state";
 import type { Currency } from "@/lib/generated/prisma/enums";
 import { formatAmount, formatMoney, minorUnitsPerMajor, parseMoneyInput } from "@/lib/money";
 import { paymentMethodKey } from "@/lib/payment-method";
+import type { DemoPayPanel } from "@/lib/server/demo-bank";
 
-import { takePaymentAction } from "../actions";
+import { createDemoPayAction, takePaymentAction } from "../actions";
 import { STAFF_MEAL_PENDING_EVENT } from "./staff-meal-panel";
 
 /**
@@ -31,6 +33,7 @@ export function PaymentPanel({
   currency,
   grandTotal,
   canTake,
+  demoPay = null,
 }: {
   tableId: string;
   /** บิลใบไหน — จำเป็นเฉพาะจุดขายที่มีหลายบิลเปิดพร้อมกัน (เคาน์เตอร์ซื้อกลับ) */
@@ -39,6 +42,8 @@ export function PaymentPanel({
   grandTotal: number;
   /** false = ตำแหน่งนี้กดรับเงินไม่ได้ (ตัวกันจริงอยู่ฝั่ง server อีกชั้น) */
   canTake: boolean;
+  /** QR ธนาคารสาธิต (2026-11-07) — มีค่า = เพิ่งกดสร้าง QR (หน้าโหลดใหม่จาก `?qr=`) จึงเปิดแท็บ QR ไว้ */
+  demoPay?: DemoPayPanel | null;
 }) {
   const { t } = useT();
   const [state, formAction] = useActionState<FormState, FormData>(
@@ -46,7 +51,7 @@ export function PaymentPanel({
     IDLE_FORM_STATE,
   );
 
-  const [method, setMethod] = useState<"CASH" | "QR">("CASH");
+  const [method, setMethod] = useState<"CASH" | "QR">(demoPay ? "QR" : "CASH");
   const [cashText, setCashText] = useState("");
   const cashFieldId = useId();
   /** เลือกชื่อพนักงานในแผงมื้อพนักงานไว้แต่ยังไม่ได้กดลด — ดู `data-staff-meal-pending` ใน staff-meal-panel.tsx */
@@ -164,12 +169,7 @@ export function PaymentPanel({
           </div>
         </div>
       ) : (
-        <QrPlaceholder
-          amount={grandTotal}
-          currency={currency}
-          tag={t("bill.qrDemoTag")}
-          hint={t("bill.qrDemoHint")}
-        />
+        <DemoPayBox demoPay={demoPay} currency={currency} />
       )}
 
       {mealPending ? (
@@ -217,42 +217,76 @@ function MethodButton({
 }
 
 /**
- * กล่อง QR ของโหมดสาธิต
+ * กล่อง QR ของ "ธนาคารสาธิต" (feedback อาจารย์ 2026-11-07 ข้อ 8 · `lib/server/demo-bank.ts`)
  *
- * **ตั้งใจไม่วาดให้เหมือน QR จริง** (ไม่มีสี่เหลี่ยม finder ตามมุม) เพราะถ้าวาด
- * ให้เหมือนของจริง จะมีคนยกมือถือขึ้นมาสแกนแล้วสงสัยว่าเครื่องเสีย — ของปลอม
- * ที่ดูออกว่าปลอมตั้งแต่แรกเห็น ปลอดภัยกว่าของปลอมที่เนียน
- *
- * ของจริงต้องเป็น payload ตามมาตรฐาน EMVCo ของแต่ละประเทศ (ไทย = PromptPay
- * tag 29 · ลาว = LAO QR ของ BCEL One · เวียดนาม = VietQR ของ NAPAS) และต้อง
- * รอ callback จากธนาคารก่อนปิดบิล ไม่ใช่ให้แคชเชียร์กดยืนยันเอง
+ * ยังไม่สร้าง → ปุ่ม "Tạo mã QR" (`formAction` ในฟอร์มรับเงินเดียวกัน — ยอดคิดฝั่ง server ไม่ส่งจากจอ)
+ * สร้างแล้ว → QR **สแกนได้จริง** ชี้ `/pay/<token>` ของระบบเอง (ไม่ใช่ธนาคารจริง ไม่มีเงินจริง)
+ * ลูกค้าจ่ายบนมือถือ → event `payment.completed` → หน้านี้โหลดใหม่แล้วไปหน้าสรุปเอง
+ * · SVG มาจาก `qrcode` ฝั่ง server (ข้อความ URL ของเราเอง) จึงฝังด้วย dangerouslySetInnerHTML ได้
+ * · ปุ่ม "ยืนยัน" ด้านล่างยังอยู่ — สำรองกรณีลูกค้าจ่ายช่องทางอื่น
  */
-function QrPlaceholder({
-  amount,
-  currency,
-  tag,
-  hint,
-}: {
-  amount: number;
-  currency: Currency;
-  /** ข้อความแปลแล้วจากตัวแม่ — กล่องนี้ไม่เรียก useT() เองเพื่อให้เป็นแค่ภาพวาด */
-  tag: string;
-  hint: string;
-}) {
+function DemoPayBox({ demoPay, currency }: { demoPay: DemoPayPanel | null; currency: Currency }) {
+  const { t } = useT();
+
+  if (demoPay?.status === "ready") {
+    return (
+      <div className="flex flex-col items-center gap-3 border border-dashed border-[var(--color-line)] p-5 text-center">
+        <span className="tag tag-accent">{t("bill.qrDemoBankTag")}</span>
+        <div
+          role="img"
+          aria-label={t("bill.qrDemoBankTag")}
+          className="size-48 rounded-[var(--radius-sm)] bg-white p-2 [&>svg]:size-full"
+          dangerouslySetInnerHTML={{ __html: demoPay.svg }}
+        />
+        <p className="display text-[22px] tabular-nums">{formatMoney(demoPay.amount, currency)}</p>
+        <p className="text-[14px]" role="status">
+          {t("bill.qrWaiting")}
+        </p>
+        <p className="text-[13px] text-[var(--color-neutral-700)]">{t("bill.qrDemoBankHint")}</p>
+        {/* ใบพิมพ์อยู่ใน BillScreen (print:flex) — ปุ่มนี้แค่สั่งพิมพ์ ไม่นับครั้ง (ไม่ใช่ใบเสร็จ) */}
+        <button type="button" onClick={() => window.print()} className="btn btn-secondary h-11 w-full text-[14px]">
+          {t("bill.printWithQr")}
+        </button>
+      </div>
+    );
+  }
+
+  const problem =
+    demoPay?.status === "expired"
+      ? t("bill.qrExpired")
+      : demoPay?.status === "stale"
+        ? t("bill.qrStale")
+        : demoPay?.status === "error"
+          ? t(demoPay.errorKey)
+          : null;
+
   return (
     <div className="flex flex-col items-center gap-3 border border-dashed border-[var(--color-line)] p-5 text-center">
-      <span className="tag tag-accent">{tag}</span>
-
-      <div
-        aria-hidden
-        className="flex h-32 w-32 items-center justify-center border border-[var(--color-neutral-500)] bg-[var(--color-neutral-200)]"
-      >
-        <span className="display text-[30px] text-[var(--color-neutral-600)]">QR</span>
-      </div>
-
-      <p className="display text-[22px] tabular-nums">{formatMoney(amount, currency)}</p>
-      <p className="text-[13px] text-[var(--color-neutral-700)]">{hint}</p>
+      <span className="tag tag-accent">{t("bill.qrDemoBankTag")}</span>
+      {problem ? (
+        <p role="alert" className="alert w-full">
+          {problem}
+        </p>
+      ) : null}
+      <CreateQrButton />
+      <p className="text-[13px] text-[var(--color-neutral-700)]">{t("bill.qrManualHint")}</p>
     </div>
+  );
+}
+
+function CreateQrButton() {
+  const { t } = useT();
+  const { pending } = useFormStatus();
+
+  return (
+    <button
+      type="submit"
+      formAction={createDemoPayAction}
+      disabled={pending}
+      className="btn btn-secondary display h-12 w-full text-[15px]"
+    >
+      {pending ? t("bill.qrCreating") : t("bill.qrCreate")}
+    </button>
   );
 }
 

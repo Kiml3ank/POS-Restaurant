@@ -57,7 +57,7 @@ export async function getChainComparison(
   const branches = await prisma.branch.findMany({
     where: { tenantId: actor.tenantId, isActive: true },
     orderBy: { code: "asc" },
-    select: { id: true, code: true, name: true, currency: true, timezone: true },
+    select: { id: true, code: true, name: true, translations: true, currency: true, timezone: true },
   });
 
   const reports = await Promise.all(

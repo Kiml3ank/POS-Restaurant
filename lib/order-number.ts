@@ -64,6 +64,19 @@ export function displayOrderNumber(branchCode: string, orderNumber: string): str
   return `${branchCode}-${match[1].slice(2)}-${seq}`;
 }
 
+/**
+ * เลขบิลของ "หนึ่งบิล" (หนึ่งรอบขาย) ที่สั่งหลายรอบ — ใช้เลขของออร์เดอร์แรกตัวเดียว
+ *
+ * โต๊ะที่สั่งเพิ่มได้ออร์เดอร์ใหม่ทีละเลข (HQ-261108-01, HQ-261108-02) แต่บนใบที่พิมพ์
+ * ลูกค้าต้องเห็น **บิลเดียว เลขเดียว** (ผู้ใช้สั่ง 2026-11-10) — เลือกเลขที่น้อยที่สุด
+ * เพราะเป็นเลขที่โต๊ะได้ตั้งแต่สั่งครั้งแรก (`YYYYMMDD-NNNN` เรียงแบบ string = เรียงตามลำดับ)
+ */
+export function displayBillNumber(branchCode: string, orderNumbers: readonly string[]): string {
+  const first = [...orderNumbers].sort()[0];
+
+  return first ? displayOrderNumber(branchCode, first) : "";
+}
+
 /** วันของบิลจากเลขที่ (`YYYYMMDD`) — null เมื่อรูปแบบไม่ตรง */
 export function orderNumberDay(orderNumber: string): string | null {
   return ORDER_NUMBER_PATTERN.exec(orderNumber)?.[1] ?? null;

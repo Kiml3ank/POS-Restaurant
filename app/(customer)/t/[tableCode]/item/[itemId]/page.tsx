@@ -64,7 +64,7 @@ export default async function MenuItemPage({
     <>
       <CustomerHeader
         tableName={context.table.name}
-        branchName={context.branch.name}
+        branch={context.branch}
         currency={currency}
         backHref={`/t/${tableCode}`}
       />

@@ -145,9 +145,9 @@ export function ItemOptionsForm({
                     className={
                       isPos
                         ? `flex min-w-[104px] flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 px-3 py-3.5 text-center transition-colors ${
-                            isPicked
-                              ? "bg-[var(--color-accent)] text-white"
-                              : "bg-[var(--color-bg)] hover:bg-[var(--color-accent-100)]"
+                            // ตัวที่เลือกต้องใช้ `is-active` ไม่ใช่ bg-[accent] — `.pos-skin .ink-row > *` (นอก @layer)
+                            // ทับพื้นของ utility เป็นสีอ่อน ได้ตัวหนังสือขาวบนพื้นขาว อ่านไม่ออก (เจอบน iPad 2026-11-10)
+                            isPicked ? "is-active" : "hover:bg-[var(--color-accent-100)]"
                           } ${isBlocked ? "cursor-not-allowed opacity-40" : ""}`
                         : `flex items-center gap-3 rounded-lg border px-3 py-3 text-sm ${
                             isPicked

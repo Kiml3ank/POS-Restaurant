@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { branchDisplayName } from "@/lib/branch-name";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { OrderChime } from "@/components/order-chime";
 import { salePointBasePath, salePointDisplayName } from "@/lib/sale-point";
@@ -33,7 +34,7 @@ import { PosSidebar } from "./pos/_components/pos-sidebar";
 export default async function PosLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const { t } = await getT();
+  const { t, locale } = await getT();
   const staff = await getCurrentStaff("pos");
 
   if (!staff) {
@@ -69,12 +70,12 @@ export default async function PosLayout({
       >
         <Link
           href="/pos"
-          className="flex flex-none items-center gap-2 border-r border-[var(--color-line)] px-4 lg:w-[268px] lg:gap-3 lg:px-6"
+          className="flex flex-none items-center gap-2 border-r border-[var(--color-line)] px-4 lg:w-[92px] lg:justify-center lg:px-0 xl:w-[268px] xl:justify-start xl:gap-3 xl:px-6"
         >
           <span className="size-3.5 flex-none bg-[var(--color-accent)]" />
           <span className="display text-[17px]">{t("nav.pos")}</span>
           {/* ชื่อสาขาเป็นข้อมูลยืนยัน ไม่ใช่ข้อมูลที่ต้องอ่านทุกวินาที — จอแคบตัดทิ้งก่อน */}
-          <span className="kicker hidden truncate sm:inline">{staff.branch.name}</span>
+          <span className="kicker hidden truncate sm:inline lg:hidden xl:inline">{branchDisplayName(staff.branch, locale)}</span>
         </Link>
 
         <div className="flex min-w-0 flex-1 items-center justify-end gap-3 px-4 lg:gap-6 lg:px-6">

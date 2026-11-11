@@ -656,6 +656,8 @@ const STAFF = [
 const SELLER = {
   tenantName: "Nhà hàng Sen Vàng",
   branchName: "Chi nhánh trung tâm",
+  /** ชื่อร้านตอนจอเป็น EN (`Branch.translations` · 2026-11-10) */
+  branchNameEn: "Central branch",
   taxId: "0312345678",
   addressLine: "128 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh",
   phone: "028 3822 1234",
@@ -677,6 +679,7 @@ const TENANT_SLUG = "sen-vang";
 const SECOND_BRANCH = {
   code: "Q7",
   name: "Chi nhánh Quận 7",
+  nameEn: "District 7 branch",
   addressLine: "45 Nguyễn Thị Thập, Quận 7, TP. Hồ Chí Minh",
   phone: "028 3777 5678",
   stations: [
@@ -715,11 +718,17 @@ async function main() {
      * สลับสกุลไม่ได้ (ยอดทุกคอลัมน์เป็นหน่วยย่อยของสกุลเดิม) ฐานเก่าที่ยังเป็นบาท
      * ต้อง `npm run db:reset` แล้ว seed ใหม่ ไม่ใช่ให้ seed ไปเขียนทับ (ดูคำเตือนท้าย main)
      */
-    update: { addressLine: SELLER.addressLine, phone: SELLER.phone },
+    // ชื่ออังกฤษเขียนทับทุกครั้งเหมือนคำแปลเมนู (แก้ในหลังร้านแล้วสั่ง seed ซ้ำ = กลับเป็นค่านี้)
+    update: {
+      addressLine: SELLER.addressLine,
+      phone: SELLER.phone,
+      translations: { en: { name: SELLER.branchNameEn } },
+    },
     create: {
       tenantId: tenant.id,
       code: "HQ",
       name: SELLER.branchName,
+      translations: { en: { name: SELLER.branchNameEn } },
       addressLine: SELLER.addressLine,
       phone: SELLER.phone,
       receiptFooter: SELLER.receiptFooter,
@@ -873,11 +882,16 @@ async function main() {
   const second = await prisma.branch.upsert({
     where: { tenantId_code: { tenantId: tenant.id, code: SECOND_BRANCH.code } },
     // เหตุผลเดียวกับ HQ: update ไม่แตะสกุลเงิน/timezone/อัตรา
-    update: { addressLine: SECOND_BRANCH.addressLine, phone: SECOND_BRANCH.phone },
+    update: {
+      addressLine: SECOND_BRANCH.addressLine,
+      phone: SECOND_BRANCH.phone,
+      translations: { en: { name: SECOND_BRANCH.nameEn } },
+    },
     create: {
       tenantId: tenant.id,
       code: SECOND_BRANCH.code,
       name: SECOND_BRANCH.name,
+      translations: { en: { name: SECOND_BRANCH.nameEn } },
       addressLine: SECOND_BRANCH.addressLine,
       phone: SECOND_BRANCH.phone,
       receiptFooter: SELLER.receiptFooter,

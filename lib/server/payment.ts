@@ -556,6 +556,8 @@ export async function getPayment(branchId: string, paymentId: string) {
        * ยอดทุกตัวยังอ่านจากคอลัมน์ของ Payment แถวนี้เหมือนเดิม
        */
       receipt: { select: { id: true, number: true } },
+      /** จ่ายผ่านธนาคารสาธิต (2026-11-07) — หน้าสรุปบอกว่ายืนยันโดย DemoPay ไม่ใช่โดยพนักงาน */
+      demoPayRequest: { select: { id: true } },
       serviceSession: {
         select: {
           // id ของรอบขายคือตัวชี้บิลของช่องทางที่เปิดพร้อมกันได้หลายใบ —

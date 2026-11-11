@@ -1,5 +1,7 @@
+import Image from "next/image";
 import Link from "next/link";
 
+import { menuPricesAreFinal } from "@/lib/bill";
 import { LiveRefresh } from "@/components/live-refresh";
 import { PriceTag } from "@/components/price-tag";
 import { PromoLineNote } from "@/components/promo-line-note";
@@ -205,11 +207,14 @@ export async function SalePointScreen({
         </div>
       ) : (
         /* จอแคบวางตะกร้าไว้ใต้เมนูเป็นแถบสรุป · จอกว้างวางไว้ขวาแบบ design เดิม */
-        <div className="flex min-h-0 flex-1 flex-col xl:flex-row">
+        <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
           <section className="flex min-h-0 min-w-0 flex-1 flex-col">
             {/* แถบหมวดเมนูเลื่อนแนวนอนได้เมื่อหมวดเยอะเกินความกว้างจอ
                 (ร้านที่มี 12 หมวดบนแท็บเล็ตแนวตั้งคือเคสปกติ ไม่ใช่เคสสุดโต่ง) */}
-            <div className="flex h-[58px] flex-none items-center gap-2 overflow-x-auto border-b border-[var(--color-line)] px-4 [scrollbar-width:none]">
+            {/* จำนวนจานอยู่ "นอก" แถวที่เลื่อนได้ (2026-11-10 · เคยอยู่ท้ายแถวแล้วถูกตัดเหลือ "8 ite" เมื่อหมวดเกือบเต็มแถว)
+                — หมวดเลื่อนในกล่องซ้าย ตัวนับปักขวาเห็นครบเสมอ */}
+            <div className="flex h-[58px] flex-none items-center border-b border-[var(--color-line)]">
+            <div className="flex h-full min-w-0 flex-1 items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
               {/* ไม่มีแท็บ "Thực đơn" ของตัวเอง — กดหมวดไหนก็คือมุมมองเมนู · "Món đã gửi" พื้นดำ ≠ หมวด (accent) */}
               <Link
                 href={`${base}?view=bills`}
@@ -238,12 +243,11 @@ export async function SalePointScreen({
                   {category.name}
                 </Link>
               ))}
+            </div>
               {!onBills ? (
-                <div className="flex flex-1 items-center justify-end px-6">
-                  <span className="kicker whitespace-nowrap">
-                    {tc("common.items", activeCategory?.items.length ?? 0)}
-                  </span>
-                </div>
+                <span className="kicker flex-none px-6 whitespace-nowrap">
+                  {tc("common.items", activeCategory?.items.length ?? 0)}
+                </span>
               ) : null}
             </div>
 
@@ -307,19 +311,32 @@ export async function SalePointScreen({
                     <li key={item.id}>
                       <Link
                         href={`${base}/menu/${item.id}`}
-                        className="flex h-[134px] flex-col justify-between bg-[var(--color-bg)] p-[18px] transition-colors hover:bg-[var(--color-accent-100)] active:bg-[var(--color-accent-200)]"
+                        className="flex h-[134px] items-stretch gap-4 bg-[var(--color-bg)] p-[18px] transition-colors hover:bg-[var(--color-accent-100)] active:bg-[var(--color-accent-200)]"
                       >
-                        <span className="display text-[19px] leading-tight text-pretty">
-                          {item.name}
-                        </span>
-                        <span className="flex w-full items-end justify-end gap-2">
-                          <PriceTag
-                            price={item.basePrice}
-                            listPrice={item.listPrice}
-                            promotionName={item.promotionName}
-                            currency={currency}
-                            className="display text-[19px]"
+                        {/* รูปเมนูบนการ์ด POS (ผู้ใช้สั่ง 2026-11-10) — จานที่ไม่มีรูปไม่เว้นช่องว่าง ชื่อกินเต็มการ์ดเหมือนเดิม */}
+                        {item.imageUrl ? (
+                          <Image
+                            src={item.imageUrl}
+                            alt=""
+                            width={98}
+                            height={98}
+                            className="size-[98px] shrink-0 rounded-[var(--radius-md)] object-cover"
                           />
+                        ) : null}
+                        <span className="flex min-w-0 flex-1 flex-col justify-between">
+                          {/* มีรูปแล้วคอลัมน์ชื่อแคบลง — ชื่อยาวเคยตกสี่บรรทัดชนราคา จึงลดเป็น 16px + ตัดที่สามบรรทัด */}
+                          <span className="display line-clamp-3 text-[16px] leading-tight text-pretty">
+                            {item.name}
+                          </span>
+                          <span className="flex w-full items-end justify-end gap-2">
+                            <PriceTag
+                              price={item.basePrice}
+                              listPrice={item.listPrice}
+                              promotionName={item.promotionName}
+                              currency={currency}
+                              className="display text-[19px]"
+                            />
+                          </span>
                         </span>
                       </Link>
                     </li>
@@ -337,10 +354,13 @@ export async function SalePointScreen({
                 </p>
               ) : (
                 cart.items.map((line) => (
+                  // สองแถว: ชื่อ + ราคา / ตัวเพิ่มลดชิดขวา (2026-11-10) — แถวเดียวเดิมบีบชื่อเหลือคำละบรรทัด
+                  // เมื่อตะกร้ากว้าง 340px (iPad แนวนอน) เพราะตัวเพิ่มลด + ราคากินที่ไปเกือบครึ่ง
                   <div
                     key={line.id}
-                    className="flex items-start gap-3 border-b border-[var(--color-neutral-300)] px-6 py-4"
+                    className="flex flex-col gap-2 border-b border-[var(--color-neutral-300)] px-6 py-4"
                   >
+                    <div className="flex items-start gap-3">
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
                       <span className="display text-[16px]">{line.nameSnapshot}</span>
                       {line.modifiers.length > 0 ? (
@@ -361,23 +381,26 @@ export async function SalePointScreen({
                       ) : null}
                     </div>
 
-                    <PosLineControls
-                      tableId={table.id}
-                      sessionId={sessionId}
-                      orderItemId={line.id}
-                      quantity={line.quantity}
-                    />
-
-                    <span className="display min-w-16 shrink-0 text-right text-[16px] leading-[38px] whitespace-nowrap">
+                    <span className="display min-w-16 shrink-0 text-right text-[16px] whitespace-nowrap">
                       {formatMoney(line.lineTotal, currency)}
                     </span>
+                    </div>
+
+                    <div className="flex justify-end">
+                      <PosLineControls
+                        tableId={table.id}
+                        sessionId={sessionId}
+                        orderItemId={line.id}
+                        quantity={line.quantity}
+                      />
+                    </div>
                   </div>
                 ))
               )}
             </div>
 
             <div className="flex flex-none flex-col gap-2 border-t border-[var(--color-line)] px-6 py-4">
-              <p className="kicker">{t("common.taxHint")}</p>
+              {menuPricesAreFinal(staff.branch) ? null : <p className="kicker">{t("common.taxHint")}</p>}
 
               <div className="rule my-2" />
 

@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { branchDisplayName } from "@/lib/branch-name";
 import { LiveRefresh } from "@/components/live-refresh";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { PriceTag } from "@/components/price-tag";
@@ -66,7 +67,7 @@ export default async function CustomerMenuPage({
         {/* หน้านี้คือ "หน้าล็อกอิน" ของลูกค้า — ต้องเลือกภาษาได้ก่อนกดอะไรทั้งนั้น */}
         <div className="flex flex-col gap-1">
           <div className="flex items-center justify-between gap-3">
-            <p className="truncate text-xs tracking-wide text-neutral-500 uppercase">{branch.name}</p>
+            <p className="truncate text-xs tracking-wide text-neutral-500 uppercase">{branchDisplayName(branch, locale)}</p>
             <LocaleSwitcher className="shrink-0 text-neutral-700" />
           </div>
           <h1 className="text-3xl font-semibold">{t("salePoint.tableNamed", { name: table.name })}</h1>
@@ -105,7 +106,7 @@ export default async function CustomerMenuPage({
     <>
       <CustomerHeader
         tableName={table.name}
-        branchName={branch.name}
+        branch={branch}
         currency={currency}
         cart={{
           href: `/t/${table.tableCode}/cart`,

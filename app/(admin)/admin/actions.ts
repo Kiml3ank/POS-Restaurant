@@ -633,6 +633,7 @@ export async function updateBusinessInfoAction(
     tenantName: String(formData.get("tenantName") ?? ""),
     taxId: String(formData.get("taxId") ?? ""),
     branchName: String(formData.get("branchName") ?? ""),
+    branchNameEn: String(formData.get("branchNameEn") ?? ""),
     addressLine: String(formData.get("addressLine") ?? ""),
     phone: String(formData.get("phone") ?? ""),
     receiptFooter: String(formData.get("receiptFooter") ?? ""),

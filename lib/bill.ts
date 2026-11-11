@@ -26,6 +26,18 @@
  */
 
 /** อัตราที่ใช้คิดบิลหนึ่งใบ — หน่วยเป็น basis point (1000 = 10.00%) */
+/**
+ * ราคาบนเมนู = ราคาที่ลูกค้าจ่ายจริงไหม (feedback ผู้ใช้ 2026-11-07: "ไม่แสดง VAT/ค่าบริการ รวมไว้ในราคาอาหาร")
+ *
+ * true เมื่อร้านตั้ง **ค่าบริการ 0%** และ **ราคารวม VAT แล้ว** → ยอดรวม = ผลบวกราคาอาหารพอดี
+ * จอจึงไม่ต้องมีบรรทัด "ก่อน VAT / VAT ที่รวมอยู่" และไม่ต้องเตือนลูกค้าว่า "ยังไม่รวม VAT/ค่าบริการ"
+ * · VAT ยังถูกคิดและ snapshot ลง `Payment` เหมือนเดิม (รายงาน/ใบกำกับภาษีไทยยังแสดงตามกฎหมาย) — นี่คือเรื่องการแสดงผลเท่านั้น
+ * · ตั้งได้ที่ `/admin/settings/tax` (เจ้าของร้าน)
+ */
+export function menuPricesAreFinal(rates: { serviceChargeBp: number; pricesIncludeVat: boolean }): boolean {
+  return rates.serviceChargeBp === 0 && rates.pricesIncludeVat;
+}
+
 export type BillRates = {
   /** เซอร์วิสชาร์จ เช่น 1000 = 10% · 0 = ร้านไม่เก็บ */
   serviceChargeBp: number;

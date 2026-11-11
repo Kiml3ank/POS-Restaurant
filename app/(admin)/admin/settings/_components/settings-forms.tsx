@@ -176,6 +176,7 @@ export function BusinessInfoForm({
   tenantName,
   taxId,
   branchName,
+  branchNameEn,
   addressLine,
   phone,
   receiptFooter,
@@ -185,6 +186,8 @@ export function BusinessInfoForm({
   tenantName: string;
   taxId: string | null;
   branchName: string;
+  /** ชื่อร้านภาษาอังกฤษจาก `Branch.translations` (ว่าง = ยังไม่ตั้ง) */
+  branchNameEn: string;
   addressLine: string | null;
   phone: string | null;
   receiptFooter: string | null;
@@ -243,6 +246,18 @@ export function BusinessInfoForm({
             required
             maxLength={120}
             defaultValue={branchName}
+            className="input h-12"
+          />
+        </label>
+
+        <label className="flex flex-col gap-1">
+          <span className="kicker">{t("admin.settings.branchNameEn")}</span>
+          <input
+            name="branchNameEn"
+            type="text"
+            maxLength={120}
+            defaultValue={branchNameEn}
+            placeholder={branchName}
             className="input h-12"
           />
         </label>

@@ -421,7 +421,8 @@ export function PosLineControls({
         <input type="hidden" name="quantity" value={quantity - 1} />
         <SubmitButton
           pendingLabel="…"
-          className={quantity === 1 ? "text-[13px]" : undefined}
+          // ขนาดอยู่ที่ .stepper-remove ใน globals.css — utility text-[13px] แพ้ `all: unset` ของ .stepper button
+          className={quantity === 1 ? "stepper-remove" : undefined}
         >
           {quantity === 1 ? t("common.remove") : "−"}
         </SubmitButton>

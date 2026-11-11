@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { branchDisplayName } from "@/lib/branch-name";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { canAccessScreen, canEditMenu, canManageChain, canViewDashboard, staffRoleKey } from "@/lib/rbac";
 import { getT } from "@/lib/server/locale";
@@ -22,7 +23,7 @@ import { AdminNav } from "./admin/_components/admin-nav";
 export default async function AdminLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const { t } = await getT();
+  const { t, locale } = await getT();
   const staff = await getCurrentStaff("admin");
 
   // หน้าใส่ PIN — ยังไม่มีใครล็อกอิน จึงไม่มีแถบหัวจอและไม่มีเมนูข้าง
@@ -46,7 +47,7 @@ export default async function AdminLayout({
             ชื่อสาขาที่กำลังจัดการ — **ทุกตำแหน่งต้องเห็น** ตั้งแต่ก้อนเชน เพราะเจ้าของสลับสาขาได้
             แล้วแถบนี้คือที่เดียวที่บอกว่ากำลังยืนอยู่ในนามสาขาไหน
           */}
-          <span className="kicker hidden truncate sm:inline">{staff.branch.name}</span>
+          <span className="kicker hidden truncate sm:inline">{branchDisplayName(staff.branch, locale)}</span>
         </Link>
 
         {/*
