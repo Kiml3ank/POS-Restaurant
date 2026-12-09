@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { salePointKey } from "@/lib/sale-point";
+import { isDineIn, salePointKey } from "@/lib/sale-point";
 import { getSettings } from "@/lib/server/settings";
 
 import { DeleteTableForm, RotateQrForm, TableForm } from "../_components/settings-forms";
@@ -59,7 +59,7 @@ export default async function SalePointSettingsPage() {
                       <span className="display text-[15px]">{table.name}</span>
                       <span className="kicker">
                         {t(salePointKey(table.kind))}
-                        {table.kind === "DINE_IN" ? ` · ${tc("pos.card.seats", table.seats)}` : ""}
+                        {isDineIn(table.kind) ? ` · ${tc("pos.card.seats", table.seats)}` : ""}
                       </span>
                     </>
                   }
@@ -69,7 +69,7 @@ export default async function SalePointSettingsPage() {
                         พิมพ์ใบเดียว (หลังออก QR ใหม่ / QR หาย) — อยู่บนแถวเลย ไม่ต้องกางก่อน (ผู้ใช้หาไม่เจอตอนพับไว้ 2026-09-28)
                         · ลิงก์ใน <summary> กดแล้วไปหน้าพิมพ์ ไม่กางแถว
                       */}
-                      {table.kind === "DINE_IN" ? (
+                      {isDineIn(table.kind) ? (
                         <Link href={`/admin/settings/qr?table=${table.id}`} className="btn btn-secondary h-9 text-[13px]">
                           {t("admin.qr.printOne")}
                         </Link>
@@ -86,7 +86,7 @@ export default async function SalePointSettingsPage() {
                     เวลากล้องสแกนไม่ติด (เหตุผลเดียวกับที่ตัวอักษรของรหัสตัด 0/O และ 1/l ออก)
                     · ห้ามใช้ `.kicker` (แปลงเป็นตัวพิมพ์ใหญ่ รหัสโต๊ะเป็นตัวเล็ก)
                   */}
-                  {table.kind === "DINE_IN" ? (
+                  {isDineIn(table.kind) ? (
                     <div className="flex flex-wrap items-center gap-2">
                       <code className="text-[13px] text-[var(--color-neutral-700)]">/t/{table.tableCode}</code>
                       <RotateQrForm tableId={table.id} tableName={table.name} />

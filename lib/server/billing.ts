@@ -162,7 +162,9 @@ async function buildBill(
       /** เวลาที่เริ่มเลือก (ตะกร้าถูกสร้างตอนใส่ชิ้นแรก) กับเวลาส่ง — แสดงบนหน้าคิดเงิน (feedback อาจารย์ 2026-11-07) */
       orderCreatedAt: order.createdAt,
       orderPlacedAt: order.placedAt,
+      /** ชื่อหลัก ณ เวลาสั่ง — ใบที่พิมพ์ใช้ตัวนี้ · จอพนักงานแปลด้วย `menuItemId` (`staffLineNames()`) */
       name: item.nameSnapshot,
+      menuItemId: item.menuItemId,
       quantity: item.quantity,
       // ราคาต่อชิ้นที่คิดจริง (หลังโปร) — ให้ unitPrice × quantity = lineTotal บนจอเสมอ
       unitPrice: item.unitPriceSnapshot - item.unitDiscount + item.modifierTotal,
@@ -173,6 +175,8 @@ async function buildBill(
       status: item.status,
       note: item.note,
       modifiers: item.modifiers.map((modifier) => modifier.nameSnapshot),
+      /** ตัวเลือกพร้อม id (ลำดับเดียวกับ `modifiers`) — ให้จอพนักงานหาคำแปลได้ · ใบที่พิมพ์ยังใช้ `modifiers` */
+      modifierRefs: item.modifiers.map((modifier) => ({ modifierId: modifier.modifierId, name: modifier.nameSnapshot })),
     })),
   );
 

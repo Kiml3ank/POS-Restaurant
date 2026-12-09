@@ -17,6 +17,7 @@ import type { DemoPayPanel } from "@/lib/server/demo-bank";
 import type { PaymentReceipt } from "@/lib/server/payment";
 import { prisma } from "@/lib/server/db";
 import { getT } from "@/lib/server/locale";
+import { staffLineNames } from "@/lib/server/menu-i18n-lines";
 import { appOrigin } from "@/lib/server/request-origin";
 import type { CurrentStaff } from "@/lib/server/staff-session";
 
@@ -64,9 +65,15 @@ export async function BillScreen({
   /** QR ธนาคารสาธิตของบิลนี้ (จาก `?qr=`) — null = ยังไม่ได้สร้าง */
   demoPay?: DemoPayPanel | null;
 }) {
-  const { t, tc } = await getT();
+  const { t, tc, locale } = await getT();
   const { table, session, lines, bill, discountBp, unservedCount, isEmpty } = detail;
   const currency = detail.branch.currency;
+  // ชื่อจาน/ตัวเลือกตามภาษาจอ (ทาง ก · 2026-11-25) — ใบที่พิมพ์ยังใช้ชื่อหลักจาก snapshot
+  const names = await staffLineNames(
+    detail.branch.tenantId,
+    lines.map((line) => ({ menuItemId: line.menuItemId, modifierIds: line.modifierRefs.map((modifier) => modifier.modifierId) })),
+    locale,
+  );
 
   /**
    * รายชื่อพนักงานสำหรับช่อง "ใครกิน" (บทที่ 13)
@@ -143,10 +150,10 @@ export async function BillScreen({
                   {lines.map((line) => (
                     <tr key={line.id}>
                       <td>
-                        <span className="display text-[15px]">{line.name}</span>
+                        <span className="display text-[15px]">{names.item(line.menuItemId, line.name)}</span>
                         {line.modifiers.length > 0 ? (
                           <span className="block text-xs text-[var(--color-neutral-700)]">
-                            {line.modifiers.join(" · ")}
+                            {line.modifierRefs.map((modifier) => names.modifier(modifier.modifierId, modifier.name)).join(" · ")}
                           </span>
                         ) : null}
                         {line.note ? (
@@ -373,6 +380,11 @@ export async function PaidSummary({ receipt, base }: { receipt: PaymentReceipt; 
   const { t, locale } = await getT();
   const { payment, lines } = receipt;
   const currency = payment.currency;
+  const names = await staffLineNames(
+    payment.branch.tenantId,
+    lines.map((line) => ({ menuItemId: line.menuItemId, modifierIds: line.modifierRefs.map((modifier) => modifier.modifierId) })),
+    locale,
+  );
   /**
    * หัวเรื่องของหน้าสรุปต้องพูดภาษาของช่องทางที่ขาย ไม่ใช่ "โต๊ะ" เสมอ
    * — บิลซื้อกลับที่ขึ้นว่า "โต๊ะ เคาน์เตอร์ซื้อกลับ" อ่านแล้วสะดุดทุกครั้ง
@@ -437,10 +449,10 @@ export async function PaidSummary({ receipt, base }: { receipt: PaymentReceipt; 
                 className="flex items-start justify-between gap-4 border-b border-[var(--color-divider)] px-5 py-3 sm:px-6"
               >
                 <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="display text-[15px]">{line.name}</span>
+                  <span className="display text-[15px]">{names.item(line.menuItemId, line.name)}</span>
                   {line.modifiers.length > 0 ? (
                     <span className="text-xs text-[var(--color-neutral-700)]">
-                      {line.modifiers.join(" · ")}
+                      {line.modifierRefs.map((modifier) => names.modifier(modifier.modifierId, modifier.name)).join(" · ")}
                     </span>
                   ) : null}
                   <PromoLineNote

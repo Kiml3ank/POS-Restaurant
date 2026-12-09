@@ -1,7 +1,6 @@
 import "server-only";
 
 import type { Prisma } from "@/lib/generated/prisma/client";
-import type { StaffScreenKind } from "@/lib/generated/prisma/enums";
 import { canActInBranch, type StaffScreen } from "@/lib/rbac";
 import { STAFF_SCREEN_KIND } from "@/lib/staff-session-cookie";
 import { prisma } from "@/lib/server/db";
@@ -223,5 +222,3 @@ export async function purgeExpiredStaffSessions(olderThanDays = 30) {
   const result = await prisma.staffSession.deleteMany({ where: { expiresAt: { lt: cutoff } } });
   return result.count;
 }
-
-export type StaffScreenKindValue = StaffScreenKind;

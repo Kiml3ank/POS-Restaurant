@@ -144,11 +144,3 @@ export const KITCHEN_ITEM_STATUSES = [
   "IN_PROGRESS",
   "READY",
 ] as const satisfies readonly OrderItemStatus[];
-
-/** สถานะที่ถือว่า "ยังเปิดอยู่" — ใช้หาบิลค้างของโต๊ะในบทที่ 9-10 */
-export const OPEN_ORDER_STATUSES = [
-  "PLACED",
-  "IN_PROGRESS",
-  "READY",
-  "SERVED",
-] as const satisfies readonly OrderStatus[];

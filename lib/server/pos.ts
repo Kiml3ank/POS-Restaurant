@@ -3,7 +3,7 @@ import "server-only";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { canCancelOrderItem } from "@/lib/rbac";
 import { REALTIME_EVENT_VERSION, type RealtimeEventType } from "@/lib/realtime-events";
-import { needsQueueNumber } from "@/lib/sale-point";
+import { isDineIn, needsQueueNumber } from "@/lib/sale-point";
 import { getSessionBill } from "@/lib/server/billing";
 import { recalculateOrderSubtotal } from "@/lib/server/cart";
 import { prisma } from "@/lib/server/db";
@@ -301,7 +301,7 @@ export async function openSalePointSession(staff: CurrentStaff, tableId: string)
     return { ok: false as const, errorKey: "error.sale_point_not_found" as const };
   }
 
-  if (table.kind === "DINE_IN") {
+  if (isDineIn(table.kind)) {
     return { ok: false as const, errorKey: "error.sale_point_is_table" as const };
   }
 

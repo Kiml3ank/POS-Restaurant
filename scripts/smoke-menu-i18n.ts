@@ -4,6 +4,7 @@ import { buildMenuTranslations, dishTranslations, localizedMenuText, readMenuTra
 import { translateDish } from "@/lib/server/dish-translate";
 import { prisma } from "@/lib/server/db";
 import { getCustomerMenu, getCustomerMenuItem } from "@/lib/server/menu";
+import { staffLineNames } from "@/lib/server/menu-i18n-lines";
 import {
   setMenuItemModifierGroups,
   upsertCategory,
@@ -176,6 +177,31 @@ async function main() {
     check("ส่ง null = ล้างคำแปล", cleared.translations === null);
     const fallback = findItem(await getCustomerMenu(owner.branch, "en"));
     check("ล้างแล้ว EN ตกกลับชื่อหลัก", fallback?.name === "I18N Cơm thử 2", fallback?.name);
+
+    // ── 5. ชื่อบรรทัดบนจอพนักงาน (ทาง ก · 2026-11-25) ─────────────────────
+    // ค่าที่คาดหวังอ่านจาก translations ในฐาน ไม่เขียนชื่อไว้เอง (ชื่อเปลี่ยนตาม seed)
+    const [seedItem, seedMod] = await Promise.all([
+      prisma.menuItem.findUniqueOrThrow({ where: { id: "seed-item-krapao" } }),
+      prisma.modifier.findUniqueOrThrow({ where: { id: "seed-mod-size-large" } }),
+    ]);
+    const staffLines = [
+      { menuItemId: seedItem.id, modifierIds: [seedMod.id] },
+      { menuItemId: "smoke-item-not-in-db", modifierIds: ["smoke-mod-not-in-db"] },
+    ];
+    const enNames = await staffLineNames(owner.branch.tenantId, staffLines, "en");
+    const viNames = await staffLineNames(owner.branch.tenantId, staffLines, "vi");
+    const enItem = readMenuTranslation(seedItem.translations, "en", "name");
+    const enMod = readMenuTranslation(seedMod.translations, "en", "name");
+    check("seed มีคำแปล EN ให้ทดสอบ (เทสต์นี้ต้องแปลได้จริง)", Boolean(enItem && enMod), `${enItem} · ${enMod}`);
+    check("จอพนักงาน EN: ชื่อจาน = คำแปล", enNames.item(seedItem.id, seedItem.name) === enItem, enNames.item(seedItem.id, seedItem.name));
+    check("จอพนักงาน EN: ตัวเลือก = คำแปล", enNames.modifier(seedMod.id, seedMod.name) === enMod, enNames.modifier(seedMod.id, seedMod.name));
+    check("จอพนักงาน VI: ชื่อหลักจาก snapshot", viNames.item(seedItem.id, "SNAP") === "SNAP" && viNames.modifier(seedMod.id, "SNAPMOD") === "SNAPMOD");
+    check(
+      "จอพนักงาน EN: ไม่มีคำแปล = snapshot (ไม่มีช่องว่าง)",
+      enNames.item("smoke-item-not-in-db", "SNAP") === "SNAP" && enNames.modifier("smoke-mod-not-in-db", "SNAPMOD") === "SNAPMOD",
+    );
+    const otherTenant = await staffLineNames("smoke-tenant-that-does-not-exist", staffLines, "en");
+    check("ไม่อ่านคำแปลข้ามเชน (tenantId อื่น = snapshot)", otherTenant.item(seedItem.id, "SNAP") === "SNAP");
   } finally {
     if (created.item) {
       await prisma.menuItemModifierGroup.deleteMany({ where: { menuItemId: created.item } });

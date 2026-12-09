@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { BrandLogo } from "@/components/brand-logo";
 import { DemoLoginHint, demoHintsEnabled } from "@/components/demo-login-hint";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { StaffLoginPanel } from "@/components/staff-login-panel";
@@ -50,20 +51,15 @@ export default async function PosLoginPage({
   return (
     <main className="grid flex-1 grid-cols-1 xl:grid-cols-[1fr_620px]">
       <div className="flex min-w-0 flex-col justify-between gap-10 border-b border-[var(--color-line)] p-6 sm:p-10 xl:border-r xl:border-b-0 xl:p-16">
-        <div className="flex flex-col gap-4">
-          {/* ต้องเลือกภาษาได้ตั้งแต่หน้านี้ — คนที่อ่านหน้าล็อกอินไม่ออกไปถึงปุ่มในแถบหัวจอไม่ได้ */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="kicker kicker-accent">{t("pos.login.kicker")}</p>
-            <LocaleSwitcher />
-          </div>
-          <p className="display text-[40px] leading-[0.92] tracking-[-0.03em] sm:text-[56px] xl:text-[76px]">
-            {t("pos.login.hero1")}
-            <br />
-            {t("pos.login.hero2")}
-          </p>
-          <p className="max-w-[420px] leading-relaxed text-[var(--color-neutral-700)]">
-            {t("pos.login.intro")}
-          </p>
+        {/* ต้องเลือกภาษาได้ตั้งแต่หน้านี้ — คนที่อ่านหน้าล็อกอินไม่ออกไปถึงปุ่มในแถบหัวจอไม่ได้ */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="kicker kicker-accent">{t("pos.login.kicker")}</p>
+          <LocaleSwitcher />
+        </div>
+
+        {/* คอลัมน์ซ้ายเหลือแค่โลโก้ร้าน (ผู้ใช้สั่ง 2026-12-09 แทนหัวเรื่องตัวโต + คำอธิบาย) · จอกว้างขยายเต็มคอลัมน์ */}
+        <div className="flex flex-1 items-center justify-center py-2 xl:py-0">
+          <BrandLogo className="w-[240px] sm:w-[380px] xl:w-full xl:max-w-[620px]" />
         </div>
 
         {/* กล่องล่างมีแค่คำใบ้ทดลอง — ปิดแล้วไม่เหลือเส้นคั่นลอย ๆ */}

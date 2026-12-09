@@ -5,7 +5,11 @@ import { readMenuTranslation } from "@/lib/menu-i18n";
 import { prisma } from "@/lib/server/db";
 
 /**
- * ชื่อแปลของบรรทัดในตะกร้า/ออร์เดอร์ **สำหรับหน้าจอลูกค้าเท่านั้น** (2026-09-26)
+ * ชื่อแปลของบรรทัดในตะกร้า/ออร์เดอร์ **สำหรับแสดงบนจอ** — จอลูกค้า (2026-09-26) และจอพนักงาน POS
+ * (ตะกร้า · ออร์เดอร์ที่ส่งแล้ว · หน้าคิดเงิน · จอเสิร์ฟ · 2026-11-25 ผู้ใช้เลือกทาง ก ของ
+ * `archive/report/2026-11-10-bug-pos-vietnamese-line-names.md`)
+ *
+ * **ไม่ใช้กับ:** ใบที่พิมพ์ (ใบก่อนจ่าย/ใบเสร็จ = เอกสาร ต้องเป็น snapshot) · จอครัว (ผู้ใช้เลือกให้ทุกจอครัวอ่านชื่อหลักเดียวกัน) · รายงาน
  *
  * บรรทัดบิลเก็บ `nameSnapshot` (ชื่อหลัก ณ เวลาสั่ง) ซึ่งจอครัว/ใบเสร็จ/รายงานใช้ต่อไปเหมือนเดิม — ไฟล์นี้ไม่แตะบิล
  * แค่หาคำแปล "ของเมนูตัวเดียวกัน" ด้วย `menuItemId`/`modifierId` ให้ลูกค้าที่เลือกภาษาอื่นอ่านตะกร้าของตัวเองออก
@@ -45,4 +49,31 @@ export async function getLineNameTranslations(
   }
 
   return { items, modifiers };
+}
+
+/** ตัวหาชื่อตามภาษาจอ — ไม่มีคำแปล/ภาษาหลัก = คืนชื่อ snapshot ที่ส่งมา (ไม่มีทางได้ช่องว่าง) */
+export type LineNameLookup = {
+  item(menuItemId: string, snapshot: string): string;
+  modifier(modifierId: string, snapshot: string): string;
+};
+
+/**
+ * รูปที่จอพนักงานใช้ — query เดียวต่อหน้า แล้วส่งตัวหาชื่อลงไปให้คอมโพเนนต์ลูก (server component ล้วน ไม่ข้ามไป client)
+ * · ข้อเสียที่ยอมรับ (ทาง ก): แก้คำแปลหลังสั่ง จอจะแสดงคำแปลใหม่ — ชื่อหลักใน snapshot และใบที่พิมพ์ไม่ขยับ
+ */
+export async function staffLineNames(
+  tenantId: string,
+  lines: { menuItemId: string; modifierIds: string[] }[],
+  locale: Locale,
+): Promise<LineNameLookup> {
+  const names = await getLineNameTranslations(
+    tenantId,
+    lines.map((line) => ({ menuItemId: line.menuItemId, modifiers: line.modifierIds.map((modifierId) => ({ modifierId })) })),
+    locale,
+  );
+
+  return {
+    item: (menuItemId, snapshot) => names.items.get(menuItemId) ?? snapshot,
+    modifier: (modifierId, snapshot) => names.modifiers.get(modifierId) ?? snapshot,
+  };
 }

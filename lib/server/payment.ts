@@ -143,11 +143,15 @@ export async function takePayment(
      * จำกัดด้วยกรอบเวลาสั้น ๆ โดยตั้งใจ — ถ้าปล่อยให้ย้อนได้ไม่จำกัด แคชเชียร์ที่
      * เปิด URL เก่าค้างไว้ตอนบ่ายแล้วกดตอนเย็น จะได้ "สำเร็จ" ทั้งที่โต๊ะนั้น
      * ผ่านลูกค้าไปอีกสามรอบแล้ว
+     *
+     * ระบุ `sessionId` มา = หาเฉพาะใบของ **บิลนั้น** ไม่ใช่ของทั้งจุดขาย (เจอ 2026-11-25) — เคาน์เตอร์มีหลายบิล
+     * ถ้าหาทั้งจุดขาย บิลที่ไม่เคยจ่ายจะได้ "สำเร็จ" พร้อมใบของลูกค้าอีกคนที่เพิ่งจ่าย
      */
     const recent = await prisma.payment.findFirst({
       where: {
         branchId: staff.branchId,
         serviceSession: { salePointId: table.id },
+        ...(input.sessionId ? { serviceSessionId: input.sessionId } : {}),
         paidAt: { gt: new Date(Date.now() - RECENT_PAYMENT_WINDOW_MS) },
       },
       orderBy: { paidAt: "desc" },
@@ -462,17 +466,11 @@ export async function takePayment(
 }
 
 /**
- * ยกเลิก transaction พร้อมข้อความที่พนักงานอ่านรู้เรื่อง
+ * ยกเลิก transaction พร้อม **คีย์** ข้อความ (ไม่ใช่ประโยค) ให้หน้าจอแปล
  *
- * ต้อง throw ไม่ใช่ return เพราะเงื่อนไขพวกนี้เจอหลังจากที่เราปิดรอบโต๊ะไปแล้ว
+ * ⚠ ต้อง throw ไม่ใช่ return เพราะเงื่อนไขพวกนี้เจอหลังจากที่เราปิดรอบโต๊ะไปแล้ว
  * (คำสั่งแรกใน transaction) — ถ้า return เฉย ๆ รอบโต๊ะจะถูกปิดทิ้งโดยไม่ได้รับเงิน
- * การ throw คือสิ่งที่ทำให้ Prisma rollback ทุกอย่างกลับไปเหมือนไม่มีอะไรเกิดขึ้น
- */
-/**
- * ⚠ ต้อง throw เพื่อให้ transaction rollback — return เฉย ๆ จะปิดรอบโต๊ะ
- * ไปแล้วโดยไม่ได้รับเงิน (กฎบทที่ 11)
- *
- * แบก **คีย์** ไม่ใช่ประโยค ด้วยเหตุผลเดียวกับที่อื่นทั้งไฟล์
+ * การ throw คือสิ่งที่ทำให้ Prisma rollback ทุกอย่างกลับไปเหมือนไม่มีอะไรเกิดขึ้น (กฎบทที่ 11)
  */
 class PaymentAbort extends Error {
   constructor(
@@ -549,7 +547,8 @@ export async function getPayment(branchId: string, paymentId: string) {
        * — นี่เป็นข้อมูลการแสดงผล ไม่ใช่ตัวเลขเงิน จึงอ่านจาก Branch ได้
        * (ตัวเลขเงินทุกตัวยังอ่านจาก snapshot ในแถวนี้เท่านั้น)
        */
-      branch: { select: { timezone: true, code: true } },
+      // tenantId: จอสรุปหลังจ่ายหาชื่อแปลของบรรทัด (`staffLineNames()` กรองด้วยเชนเสมอ)
+      branch: { select: { timezone: true, code: true, tenantId: true } },
       /**
        * เอกสารที่ออกให้การรับเงินครั้งนี้ (บทที่ 12) — เอามาแค่ id กับเลขที่
        * เพื่อให้หน้าสรุปการรับเงินมีปุ่มไปหน้าใบเสร็จได้ **ไม่ใช่เพื่อเอาไปแสดงยอด**
@@ -592,6 +591,7 @@ export async function getPayment(branchId: string, paymentId: string) {
       id: item.id,
       orderNumber: order.orderNumber,
       name: item.nameSnapshot,
+      menuItemId: item.menuItemId,
       quantity: item.quantity,
       // ราคาต่อชิ้นหลังโปร — ส่วนลดอ่านจาก snapshot ของบรรทัด (พิมพ์ซ้ำได้ผลเดิมแม้โปรถูกแก้/ลบ)
       unitPrice: item.unitPriceSnapshot - item.unitDiscount + item.modifierTotal,
@@ -599,6 +599,8 @@ export async function getPayment(branchId: string, paymentId: string) {
       promotionName: item.promotionNameSnapshot,
       promotionDiscount: item.unitDiscount * item.quantity,
       modifiers: item.modifiers.map((modifier) => modifier.nameSnapshot),
+      // ตัวเลือกพร้อม id ให้จอพนักงานแปล (เหมือน billing.ts) · ใบเสร็จที่พิมพ์ใช้ `modifiers` ชื่อหลัก
+      modifierRefs: item.modifiers.map((modifier) => ({ modifierId: modifier.modifierId, name: modifier.nameSnapshot })),
     })),
   );
   const promotionTotal = lines.reduce((sum, line) => sum + line.promotionDiscount, 0);

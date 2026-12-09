@@ -2,9 +2,9 @@
 
 ## I. Đánh giá kết quả đạt được
 
-Qua quá trình nghiên cứu và triển khai, đề tài "Xây dựng hệ thống quản lý điểm bán hàng cho nhà hàng (Restaurant POS)" đã đạt được những kết quả sau:
+Qua quá trình nghiên cứu và triển khai, đề tài "Xây dựng hệ thống quản lý điểm bán hàng đa chi nhánh cho lĩnh vực ăn uống trên nền tảng Web" đã đạt được những kết quả sau:
 
-- Xây dựng thành công hệ thống POS nhà hàng gồm **bốn màn hình phối hợp theo thời gian thực** trên cùng một bộ dữ liệu: khách hàng gọi món qua đường dẫn riêng của từng bàn, nhân viên phục vụ/thu ngân, bếp (Kitchen Display System), và hậu đài quản lý.
+- Xây dựng thành công hệ thống POS nhà hàng **LAORUM POS** gồm **bốn màn hình phối hợp theo thời gian thực** trên cùng một bộ dữ liệu: khách hàng gọi món qua đường dẫn riêng của từng bàn, nhân viên phục vụ/thu ngân, bếp (Kitchen Display System), và hậu đài quản lý.
 - Thiết kế thực đơn theo mô hình ba lớp (danh mục → món ăn → nhóm tùy chọn) đủ linh hoạt để mô tả các biến thể món ăn (kích cỡ, độ cay, độ ngọt, topping) mà không cần thiết kế cứng theo từng loại tùy chọn.
 - Toàn bộ phép tính tiền tệ (giá món, phí dịch vụ, thuế, giảm giá) được thực hiện bằng số nguyên tuyệt đối, loại bỏ hoàn toàn sai số làm tròn — có kiểm thử tự động xác nhận bằng số liệu thực tế.
 - Xây dựng đầy đủ luồng nghiệp vụ từ mở bàn, gọi món, chế biến, tính tiền, thanh toán đến phát hành hóa đơn với số thứ tự liên tục theo chi nhánh.

@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { BrandLogo } from "@/components/brand-logo";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import type { MessageKey } from "@/lib/i18n/vi";
 import { prisma } from "@/lib/server/db";
@@ -58,7 +59,8 @@ export default async function DevIndexPage() {
           <p className="text-xs tracking-wide text-neutral-500 uppercase">{t("dev.kicker")}</p>
           <LocaleSwitcher className="text-neutral-700" />
         </div>
-        <h1 className="text-3xl font-semibold">{t("app.title")}</h1>
+        <BrandLogo className="mt-2 w-[240px]" />
+        <h1 className="sr-only">{t("app.title")}</h1>
       </header>
 
       <section

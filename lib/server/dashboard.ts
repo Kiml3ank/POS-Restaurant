@@ -3,6 +3,7 @@ import "server-only";
 import type { PaymentMethod, SalePointKind } from "@/lib/generated/prisma/enums";
 import { AUDIT_SENSITIVE_ACTIONS } from "@/lib/audit-log";
 import { canViewDashboard } from "@/lib/rbac";
+import { isDineIn } from "@/lib/sale-point";
 import { branchTodayRangeUtc } from "@/lib/server/branch-time";
 import { countGuestDevicesToday } from "@/lib/server/guest-device-store";
 import { prisma } from "@/lib/server/db";
@@ -175,8 +176,8 @@ async function buildDashboard(staff: CurrentStaff) {
 
     now: {
       openBills: openSessions.length,
-      openDineIn: openSessions.filter((session) => session.salePoint.kind === "DINE_IN").length,
-      openTakeaway: openSessions.filter((session) => session.salePoint.kind !== "DINE_IN").length,
+      openDineIn: openSessions.filter((session) => isDineIn(session.salePoint.kind)).length,
+      openTakeaway: openSessions.filter((session) => !isDineIn(session.salePoint.kind)).length,
       /** ยอดที่ยังไม่ได้เก็บของบิลที่เปิดอยู่ — ค่าอาหารดิบ ยังไม่บวก VAT/ค่าบริการ */
       openSubtotal: openSessions.reduce(
         (sum, session) =>

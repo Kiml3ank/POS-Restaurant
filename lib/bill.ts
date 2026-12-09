@@ -25,7 +25,6 @@
  *   (77 กับ 70) ซึ่งเป็นตัวเลขที่ต้องปรากฏบนใบกำกับภาษีในบทที่ 12
  */
 
-/** อัตราที่ใช้คิดบิลหนึ่งใบ — หน่วยเป็น basis point (1000 = 10.00%) */
 /**
  * ราคาบนเมนู = ราคาที่ลูกค้าจ่ายจริงไหม (feedback ผู้ใช้ 2026-11-07: "ไม่แสดง VAT/ค่าบริการ รวมไว้ในราคาอาหาร")
  *
@@ -38,6 +37,7 @@ export function menuPricesAreFinal(rates: { serviceChargeBp: number; pricesInclu
   return rates.serviceChargeBp === 0 && rates.pricesIncludeVat;
 }
 
+/** อัตราที่ใช้คิดบิลหนึ่งใบ — หน่วยเป็น basis point (1000 = 10.00%) */
 export type BillRates = {
   /** เซอร์วิสชาร์จ เช่น 1000 = 10% · 0 = ร้านไม่เก็บ */
   serviceChargeBp: number;

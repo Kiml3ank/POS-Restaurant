@@ -12,7 +12,7 @@ Mỗi slide có: lời nói gợi ý + thời lượng ước tính. Tổng kho�
 ### Slide 1 — Trang bìa (15 giây)
 
 > Em xin chào thầy/cô và các bạn. Em tên là [họ tên], hôm nay em xin trình bày đề tài
-> "Xây dựng hệ thống quản lý điểm bán hàng cho nhà hàng" — hay gọi tắt là Restaurant POS,
+> "Xây dựng hệ thống quản lý điểm bán hàng đa chi nhánh cho lĩnh vực ăn uống trên nền tảng Web" — hay gọi tắt là LAORUM POS,
 > dưới sự hướng dẫn của thầy/cô [tên GVHD].
 
 ### Slide 2 — Lý do chọn đề tài (30 giây)

@@ -12,8 +12,8 @@ import type { Dictionary } from "./vi";
  */
 export const en: Dictionary = {
   // ── ทั่วไป ────────────────────────────────────────────────────────────
-  "app.title": "Restaurant POS",
-  "app.description": "Restaurant POS — customer / staff / prep / back office",
+  "app.title": "LAORUM POS",
+  "app.description": "LAORUM POS — customer / staff / prep / back office",
   "common.save": "Save",
   "common.cancel": "Cancel",
   "common.confirm": "Confirm",
@@ -532,9 +532,6 @@ export const en: Dictionary = {
   "kds.elapsed.justNow": "Just now",
   "kds.elapsed.minutes": "{count} min",
   "kds.login.kicker": "Prep display · all stations",
-  "kds.login.hero1": "PREP",
-  "kds.login.hero2": "DISPLAY",
-  "kds.login.intro": "Enter your PIN to open the display. Orders arrive automatically — every time you accept or finish an item, it's timestamped under your name.",
   "kds.login.submit": "Open prep display",
 
   "common.items.one": "{count} item",
@@ -543,9 +540,6 @@ export const en: Dictionary = {
   "common.saving": "Saving...",
 
   "pos.login.kicker": "Staff terminal · Counter 01",
-  "pos.login.hero1": "POINT OF",
-  "pos.login.hero2": "SALE",
-  "pos.login.intro": "Enter your PIN to start your shift. Every bill, cancellation, and closed table is recorded under your name until you lock the screen.",
   "pos.module.aria": "Modules",
   "pos.module.tables": "Table map / Order",
   "pos.module.serve": "Ready to serve",
@@ -955,9 +949,6 @@ export const en: Dictionary = {
   "admin.nav.settingsHint": "Tax · Store info · Stations",
   "admin.nav.backToPos": "Back to POS",
   "admin.login.kicker": "Back office · Menu & items",
-  "admin.login.hero1": "BACK",
-  "admin.login.hero2": "OFFICE",
-  "admin.login.intro": "Edit items, prices and option groups · items that run out mid-shift can be switched off here, and customers' phones with the menu open update on their own.",
   "admin.login.auditNote": "Every change is recorded with who made it and the before/after values.",
   "admin.login.submit": "Enter back office",
   "admin.dash.title": "Today's summary",

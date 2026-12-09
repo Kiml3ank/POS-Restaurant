@@ -197,6 +197,18 @@ export async function payDemoRequest(token: string): Promise<{ ok: true; payment
     return fail(result.errorKey);
   }
 
+  /**
+   * "จ่ายไปแล้ว" ที่ไม่ใช่การจ่ายด้วย QR = แคชเชียร์รับเงินสดของบิลนี้ไปในช่วงระหว่างที่ตรวจด้านบนกับ takePayment()
+   * — ห้ามผูกคำขอ QR กับใบเงินสดใบนั้น (กติกาหัวฟังก์ชัน) ตอบเหมือนบิลปิดไปแล้ว
+   */
+  if (result.alreadyPaid) {
+    const existing = await prisma.payment.findUnique({ where: { id: result.paymentId }, select: { method: true } });
+
+    if (existing?.method !== "QR") {
+      return fail("error.demo_pay_bill_closed");
+    }
+  }
+
   await prisma.demoPayRequest.updateMany({
     where: { id: request.id, status: "PENDING" },
     data: { status: "PAID", paymentId: result.paymentId, paidAt: new Date() },

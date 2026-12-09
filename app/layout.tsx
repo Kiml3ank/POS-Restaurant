@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
     // คู่กับ translate="no" ที่ <html> — ดูเหตุผลที่ RootLayout
     other: { google: "notranslate" },
     // iPhone "Add to Home Screen" → เปิดเต็มจอแบบแอป (Android/Chrome อ่านจาก app/manifest.ts)
-    appleWebApp: { capable: true, title: "POS", statusBarStyle: "default" },
+    appleWebApp: { capable: true, title: "LAORUM", statusBarStyle: "default" },
   };
 }
 

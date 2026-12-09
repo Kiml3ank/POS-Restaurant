@@ -17,8 +17,8 @@
  */
 export const vi = {
   // ── ทั่วไป ────────────────────────────────────────────────────────────
-  "app.title": "POS Nhà hàng",
-  "app.description": "POS nhà hàng — khách hàng / nhân viên / chế biến / quản trị",
+  "app.title": "LAORUM POS",
+  "app.description": "LAORUM POS — khách hàng / nhân viên / chế biến / quản trị",
   "common.save": "Lưu",
   "common.cancel": "Hủy",
   "common.confirm": "Xác nhận",
@@ -547,9 +547,6 @@ export const vi = {
   "kds.elapsed.justNow": "Vừa xong",
   "kds.elapsed.minutes": "{count} phút",
   "kds.login.kicker": "Màn hình chế biến · tất cả khu chế biến",
-  "kds.login.hero1": "MÀN HÌNH",
-  "kds.login.hero2": "CHẾ BIẾN",
-  "kds.login.intro": "Nhập mã PIN để mở màn hình. Món mới sẽ tự hiện — mỗi lần bạn nhận hoặc làm xong một món, thời gian được ghi lại dưới tên bạn.",
   "kds.login.submit": "Mở màn hình chế biến",
 
   // ── ร่วมกันของหลายจอ (เพิ่มตอนทำจอ POS) ───────────────────────────────
@@ -560,9 +557,6 @@ export const vi = {
 
   // ── เครื่องพนักงาน (app/(pos)) ─────────────────────────────────────────
   "pos.login.kicker": "Máy nhân viên · Quầy 01",
-  "pos.login.hero1": "ĐIỂM",
-  "pos.login.hero2": "BÁN HÀNG",
-  "pos.login.intro": "Nhập mã PIN để bắt đầu ca. Mọi hóa đơn, lần hủy món và bàn đã đóng đều được ghi dưới tên bạn cho đến khi bạn khóa màn hình.",
   "pos.module.aria": "Phân hệ",
   "pos.module.tables": "Sơ đồ bàn / Gọi món",
   "pos.module.serve": "Món chờ phục vụ",
@@ -870,7 +864,7 @@ export const vi = {
   // ⚠ คำบนใบเป็น "กรอบ" เปลี่ยนตามภาษาของจอ — ส่วนตัวตนผู้ขาย/ยอดเงินเป็น snapshot ไม่แปล
   "receipt.phone": "ĐT: {phone}",
   "receipt.taxId": "Mã số thuế {id}",
-  "receipt.billNumber": "Số hóa đơn",
+  "receipt.billNumber": "Số phiếu",
   "receipt.receiptNumber": "Số biên lai",
   "receipt.date": "Ngày",
   "receipt.staff": "Nhân viên",
@@ -980,9 +974,6 @@ export const vi = {
   "admin.nav.settingsHint": "Thuế · Cửa hàng · Khu chế biến",
   "admin.nav.backToPos": "Về POS",
   "admin.login.kicker": "Quản trị · Thực đơn & món",
-  "admin.login.hero1": "QUẢN",
-  "admin.login.hero2": "TRỊ",
-  "admin.login.intro": "Sửa món, giá và nhóm tùy chọn · món hết giữa ca có thể tắt ngay tại đây — điện thoại của khách đang mở thực đơn sẽ tự cập nhật.",
   "admin.login.auditNote": "Mọi thay đổi đều được ghi lại tên người thực hiện và giá trị trước–sau.",
   "admin.login.submit": "Vào trang quản trị",
   "admin.dash.title": "Tổng kết hôm nay",

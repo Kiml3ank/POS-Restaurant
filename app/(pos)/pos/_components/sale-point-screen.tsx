@@ -14,6 +14,7 @@ import { orderItemStatusKey, orderStatusKey } from "@/lib/order-status";
 import { canCancelOrderItem, canMoveServiceSession, canServeOrderItem } from "@/lib/rbac";
 import { needsQueueNumber, showsInTableMap } from "@/lib/sale-point";
 import { getT } from "@/lib/server/locale";
+import { staffLineNames, type LineNameLookup } from "@/lib/server/menu-i18n-lines";
 import { nextPromotionChangeAt } from "@/lib/server/promotions";
 import { getCustomerMenu } from "@/lib/server/menu";
 import {
@@ -96,6 +97,14 @@ export async function SalePointScreen({
   const cart = orders.find((order) => order.status === "DRAFT") ?? null;
   const sentOrders = orders.filter((order) => order.status !== "DRAFT");
   const cartItemCount = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
+  // ชื่อจาน/ตัวเลือกตามภาษาจอ (ทาง ก · 2026-11-25) — ไม่มีคำแปล = ชื่อหลักใน snapshot
+  const names = await staffLineNames(
+    staff.branch.tenantId,
+    orders.flatMap((order) =>
+      order.items.map((item) => ({ menuItemId: item.menuItemId, modifierIds: item.modifiers.map((modifier) => modifier.modifierId) })),
+    ),
+    locale,
+  );
 
   const onBills = view === "bills";
 
@@ -278,6 +287,7 @@ export async function SalePointScreen({
                         canCancel={canCancelOrderItem(staff.role)}
                         canServe={canServeOrderItem(staff.role)}
                         currency={currency}
+                        names={names}
                       />
                     ))
                   )}
@@ -362,10 +372,10 @@ export async function SalePointScreen({
                   >
                     <div className="flex items-start gap-3">
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
-                      <span className="display text-[16px]">{line.nameSnapshot}</span>
+                      <span className="display text-[16px]">{names.item(line.menuItemId, line.nameSnapshot)}</span>
                       {line.modifiers.length > 0 ? (
                         <span className="text-xs leading-snug text-[var(--color-neutral-700)]">
-                          {line.modifiers.map((modifier) => modifier.nameSnapshot).join(" · ")}
+                          {line.modifiers.map((modifier) => names.modifier(modifier.modifierId, modifier.nameSnapshot)).join(" · ")}
                         </span>
                       ) : null}
                       <PromoLineNote
@@ -434,6 +444,7 @@ async function OrderCard({
   canCancel,
   canServe,
   currency,
+  names,
 }: {
   order: PosOrder;
   branchCode: string;
@@ -441,6 +452,7 @@ async function OrderCard({
   canCancel: boolean;
   canServe: boolean;
   currency: Currency;
+  names: LineNameLookup;
 }) {
   const { t } = await getT();
 
@@ -468,11 +480,11 @@ async function OrderCard({
                 className={`flex min-w-0 flex-col gap-1 ${cancelled ? "text-[var(--color-neutral-500)]" : ""}`}
               >
                 <span className={cancelled ? "line-through" : "display text-[16px]"}>
-                  {line.quantity}× {line.nameSnapshot}
+                  {line.quantity}× {names.item(line.menuItemId, line.nameSnapshot)}
                 </span>
                 {line.modifiers.length > 0 ? (
                   <span className="text-xs text-[var(--color-neutral-700)]">
-                    {line.modifiers.map((modifier) => modifier.nameSnapshot).join(" · ")}
+                    {line.modifiers.map((modifier) => names.modifier(modifier.modifierId, modifier.nameSnapshot)).join(" · ")}
                   </span>
                 ) : null}
                 {cancelled ? null : (

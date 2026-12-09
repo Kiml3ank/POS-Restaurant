@@ -55,6 +55,3 @@ export const STAFF_SCREEN_KIND: Record<StaffScreen, StaffScreenKind> = {
   kds: "KDS",
   admin: "ADMIN",
 };
-
-/** ทุกใบรวมกัน — ใช้ตอนที่ยังไม่รู้ว่าคนเรียกมาจากจอไหน (เช่น /api/realtime) */
-export const ALL_STAFF_SESSION_COOKIES = Object.values(STAFF_SESSION_COOKIES);

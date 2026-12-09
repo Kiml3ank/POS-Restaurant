@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { formatBp } from "@/lib/bill";
+import { isDineIn } from "@/lib/sale-point";
 import { getSettings } from "@/lib/server/settings";
 
 import { loadSettingsStaff, SettingsDenied, SettingsHeader } from "./_components/settings-frame";
@@ -36,7 +37,7 @@ export default async function SettingsPage() {
   }
 
   const { branch, stations, tables } = settings;
-  const dineIn = tables.filter((table) => table.kind === "DINE_IN").length;
+  const dineIn = tables.filter((table) => isDineIn(table.kind)).length;
 
   const topics = [
     {

@@ -2,6 +2,7 @@ import "server-only";
 
 import { canMoveServiceSession } from "@/lib/rbac";
 import { REALTIME_EVENT_VERSION } from "@/lib/realtime-events";
+import { isDineIn } from "@/lib/sale-point";
 import { BILLABLE_ORDER_STATUSES } from "@/lib/server/billing";
 import { recalculateOrderSubtotal } from "@/lib/server/cart";
 import { prisma } from "@/lib/server/db";
@@ -106,7 +107,7 @@ async function loadMovableSession(
    * ซื้อกลับไม่คิดเซอร์วิสชาร์จ (`billRatesForSalePoint`) ถ้าย้ายบิลข้ามช่องทางได้
    * ยอดที่ลูกค้าต้องจ่ายจะเปลี่ยนทันทีโดยไม่มีใครกดอะไรที่เกี่ยวกับเงินเลย
    */
-  if (session.salePoint.kind !== "DINE_IN") {
+  if (!isDineIn(session.salePoint.kind)) {
     return { ok: false, errorKey: `error.move.${label}.not_dine_in` };
   }
 
@@ -242,7 +243,7 @@ export async function moveServiceSession(
       return { ok: false as const, errorKey: "error.target_table_not_found" as const };
     }
 
-    if (target.kind !== "DINE_IN") {
+    if (!isDineIn(target.kind)) {
       return { ok: false as const, errorKey: "error.move_target_not_dine_in" as const };
     }
 

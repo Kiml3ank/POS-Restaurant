@@ -28,15 +28,18 @@ export async function getServeQueue(branchId: string) {
         orderBy: { createdAt: "asc" },
         select: {
           id: true,
+          menuItemId: true,
           nameSnapshot: true,
           quantity: true,
           note: true,
           readyAt: true,
           createdAt: true,
-          modifiers: { select: { nameSnapshot: true }, orderBy: { nameSnapshot: "asc" } },
+          modifiers: { select: { modifierId: true, nameSnapshot: true }, orderBy: { nameSnapshot: "asc" } },
         },
       },
     },
+    // เรียงก่อนตัด — ไม่มี orderBy แล้วเกิน 60 ใบ Postgres คืนชุดไหนก็ได้ ใบที่รอนานสุดอาจหลุดจอ
+    orderBy: { placedAt: "asc" },
     take: 60,
   });
 
@@ -58,9 +61,11 @@ export async function getServeQueue(branchId: string) {
         items: order.items.map((item) => ({
           id: item.id,
           name: item.nameSnapshot,
+          menuItemId: item.menuItemId,
           quantity: item.quantity,
           note: item.note,
           modifiers: item.modifiers.map((modifier) => modifier.nameSnapshot),
+          modifierRefs: item.modifiers.map((modifier) => ({ modifierId: modifier.modifierId, name: modifier.nameSnapshot })),
         })),
       };
     })

@@ -656,3 +656,8 @@
   size: A4;
   margin: 12mm;
 }
+
+/* โลโก้ร้าน (components/brand-logo.tsx) เป็นหมึกเข้ม — จอครัวพื้นเข้มกลับเป็นหมึกขาว */
+.pos-skin.kds-skin .brand-logo {
+  filter: invert(1);
+}

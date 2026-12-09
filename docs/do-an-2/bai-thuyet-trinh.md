@@ -9,7 +9,7 @@ không cần dán nguyên đoạn văn dài như trong báo cáo.
 
 ### Slide 1 — Trang bìa
 
-- Tên đề tài: **Xây dựng hệ thống quản lý điểm bán hàng cho nhà hàng (Restaurant POS)**
+- Tên đề tài: **Xây dựng hệ thống quản lý điểm bán hàng đa chi nhánh cho lĩnh vực ăn uống trên nền tảng Web**
 - Họ tên sinh viên / MSSV / Lớp
 - Giảng viên hướng dẫn
 

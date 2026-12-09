@@ -588,6 +588,28 @@ async function main() {
     );
 
     /**
+     * กดซ้ำภายใน 60 วินาที = พากลับใบเดิม — แต่ "ใบเดิม" ต้องเป็นของ **บิลที่ระบุมา** ไม่ใช่ของจุดขาย
+     * (เจอ 2026-11-25: ค้นใบล่าสุดของทั้งเคาน์เตอร์ → บิลที่ไม่เคยจ่ายได้ "สำเร็จ" พร้อมใบของลูกค้าอีกคน
+     *  และ DemoPay ผูกคำขอ QR กับใบเงินสดของคนอื่นได้)
+     */
+    const retried = await takePayment(cashierStaff, counter.id, { method: "CASH", sessionId: first.id });
+    check(
+      "กดรับเงินซ้ำของบิลที่เพิ่งจ่าย = พากลับใบเดิมของบิลนั้น",
+      retried.ok && retried.alreadyPaid && retried.paymentId === paid.paymentId,
+      JSON.stringify(retried),
+    );
+
+    const neverPaid = await takePayment(cashierStaff, counter.id, {
+      method: "CASH",
+      sessionId: "smoke-session-that-was-never-paid",
+    });
+    check(
+      "ระบุบิลที่ไม่เคยจ่าย = ปฏิเสธ ไม่ใช่คืนใบของบิลอื่นที่เพิ่งจ่ายบนเคาน์เตอร์เดียวกัน",
+      neverPaid.ok === false,
+      neverPaid.ok ? `ได้ใบ ${neverPaid.paymentId.slice(-6)} ของบิลอื่น` : neverPaid.errorKey,
+    );
+
+    /**
      * เอกสารที่ลูกค้าถือกลับบ้านต้องเรียกบิลด้วยเลขคิวเหมือนตั๋วครัว — ไม่ใช่
      * "โต๊ะ: เคาน์เตอร์ซื้อกลับ" ซึ่งเรียกสิ่งที่ไม่ใช่โต๊ะว่าโต๊ะ
      * (ลิสต์ใบเสร็จเป็นสิทธิ์ของ OWNER/MANAGER จึงต้องเปลี่ยนคนถาม ไม่ใช่แคชเชียร์)

@@ -57,6 +57,7 @@ Giao diện được xây dựng theo một hệ thống thiết kế riêng, đ
 - Dùng viền mực đậm 2px làm ranh giới chính giữa các khối, thay cho đổ bóng.
 - Chỉ một màu nhấn duy nhất; trạng thái được thể hiện bằng độ đậm nhạt thay vì nhiều màu sắc khác nhau, giúp người dùng không bị rối khi nhìn nhanh trên màn hình bận rộn.
 - Chữ số và chữ Latin dùng phông Archivo, chữ tiếng địa phương dùng phông riêng có đủ ký tự — đảm bảo hiển thị đúng trên mọi ngôn ngữ hệ thống hỗ trợ.
+- Nhận diện thương hiệu thống nhất: hệ thống mang tên **LAORUM POS**; logo xuất hiện trên trang đăng nhập của màn hình nhân viên, bếp và hậu đài, trên tiêu đề tab trình duyệt và trên biểu tượng khi cài đặt hệ thống như một ứng dụng (PWA) lên điện thoại, máy tính bảng. Logo được lưu dạng nét mực trên nền trong suốt nên dùng được trên mọi màu nền — riêng màn hình bếp nền tối, logo tự đảo sang màu trắng.
 - Toàn bộ màn hình khu vực nhân viên đều đáp ứng (responsive) từ khổ điện thoại đến máy tính bàn, vì nhân viên thao tác bằng nhiều loại thiết bị khác nhau tại quầy.
 
 #### 4.3.2. Cấu trúc giao diện
@@ -67,24 +68,53 @@ Giao diện được xây dựng theo một hệ thống thiết kế riêng, đ
 
 #### 4.3.3. Các màn hình chính
 
+Các hình dưới đây được chụp trực tiếp từ hệ thống đang chạy (bản build thật, giao diện tiếng Việt, dữ liệu mẫu của chi nhánh trung tâm).
 
-**a) Màn hình nhân viên phục vụ/thu ngân (`/pos`)**
+**a) Trang đăng nhập (`/pos/login`, `/kds/login`, `/admin/login`)**
 
-- Sơ đồ bàn hiển thị tình trạng từng bàn (trống/đang phục vụ/cần chú ý).
+- Mỗi màn hình nhân viên có trang đăng nhập riêng mang logo **LAORUM POS**; thiết bị mới được thiết lập một lần bằng mã chuỗi nhà hàng, mã nhân viên và mã PIN, sau đó nhân viên chỉ cần nhập PIN.
+- Có thể đổi ngôn ngữ Việt/Anh ngay trên trang đăng nhập.
+
+![Trang đăng nhập màn hình nhân viên với logo LAORUM POS](hinh/dang-nhap.jpg)
+
+**b) Màn hình khách hàng (`/t/<mã bàn>`)**
+
+- Khách quét mã QR tại bàn, xem thực đơn có ảnh món theo danh mục, chọn tùy chọn và gửi món mà không cần cài ứng dụng.
+- Khách có thể đồng ý cho hệ thống ghi nhớ thiết bị để gợi ý lại các món đã gọi ở lần sau.
+
+![Màn hình gọi món của khách hàng trên điện thoại](hinh/khach-hang.jpg)
+
+**c) Màn hình nhân viên phục vụ/thu ngân (`/pos`)**
+
+- Sơ đồ bàn hiển thị tình trạng từng bàn (trống/đang phục vụ/cần chú ý), số món đang chế biến và tạm tính của mỗi bàn.
+
+![Sơ đồ bàn trên màn hình POS](hinh/so-do-ban.jpg)
+
 - Trang một bàn gồm hai khu vực: bảng thực đơn (gọi món thay khách) và giỏ hàng đang mở, trên cùng một màn hình để nhân viên vừa nói chuyện với khách vừa thao tác mà không phải chuyển trang.
-- Trang tính tiền hiển thị chi tiết hóa đơn và các phương thức thanh toán.
 
-**b) Màn hình bếp — Kitchen Display System (`/kds`)**
+![Trang một bàn: món đã gọi, thực đơn và giỏ hàng](hinh/trang-ban.jpg)
+
+- Trang tính tiền hiển thị chi tiết hóa đơn và các phương thức thanh toán (tiền mặt có gợi ý số tiền nhận, mã QR).
+
+![Trang tính tiền và thanh toán](hinh/tinh-tien.jpg)
+
+**d) Màn hình bếp — Kitchen Display System (`/kds`)**
 
 - Danh sách ticket theo từng trạm chế biến, sắp xếp theo thời gian gửi đơn (đến trước làm trước).
 - Nút chuyển trạng thái món theo một chiều, cập nhật tức thời trên mọi màn hình bếp đang mở nhờ cơ chế thời gian thực.
 
-**c) Màn hình hậu đài (`/admin`)**
+![Màn hình bếp (KDS) với các ticket theo bàn](hinh/bep.jpg)
+
+**e) Màn hình hậu đài (`/admin`)**
 
 - Trang tổng quan: doanh thu trong ngày, món bán chạy, tình trạng hoạt động hiện tại.
-- Các trang quản lý: thực đơn và nhóm tùy chọn, nhân viên, bàn/điểm bán hàng và trạm chế biến, cấu hình thuế/phí dịch vụ, danh sách hóa đơn, nhật ký kiểm toán.
+- Các trang quản lý: thực đơn và nhóm tùy chọn, khuyến mãi, nhân viên, bàn/điểm bán hàng và trạm chế biến, cấu hình thuế/phí dịch vụ, danh sách phiếu thanh toán, nhật ký kiểm toán.
 
-> Vì đây là ứng dụng thật đang chạy được, các ảnh chụp màn hình cụ thể (tương ứng "Hình 22" trở đi trong tài liệu) có thể được chụp trực tiếp từ hệ thống khi cần minh họa trong báo cáo, thay vì dựng ảnh minh họa.
+![Trang tổng kết hôm nay của hậu đài](hinh/hau-dai.jpg)
+
+- Chủ chuỗi có thêm trang so sánh doanh thu và món bán chạy giữa các nhà hàng trong chuỗi.
+
+![Trang so sánh giữa các nhà hàng trong chuỗi](hinh/so-sanh-nha-hang.jpg)
 
 ### 4.4. Cài đặt các chức năng chính
 

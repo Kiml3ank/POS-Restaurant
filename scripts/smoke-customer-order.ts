@@ -6,7 +6,7 @@ import { branchDayKey } from "@/lib/branch-day";
 import { dailyOrderNumber, displayOrderNumber, orderNumberDay } from "@/lib/order-number";
 import { addToCart, getCart, getPlacedOrders, placeOrder, setCartLineQuantity } from "@/lib/server/cart";
 import { prisma } from "@/lib/server/db";
-import { chargedBasePrice } from "@/scripts/_shared/charged-price";
+import { chargedBasePrice, sellableModifierIn } from "@/scripts/_shared/charged-price";
 
 function check(label: string, ok: boolean, detail = "") {
   console.log(`${ok ? "PASS" : "FAIL"}  ${label}${detail ? ` — ${detail}` : ""}`);
@@ -36,6 +36,9 @@ async function main() {
     timezone: table.branch.timezone,
   };
 
+  // ระดับเผ็ดที่ร้านขายได้จริงตอนนี้ — ฐาน dev มีคนกดหยุดขายบางระดับได้ (ดู sellableModifierIn)
+  const spice = await sellableModifierIn(table.branch, "seed-item-krapao", "seed-mg-spice");
+
   // 1. เมนูที่มีกลุ่ม required แต่ไม่เลือกอะไรเลย ต้องถูกปฏิเสธ
   const missing = await addToCart({
     ...base,
@@ -61,7 +64,7 @@ async function main() {
     ...base,
     menuItemId: "seed-item-krapao",
     quantity: 2,
-    modifierIds: ["seed-mod-spice-hot", "seed-mod-size-large", "seed-mod-top-egg"],
+    modifierIds: [spice, "seed-mod-size-large", "seed-mod-top-egg"],
     note: "  ไม่ใส่ผักชี  ",
   });
   check("ใส่ตะกร้าถูกกฎ => ok", ok1.ok, ok1.ok ? "" : ok1.errorKey);
@@ -71,7 +74,7 @@ async function main() {
     ...base,
     menuItemId: "seed-item-krapao",
     quantity: 1,
-    modifierIds: ["seed-mod-spice-hot", "seed-mod-size-large", "seed-mod-top-egg"],
+    modifierIds: [spice, "seed-mod-size-large", "seed-mod-top-egg"],
     note: "ไม่ใส่ผักชี",
   });
 
@@ -102,7 +105,7 @@ async function main() {
     chargedBasePrice(table.branch, "seed-item-krapao"),
     chargedBasePrice(table.branch, "seed-item-water"),
     prisma.modifier.findMany({
-      where: { id: { in: ["seed-mod-spice-hot", "seed-mod-size-large", "seed-mod-top-egg"] } },
+      where: { id: { in: [spice, "seed-mod-size-large", "seed-mod-top-egg"] } },
     }),
   ]);
   const expectedModTotal = pickedMods.reduce((sum, modifier) => sum + modifier.priceDelta, 0);

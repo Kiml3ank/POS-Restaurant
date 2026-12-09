@@ -8,6 +8,7 @@ import { displayOrderNumber } from "@/lib/order-number";
 import { canAccessScreen, canServeOrderItem } from "@/lib/rbac";
 import { salePointDisplayName, salePointKey } from "@/lib/sale-point";
 import { getT } from "@/lib/server/locale";
+import { staffLineNames } from "@/lib/server/menu-i18n-lines";
 import { getServeQueue } from "@/lib/server/serve-queue";
 import { getCurrentStaff } from "@/lib/server/staff-session";
 
@@ -23,7 +24,7 @@ import { ServeOrderButton } from "./serve-order-button";
  * · ทุกตำแหน่งที่เข้า POS ได้เปิดหน้านี้ได้ · พนักงานเสิร์ฟถูกพามาที่นี่หลังล็อกอิน (`posHomePath()`)
  */
 export default async function ServeQueuePage() {
-  const { t, tc } = await getT();
+  const { t, tc, locale } = await getT();
   const staff = await getCurrentStaff("pos");
 
   if (!staff || !canAccessScreen(staff.role, "pos")) {
@@ -32,6 +33,14 @@ export default async function ServeQueuePage() {
 
   const { cards, latestReadyAt } = await getServeQueue(staff.branchId);
   const canServe = canServeOrderItem(staff.role);
+  // ชื่อจาน/ตัวเลือกตามภาษาจอ (ทาง ก · 2026-11-25)
+  const names = await staffLineNames(
+    staff.branch.tenantId,
+    cards.flatMap((card) =>
+      card.items.map((item) => ({ menuItemId: item.menuItemId, modifierIds: item.modifierRefs.map((modifier) => modifier.modifierId) })),
+    ),
+    locale,
+  );
 
   return (
     <main className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto p-4 lg:p-8">
@@ -79,10 +88,10 @@ export default async function ServeQueuePage() {
                 {card.items.map((item) => (
                   <li key={item.id} className="flex flex-col">
                     <span className="display text-[17px]">
-                      {item.quantity}× {item.name}
+                      {item.quantity}× {names.item(item.menuItemId, item.name)}
                     </span>
                     {item.modifiers.length > 0 ? (
-                      <span className="text-[13px] text-[var(--color-neutral-700)]">{item.modifiers.join(" · ")}</span>
+                      <span className="text-[13px] text-[var(--color-neutral-700)]">{item.modifierRefs.map((modifier) => names.modifier(modifier.modifierId, modifier.name)).join(" · ")}</span>
                     ) : null}
                     {item.note ? (
                       <span className="text-[13px] text-[var(--color-accent-700)]">{t("common.note", { note: item.note })}</span>
