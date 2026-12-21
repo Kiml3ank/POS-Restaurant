@@ -319,6 +319,8 @@ async function main() {
 
   const closed = await closeServiceSession(owner, spareSessionId, "  เปิดโต๊ะผิดใบ  ");
   check("ปิดรอบที่มีแค่ตะกร้า => ok", closed.ok, closed.ok ? "" : closed.errorKey);
+  // หน้าจอใช้ kind ตัดสินว่ากลับผังโต๊ะหรือแถบคิวซื้อกลับ (2026-12-21 · เดิม redirect /pos เสมอ)
+  check("ปิดรอบคืน kind ของจุดขาย (โต๊ะนั่ง)", closed.ok && closed.kind === "DINE_IN", closed.ok ? String(closed.kind) : "");
   auditedEntityIds.push(spareSessionId);
 
   const closedSession = await prisma.serviceSession.findUniqueOrThrow({ where: { id: spareSessionId } });

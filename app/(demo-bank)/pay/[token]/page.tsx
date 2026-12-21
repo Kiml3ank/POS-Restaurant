@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { formatMoney } from "@/lib/money";
+import { createBillCode } from "@/lib/server/bill-qr";
 import { getDemoPayView } from "@/lib/server/demo-bank";
 import { getT } from "@/lib/server/locale";
 
@@ -68,6 +69,15 @@ export default async function DemoPayPage({ params }: { params: Promise<{ token:
               </p>
             ) : null}
             <p className="pt-2 text-sm text-slate-600">{t("demobank.paidDetail")}</p>
+            {/* กลับไปดูบิลที่ขึ้น "Đã thanh toán ✓" (2026-12-21 · รีวิวมือถือ: เดิมลูกค้าติดอยู่ที่ "ปิดหน้านี้ได้") */}
+            {view.billRef ? (
+              <a
+                href={`/b/${createBillCode(view.billRef)}`}
+                className="mt-3 w-full rounded-xl bg-slate-900 px-4 py-3 text-center font-semibold text-white"
+              >
+                {t("demobank.viewBill")}
+              </a>
+            ) : null}
           </section>
         ) : view.expired ? (
           <StatusCard tone="error" title={t("demobank.cantPay")} detail={t("error.demo_pay_expired")} />

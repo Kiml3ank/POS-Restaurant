@@ -168,7 +168,8 @@ export async function closeTableAction(
     return formError(result);
   }
 
-  redirect("/pos");
+  // บิลซื้อกลับกลับแถบคิว · โต๊ะนั่งกลับผังโต๊ะ (เดิม /pos เสมอ — ลบบิลซื้อกลับแล้วเด้งไปผังโต๊ะ)
+  redirect(showsInTableMap(result.kind) ? "/pos" : "/pos/counter");
 }
 
 /**

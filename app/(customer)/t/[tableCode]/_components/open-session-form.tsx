@@ -32,7 +32,7 @@ export function OpenSessionForm({
     <form action={formAction} className="flex flex-col gap-5">
       <input type="hidden" name="tableCode" value={tableCode} />
 
-      <p className="text-xs text-neutral-500">{t("customer.open.joinHint", { name: tableName })}</p>
+
 
       {state.status === "error" ? (
         <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
@@ -42,10 +42,12 @@ export function OpenSessionForm({
 
       <SubmitButton
         pendingLabel={t("common.openingTable")}
-        className="rounded-lg bg-neutral-900 px-4 py-3 text-center font-medium text-white"
+        className="h-14 rounded-full bg-neutral-900 px-6 text-center text-lg font-semibold text-white shadow-[0_14px_28px_-14px_rgba(0,0,0,0.6)]"
       >
         {t("customer.open.submit")}
       </SubmitButton>
+
+      <p className="text-center text-xs text-neutral-500">{t("customer.open.joinHint", { name: tableName })}</p>
     </form>
   );
 }

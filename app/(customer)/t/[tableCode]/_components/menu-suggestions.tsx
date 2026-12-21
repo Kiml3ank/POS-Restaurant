@@ -36,6 +36,7 @@ export function SuggestionStrip({
           <li key={item.id} className="w-32 shrink-0">
             <Link
               href={`/t/${tableCode}/item/${item.id}`}
+              transitionTypes={["nav-forward"]}
               className="flex h-full flex-col gap-1 rounded-xl border border-neutral-200 bg-white p-2"
             >
               {item.imageUrl ? (

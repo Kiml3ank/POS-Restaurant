@@ -40,13 +40,13 @@ export default async function KdsLoginPage({
     <main className="grid flex-1 grid-cols-1 xl:grid-cols-[1fr_620px]">
       <div className="flex min-w-0 flex-col justify-between gap-10 border-b border-[var(--color-line)] p-6 sm:p-10 xl:border-r xl:border-b-0 xl:p-16">
         {/* ต้องเลือกภาษาได้ตั้งแต่หน้านี้ — คนที่อ่านหน้าล็อกอินไม่ออกไปถึงปุ่มในแถบหัวจอไม่ได้ */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="login-fade flex flex-wrap items-center justify-between gap-3">
           <p className="kicker kicker-accent">{t("kds.login.kicker")}</p>
           <LocaleSwitcher />
         </div>
 
         {/* คอลัมน์ซ้ายเหลือแค่โลโก้ร้าน (ผู้ใช้สั่ง 2026-12-09 แทนหัวเรื่องตัวโต + คำอธิบาย) · จอกว้างขยายเต็มคอลัมน์ */}
-        <div className="flex flex-1 items-center justify-center py-2 xl:py-0">
+        <div className="login-logo flex flex-1 items-center justify-center py-2 xl:py-0">
           <BrandLogo className="w-[240px] sm:w-[380px] xl:w-full xl:max-w-[620px]" />
         </div>
 

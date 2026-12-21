@@ -1,5 +1,9 @@
+import type { CSSProperties } from "react";
 import Image from "next/image";
 import Link from "next/link";
+
+import { BrandLogo } from "@/components/brand-logo";
+import { FloatingDish } from "@/components/floating-dish";
 import { notFound } from "next/navigation";
 
 import { branchDisplayName } from "@/lib/branch-name";
@@ -29,6 +33,7 @@ import { SuggestionStrip } from "./_components/menu-suggestions";
 
 import { CustomerHeader } from "./_components/customer-header";
 import { OpenSessionForm } from "./_components/open-session-form";
+import { PageSlide } from "./_components/page-slide";
 
 /**
  * หน้าเมนูลูกค้า — ปลายทางของ QR ประจำโต๊ะ (บทที่ 5-6)
@@ -44,8 +49,10 @@ import { OpenSessionForm } from "./_components/open-session-form";
  */
 export default async function CustomerMenuPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ tableCode: string }>;
+  searchParams: Promise<{ cat?: string }>;
 }) {
   const { t, locale } = await getT();
   const { tableCode } = await params;
@@ -62,22 +69,56 @@ export default async function CustomerMenuPage({
   const { table, branch, session } = context;
 
   if (!session) {
+    // หน้าต้อนรับ (2026-12-21 · ผู้ใช้: หน้าเดิม "น่าเบื่อ") — โลโก้ · ชื่อร้าน · โต๊ะ · จานลอยจากเมนูจริง (รูปตัดพื้นหลัง) · ปุ่มใหญ่
+    const showcase = (await getCustomerMenu(branch, locale))
+      .flatMap((category) => category.items)
+      .filter((item) => item.imageCutout && item.imageUrl)
+      .slice(0, 3);
+    const spots = [
+      "left-[-28px] top-6 size-[150px] rotate-[-8deg]",
+      "right-[-24px] top-0 size-[170px] rotate-[10deg]",
+      "left-1/2 top-[118px] size-[200px] -translate-x-1/2",
+    ];
+
     return (
-      <main className="flex flex-1 flex-col gap-6 p-6">
+      <main className="relative flex min-h-dvh flex-1 flex-col overflow-hidden bg-[radial-gradient(circle_at_50%_30%,#ffffff_0%,#f3f1ec_65%,#ebe7df_100%)] px-6 pt-5 pb-[max(20px,env(safe-area-inset-bottom))]">
         {/* หน้านี้คือ "หน้าล็อกอิน" ของลูกค้า — ต้องเลือกภาษาได้ก่อนกดอะไรทั้งนั้น */}
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center justify-between gap-3">
-            <p className="truncate text-xs tracking-wide text-neutral-500 uppercase">{branchDisplayName(branch, locale)}</p>
-            <LocaleSwitcher className="shrink-0 text-neutral-700" />
-          </div>
-          <h1 className="text-3xl font-semibold">{t("salePoint.tableNamed", { name: table.name })}</h1>
-          <p className="text-sm text-neutral-600">{t("customer.welcome")}</p>
+        <div className="flex items-center justify-between gap-3">
+          <BrandLogo className="w-28" />
+          <LocaleSwitcher className="shrink-0 text-neutral-700" />
         </div>
 
-        <OpenSessionForm
-          tableCode={table.tableCode}
-          tableName={table.name}
-        />
+        {showcase.length > 0 ? (
+          <div aria-hidden className="relative mx-auto mt-4 h-[320px] w-full max-w-[360px]">
+            {showcase.map((item, at) => (
+              // กล่องนอกวางตำแหน่ง/หมุน · กล่องในลอยขึ้นลง (แอนิเมชันใช้ `translate` จะทับ `-translate-x-1/2` ถ้าอยู่กล่องเดียว)
+              <div key={item.id} className={`absolute ${spots[at]}`}>
+                <div className="welcome-dish relative size-full" style={{ "--d": `${at * 0.35}s` } as CSSProperties}>
+                  <FloatingDish src={item.imageUrl!} alt="" sizes="200px" priority shadow="lg" />
+              </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="h-16" />
+        )}
+
+        <div className="mt-auto flex flex-col items-center gap-1 pt-4 text-center">
+          <p className="welcome-rise text-sm text-neutral-500">{t("customer.welcome.kicker")}</p>
+          <p className="welcome-rise text-lg font-semibold" style={{ "--d": "0.08s" } as CSSProperties}>
+            {branchDisplayName(branch, locale)}
+          </p>
+          <h1 className="welcome-rise pt-2 text-[30px] leading-tight font-bold text-balance" style={{ "--d": "0.16s" } as CSSProperties}>
+            {t("customer.welcome.title", { name: t("salePoint.tableNamed", { name: table.name }) })}
+          </h1>
+          <p className="welcome-rise max-w-[30ch] pt-1 text-sm text-neutral-600" style={{ "--d": "0.24s" } as CSSProperties}>
+            {t("customer.welcome")}
+          </p>
+        </div>
+
+        <div className="welcome-rise welcome-nudge pt-6" style={{ "--d": "0.34s" } as CSSProperties}>
+          <OpenSessionForm tableCode={table.tableCode} tableName={table.name} />
+        </div>
       </main>
     );
   }
@@ -102,12 +143,26 @@ export default async function CustomerMenuPage({
   const favoriteItems = toCards(pickSuggestions(favoriteRanked, sellableIds, FAVORITES_LIMIT, 1));
   const cartItemCount = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
 
+  /**
+   * สามมุมมองบน URL เดียว (2026-12-21 · ผู้ใช้: สแกนแล้วเห็นประเภทอาหารก่อน มี "ทั้งหมด" อยู่บนสุด)
+   * - ไม่มี `?cat` = หน้าเลือกหมวด (การ์ดใหญ่ + "Tất cả món")
+   * - `?cat=all` = ทุกหมวด · `?cat=<id>` = หมวดเดียว (id แปลก/หมวดที่หายไป = ทุกหมวด ไม่ 404)
+   * `<PageSlide key={view}>` → เปลี่ยนมุมมอง = ถอด/ใส่ใหม่ ภาพจึงเลื่อนเหมือนเปลี่ยนหน้า
+   */
+  const { cat } = await searchParams;
+  const view = cat === undefined ? "home" : "list";
+  const shown = view === "list" && cat !== "all" ? menu.filter((category) => category.id === cat) : menu;
+  const visibleMenu = shown.length > 0 ? shown : menu;
+  const activeCat = view === "list" && cat !== "all" && shown.length > 0 ? cat : "all";
+  const menuHref = (target: string) => `/t/${table.tableCode}?cat=${target}`;
+
   return (
     <>
       <CustomerHeader
         tableName={table.name}
         branch={branch}
         currency={currency}
+        backHref={view === "list" ? `/t/${table.tableCode}` : undefined}
         cart={{
           href: `/t/${table.tableCode}/cart`,
           itemCount: cartItemCount,
@@ -115,6 +170,7 @@ export default async function CustomerMenuPage({
         }}
       />
 
+      <PageSlide key={view}>
       <main className="flex flex-1 flex-col gap-6 px-4 py-4 pb-28">
         {/*
           เมนูเปลี่ยนได้ระหว่างที่ลูกค้านั่งอ่านอยู่ (โมดูล 04)
@@ -145,7 +201,66 @@ export default async function CustomerMenuPage({
         {/* ขอความยินยอมให้จำเครื่อง (ขั้นที่ 4) — อยู่ในเนื้อหาที่เลื่อนได้ ไม่บังปุ่มตะกร้า · ไม่กด = ไม่ยินยอม */}
         {guestConsent === "unknown" ? <GuestConsentBanner tableCode={table.tableCode} /> : null}
 
+        {view === "home" ? (
+          <section className="flex flex-col gap-3">
+            <h1 className="text-[22px] leading-tight font-bold">{t("customer.menu.pickCategory")}</h1>
+            {/* "ทั้งหมด" บนสุด เต็มแถว แล้วการ์ดหมวดสองคอลัมน์ — รูปของหมวด = รูปจานแรกที่มีรูป */}
+            <Link
+              href={menuHref("all")}
+              transitionTypes={["nav-forward"]}
+              className="flex items-center justify-between rounded-2xl bg-neutral-900 px-5 py-4 text-white"
+            >
+              <span className="flex flex-col">
+                <span className="text-lg font-bold">{t("customer.menu.all")}</span>
+                <span className="text-sm text-white/70">
+                  {t("customer.menu.itemCount", { count: menu.reduce((sum, category) => sum + category.items.length, 0) })}
+                </span>
+              </span>
+              <span aria-hidden className="text-2xl leading-none">›</span>
+            </Link>
+            <ul className="grid grid-cols-2 gap-3">
+              {menu.map((category, index) => {
+                // ปกหมวด: รูปจานตัดพื้นหลังก่อน (ลอยแบบคลิป) ไม่มีค่อยใช้รูปถ่ายใบแรก
+                const coverItem =
+                  category.items.find((item) => item.imageCutout) ?? category.items.find((item) => item.imageUrl);
+                const cover = coverItem?.imageUrl ?? null;
+                return (
+                  <li key={category.id} className="dish-card-in" style={{ "--i": index + 1 } as CSSProperties}>
+                    <Link
+                      href={menuHref(category.id)}
+                      transitionTypes={["nav-forward"]}
+                      className="flex h-full flex-col items-center gap-2 rounded-2xl border border-neutral-200 bg-white px-3 pt-4 pb-3 text-center"
+                    >
+                      {cover && coverItem?.imageCutout ? (
+                        <span className="relative size-24">
+                          <FloatingDish src={cover} alt="" sizes="96px" />
+                        </span>
+                      ) : cover ? (
+                        <Image
+                          src={cover}
+                          alt=""
+                          width={192}
+                          height={192}
+                          className="size-24 rounded-full object-cover shadow-[0_10px_20px_-10px_rgba(0,0,0,0.45)]"
+                        />
+                      ) : (
+                        <span aria-hidden className="size-24 rounded-full bg-neutral-100" />
+                      )}
+                      <span className="line-clamp-2 leading-snug font-semibold">{category.name}</span>
+                      <span className="text-xs text-neutral-500">
+                        {t("customer.menu.itemCount", { count: category.items.length })}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ) : null}
+
         {/* แนะนำเมนู (ขั้นที่ 5a) — เฉพาะตัวก่อน แล้วค่อยของทั้งร้าน · ว่าง = ไม่แสดง */}
+        {view === "home" ? (
+          <>
         <SuggestionStrip
           title={t("customer.suggest.favorites")}
           tableCode={table.tableCode}
@@ -158,63 +273,83 @@ export default async function CustomerMenuPage({
           currency={currency}
           items={hotItems}
         />
+          </>
+        ) : null}
 
-        <nav className="flex gap-2 overflow-x-auto pb-1">
-          {menu.map((category) => (
-            <a
-              key={category.id}
-              href={`#category-${category.id}`}
-              className="shrink-0 rounded-full border border-neutral-300 px-3 py-1.5 text-sm"
-            >
-              {category.name}
-            </a>
-          ))}
-        </nav>
+        {view === "list" ? (
+          // แถวหมวดติดใต้หัวจอตอนเลื่อน (รีวิวมือถือ) · ชิปแรก = ทั้งหมด · ชิปที่เลือกพื้นทึบ
+          <nav className="sticky top-[64px] z-[5] -mx-4 flex flex-none gap-2 overflow-x-auto bg-neutral-50/95 px-4 py-2 backdrop-blur [scrollbar-width:none]">
+            {[{ id: "all", name: t("customer.menu.all") }, ...menu].map((category) => (
+              <Link
+                key={category.id}
+                href={menuHref(category.id)}
+                replace
+                aria-current={activeCat === category.id ? "page" : undefined}
+                className={`shrink-0 rounded-full border px-3 py-1.5 text-sm ${
+                  activeCat === category.id
+                    ? "border-neutral-900 bg-neutral-900 font-semibold text-white"
+                    : "border-neutral-300 bg-white"
+                }`}
+              >
+                {category.name}
+              </Link>
+            ))}
+          </nav>
+        ) : null}
 
         {menu.length === 0 ? (
           <p className="text-sm text-neutral-600">{t("customer.menu.empty")}</p>
         ) : null}
 
-        {menu.map((category) => (
-          <section key={category.id} id={`category-${category.id}`} className="flex flex-col gap-2">
+        {(view === "list" ? visibleMenu : []).map((category) => (
+          <section key={category.id} id={`category-${category.id}`} className="flex scroll-mt-32 flex-col gap-2">
             <h2 className="text-lg font-semibold">{category.name}</h2>
 
-            <ul className="flex flex-col gap-2">
-              {category.items.map((item) => (
-                <li key={item.id}>
+            {/* กริดสองคอลัมน์ (2026-12-21 · ผู้ใช้เลือก "Dish list"): จานลอยใหญ่ · ชื่อ · ราคา · ปุ่ม + กลมมุมขวาล่าง
+                ทั้งการ์ดเป็นลิงก์ไปหน้าจาน (ปุ่ม + เป็นสัญลักษณ์ — ทุกจานต้องเลือกตัวเลือกก่อนใส่ตะกร้า) */}
+            <ul className="grid grid-cols-2 gap-3">
+              {category.items.map((item, index) => (
+                <li key={item.id} className="dish-card-in" style={{ "--i": index } as CSSProperties}>
                   <Link
                     href={`/t/${table.tableCode}/item/${item.id}`}
-                    className="flex items-center gap-3 rounded-xl border border-neutral-200 bg-white p-3"
+                    transitionTypes={["nav-forward"]}
+                    className="relative flex h-full flex-col rounded-3xl bg-white p-3 pb-4 shadow-[0_8px_24px_-14px_rgba(0,0,0,0.25)] ring-1 ring-neutral-200/70"
                   >
-                    {item.imageUrl ? (
-                      <Image
-                        src={item.imageUrl}
-                        alt=""
-                        width={64}
-                        height={64}
-                        className="size-16 shrink-0 rounded-lg object-cover"
+                    <span className="relative mx-auto mb-2 block size-[124px]">
+                      {item.imageUrl && item.imageCutout ? (
+                        <FloatingDish src={item.imageUrl} alt="" sizes="124px" />
+                      ) : item.imageUrl ? (
+                        <Image
+                          src={item.imageUrl}
+                          alt=""
+                          fill
+                          sizes="124px"
+                          className="rounded-full object-cover shadow-[0_10px_20px_-10px_rgba(0,0,0,0.45)]"
+                        />
+                      ) : (
+                        <span aria-hidden className="absolute inset-2 rounded-full bg-neutral-100" />
+                      )}
+                    </span>
+
+                    <span className="line-clamp-2 min-h-[2.6em] text-[15px] leading-snug font-semibold">{item.name}</span>
+                    <span className="mt-1 pr-10">
+                      <PriceTag
+                        price={item.basePrice}
+                        listPrice={item.listPrice}
+                        promotionName={item.promotionName}
+                        currency={currency}
+                        align="start"
+                        className="font-bold"
                       />
-                    ) : null}
-
-                    <div className="flex min-w-0 flex-1 flex-col">
-                      <span className="font-medium">{item.name}</span>
-                      {item.description ? (
-                        <span className="truncate text-sm text-neutral-500">
-                          {item.description}
-                        </span>
-                      ) : null}
-                      {item.hasOptions ? (
-                        <span className="text-xs text-neutral-400">{t("common.hasOptions")}</span>
-                      ) : null}
-                    </div>
-
-                    <PriceTag
-                      price={item.basePrice}
-                      listPrice={item.listPrice}
-                      promotionName={item.promotionName}
-                      currency={currency}
-                      className="shrink-0 font-medium"
-                    />
+                    </span>
+                    <span
+                      aria-hidden
+                      className="absolute right-3 bottom-3 flex size-9 items-center justify-center rounded-full bg-neutral-900 text-white"
+                    >
+                      <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round">
+                        <path d="M4 10h12M10 4v12" />
+                      </svg>
+                    </span>
                   </Link>
                 </li>
               ))}
@@ -225,15 +360,17 @@ export default async function CustomerMenuPage({
         {guestConsent === "consented" ? <ForgetGuestLink tableCode={table.tableCode} /> : null}
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 mx-auto flex w-full max-w-md gap-2 border-t border-neutral-200 bg-white p-3">
+      <nav className="fixed inset-x-0 bottom-0 mx-auto flex w-full max-w-md gap-2 border-t border-neutral-200 bg-white px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]">
         <Link
           href={`/t/${table.tableCode}/orders`}
+          transitionTypes={["nav-forward"]}
           className="flex-1 rounded-lg border border-neutral-300 px-4 py-3 text-center text-sm font-medium"
         >
           {t("customer.nav.orders")}
         </Link>
         <Link
           href={`/t/${table.tableCode}/cart`}
+          transitionTypes={["nav-forward"]}
           aria-disabled={cartItemCount === 0}
           className={`flex-1 rounded-lg px-4 py-3 text-center text-sm font-medium ${
             cartItemCount === 0
@@ -246,6 +383,7 @@ export default async function CustomerMenuPage({
             : t("customer.nav.viewCart", { count: cartItemCount })}
         </Link>
       </nav>
+      </PageSlide>
     </>
   );
 }

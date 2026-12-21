@@ -198,13 +198,17 @@ export function PosSidebar({ role, readyCount }: { role: StaffRole; readyCount: 
                       : "hover:bg-[var(--color-accent-100)]"
                   }`}
                 >
-                  <span className="relative xl:hidden">
+                  {/* ไอคอนแสดงทุกขนาดจอ (2026-12-21 · ผู้ใช้ขอ — เดิมแถบเต็ม xl มีแต่ตัวหนังสือ)
+                      ตัวเลขมุมไอคอนเฉพาะแถบแคบ · แถบเต็มตัวเลขอยู่ท้ายแถว · ซ่อนที่ <span> ครอบ (.nav-count ชนะ utility) */}
+                  <span className="relative">
                     <ModuleIcon name={module.icon} />
-                    <ModuleCount
-                      count={countFor(module)}
-                      label={t("pos.module.readyCount", { count: countFor(module) })}
-                      className="nav-count-corner"
-                    />
+                    <span className="xl:hidden">
+                      <ModuleCount
+                        count={countFor(module)}
+                        label={t("pos.module.readyCount", { count: countFor(module) })}
+                        className="nav-count-corner"
+                      />
+                    </span>
                   </span>
                   <span className="display text-center text-[12px] leading-tight xl:hidden">{t(module.short)}</span>
                   <span className="display hidden text-[15px] xl:inline">{t(module.label)}</span>
@@ -217,9 +221,7 @@ export function PosSidebar({ role, readyCount }: { role: StaffRole; readyCount: 
                   title={`${t(module.label)} · ${t("pos.module.noAccess")}`}
                   className="flex min-h-[68px] w-full flex-col items-center justify-center gap-1 px-1 opacity-40 xl:min-h-12 xl:flex-row xl:justify-start xl:gap-3 xl:px-5"
                 >
-                  <span className="xl:hidden">
-                    <ModuleIcon name={module.icon} />
-                  </span>
+                  <ModuleIcon name={module.icon} />
                   <span className="display text-center text-[12px] leading-tight xl:hidden">{t(module.short)}</span>
                   <span className="display hidden text-[15px] xl:inline">{t(module.label)}</span>
                   <span className="kicker ml-auto hidden whitespace-nowrap xl:inline">{t("pos.module.noAccess")}</span>

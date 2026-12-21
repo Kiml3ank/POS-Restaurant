@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { Elapsed } from "@/components/elapsed";
 import { LiveRefresh } from "@/components/live-refresh";
 import { formatMoney } from "@/lib/money";
 import { canAccessScreen } from "@/lib/rbac";
 import { salePointKey } from "@/lib/sale-point";
 import { getT } from "@/lib/server/locale";
+import { staffLineNames, type LineNameLookup } from "@/lib/server/menu-i18n-lines";
 import {
   getOpenSalePointSessions,
   getSalePoints,
@@ -13,7 +15,7 @@ import {
 } from "@/lib/server/pos";
 import { getCurrentStaff } from "@/lib/server/staff-session";
 
-import { OpenSalePointForm } from "../_components/table-actions";
+import { OpenSalePointForm, RemoveEmptyBillForm } from "../_components/table-actions";
 
 /**
  * แถบคิวซื้อกลับ — ทางเข้าเดียวของบิลที่ไม่ได้อยู่บนโต๊ะ
@@ -25,9 +27,13 @@ import { OpenSalePointForm } from "../_components/table-actions";
  *
  * เรียงตามเลขคิว = ลำดับที่ลูกค้ามาถึงจริง ไม่ใช่เรียงตามเวลาที่เปิดล่าสุด
  * (คนที่รอนานที่สุดต้องอยู่บนสุดเสมอ เพราะเป็นคนที่กำลังจะถามว่า "ของผมถึงไหนแล้ว")
+ *
+ * ── ขัดเกลา 2026-12-21 ──────────────────────────────────────────────────
+ * ปุ่มเปิดบิลทึบขวาบน (เดิมเป็นการ์ดใหญ่ที่ปุ่ม `.btn-accent` ไม่มีสไตล์ ขึ้นเป็นตัวหนังสือเปล่า) ·
+ * แถบ "พร้อมรับ" เลขคิวใหญ่ · การ์ดมีป้ายสถานะ + นาทีที่รอ + สองจานแรก · บิลว่างจาง + ปุ่ม ×
  */
 export default async function PosCounterQueuePage() {
-  const { t, tc } = await getT();
+  const { t, locale } = await getT();
   const staff = await getCurrentStaff("pos");
 
   if (!staff || !canAccessScreen(staff.role, "pos")) {
@@ -39,50 +45,27 @@ export default async function PosCounterQueuePage() {
     getOpenSalePointSessions(staff.branchId),
     getSalePoints(staff.branchId),
   ]);
+  // ชื่อจานตามภาษาจอ (ทาง ก) — การ์ดแสดงแค่ชื่อจาน ไม่แสดงตัวเลือก จึงส่งรายการตัวเลือกว่าง
+  const names = await staffLineNames(
+    staff.branch.tenantId,
+    queue.flatMap((entry) => entry.itemLines.map((line) => ({ menuItemId: line.menuItemId, modifierIds: [] }))),
+    locale,
+  );
 
-  const readyCount = queue.filter((entry) => entry.readyItems > 0).length;
-  const total = queue.reduce((sum, entry) => sum + entry.runningTotal, 0);
+  const ready = queue.filter((entry) => entry.readyItems > 0);
+  // บิลว่างไม่นับ — "มีกี่บิลที่ต้องดูแล" ไม่ใช่ "มีกี่ใบที่เปิดค้าง"
+  const active = queue.filter((entry) => !entry.isEmpty);
+  const unpaid = active.reduce((sum, entry) => sum + entry.runningTotal, 0);
 
   return (
     <main className="flex min-h-0 flex-1 flex-col gap-5 overflow-auto p-4 lg:gap-6 lg:p-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-2">
-          <p className="kicker kicker-accent">
-            {readyCount > 0 ? tc("pos.counter.readyForPickup", readyCount) : t("pos.counter.nothingWaiting")}
-          </p>
-          <h1 className="display text-[28px] lg:text-[40px]">{t(salePointKey("COUNTER"))}</h1>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex min-w-0 flex-col gap-2">
+          <h1 className="display text-[24px] lg:text-[32px]">{t(salePointKey("COUNTER"))}</h1>
+          <p className="text-sm text-[var(--color-neutral-700)]">{t("pos.counter.helper")}</p>
         </div>
 
-        <div className="flex flex-wrap items-end gap-4 lg:gap-8">
-          {/* รับ event เดียวกับผังโต๊ะและจอครัว — ครัวกด "เสร็จแล้ว" ที่จอครัว
-              แล้วคิวตรงนี้ต้องขึ้นเองโดยแคชเชียร์ไม่ต้องกดโหลดใหม่ (บทที่ 8) */}
-          <LiveRefresh src="/api/realtime?screen=pos" className="text-[var(--color-accent-700)]" />
-
-          <div className="flex flex-col gap-1">
-            <span className="kicker">{t("pos.counter.openBills")}</span>
-            <span className="display text-[22px]">{queue.length}</span>
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <span className="kicker">{t("common.total")}</span>
-            <span className="display text-[22px]">{formatMoney(total, currency)}</span>
-          </div>
-        </div>
-      </div>
-
-      {/*
-        ปุ่มเปิดบิลใหม่อยู่ "บนสุด" ไม่ใช่ล่างสุด เพราะเป็นสิ่งที่แคชเชียร์กดบ่อยที่สุด
-        ในหน้านี้ — ลูกค้าเดินมาถึงเคาน์เตอร์แล้วต้องเริ่มรับออร์เดอร์ทันที
-        ส่วนคิวที่รออยู่เป็นของที่ "เหลือบดู" ไม่ใช่ของที่ต้องกดทุกครั้ง
-      */}
-      <section className="panel flex flex-col gap-4 p-5">
-        <div className="flex flex-col gap-1">
-          <span className="kicker kicker-accent">{t("pos.counter.newOrder")}</span>
-          <p className="text-[var(--color-neutral-700)]">
-            {t("pos.counter.newOrderHint")} <strong>{t("pos.counter.noServiceFee")}</strong>.
-          </p>
-        </div>
-
+        {/* ปุ่มเปิดบิลใหม่ขวาบน — สิ่งที่แคชเชียร์กดบ่อยที่สุดในหน้านี้ */}
         {salePoints.length === 0 ? (
           <p className="alert">{t("pos.counter.noSalePoints")}</p>
         ) : (
@@ -100,15 +83,48 @@ export default async function PosCounterQueuePage() {
             ))}
           </div>
         )}
-      </section>
+      </div>
+
+      <div className="flex flex-none flex-wrap items-end gap-6 lg:gap-10">
+        <div className="flex flex-col gap-1">
+          <span className="kicker">{t("pos.counter.activeBills")}</span>
+          <span className="display text-[22px] tabular-nums">{active.length}</span>
+        </div>
+        <div className="flex flex-col gap-1">
+          <span className="kicker">{t("pos.counter.unpaidTotal")}</span>
+          <span className="display text-[22px] tabular-nums">{formatMoney(unpaid, currency)}</span>
+        </div>
+        {/* รับ event เดียวกับผังโต๊ะและจอครัว — ครัวกด "เสร็จแล้ว" แล้วคิวตรงนี้ต้องขึ้นเอง (บทที่ 8) */}
+        <div className="ml-auto">
+          <LiveRefresh src="/api/realtime?screen=pos" className="text-[var(--color-accent-700)]" />
+        </div>
+      </div>
+
+      {/* แถบ "พร้อมรับ" — เลขคิวใหญ่ไว้เรียกลูกค้า · โผล่เฉพาะตอนมีของพร้อม */}
+      {ready.length > 0 ? (
+        <section className="panel flex flex-none flex-col gap-3 p-4 lg:p-5">
+          <span className="kicker kicker-accent">{t("pos.counter.readyStrip")}</span>
+          <div className="flex flex-wrap gap-3">
+            {ready.map((entry) => (
+              <Link
+                key={entry.id}
+                href={`/pos/counter/${entry.id}`}
+                className="display flex h-14 min-w-20 items-center justify-center rounded-full bg-[var(--color-accent)] px-5 text-[26px] text-white tabular-nums transition-colors hover:bg-[var(--color-accent-600)]"
+              >
+                #{entry.queueNumber ?? "—"}
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       {queue.length === 0 ? (
         <p className="panel p-6 text-[var(--color-neutral-700)]">{t("pos.counter.empty")}</p>
       ) : (
-        <ul className="ink-grid ink-grid-sparse grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="ink-grid ink-grid-sparse grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {queue.map((entry) => (
             <li key={entry.id}>
-              <QueueCard entry={entry} currency={currency} timezone={staff.branch.timezone} />
+              <QueueCard entry={entry} currency={currency} names={names} />
             </li>
           ))}
         </ul>
@@ -117,97 +133,109 @@ export default async function PosCounterQueuePage() {
   );
 }
 
+type QueueStatus = "empty" | "ready" | "preparing" | "ordering" | "waitingPay";
+
+/** สถานะของบิลบนการ์ด — ลำดับคือความเร่ง: ของพร้อมก่อน แล้วค่อยกำลังทำ */
+function queueStatus(entry: SalePointQueueEntry): QueueStatus {
+  if (entry.isEmpty) return "empty";
+  if (entry.readyItems > 0) return "ready";
+  if (entry.pendingItems > 0) return "preparing";
+  if (entry.sentOrderCount === 0) return "ordering";
+  return "waitingPay";
+}
+
+/** จานที่แสดงบนการ์ด — ที่เหลือรวมเป็น "+N" */
+const PREVIEW_LINES = 2;
+
 /**
  * การ์ดหนึ่งใบ = บิลซื้อกลับหนึ่งใบ
  *
- * ใช้ภาษาเดียวกับผังโต๊ะ (design "Modernist" มี accent สีเดียว): ใบที่ต้องรีบ
- * จัดการได้พื้น accent เต็ม ๆ ที่เหลือเป็นกระดาษเปล่า — ตาจับ "ใบที่ต่างจากพวก"
- * ได้เร็วกว่าจับเฉดสี
- *
- * ที่นี่ "ต้องรีบ" = **ของเสร็จแล้วแต่ลูกค้ายังไม่ได้รับ** ซึ่งต่างจากผังโต๊ะที่
- * แปลว่า "ต้องไปยกเสิร์ฟ" — ที่เคาน์เตอร์ไม่มีใครยกไปให้ ลูกค้ายืนรออยู่ตรงนั้น
+ * ใบที่ "ของพร้อมแต่ลูกค้ายังไม่ได้รับ" ได้พื้นถ่านทึบ ที่เหลือเป็นกระดาษเปล่า (monochrome — ไม่มีสีที่สอง)
+ * · บิลว่างจางลงและมีปุ่ม × แทนปุ่มคิดเงิน
  */
 async function QueueCard({
   entry,
   currency,
-  timezone,
+  names,
 }: {
   entry: SalePointQueueEntry;
   currency: Parameters<typeof formatMoney>[1];
-  timezone: string;
+  names: LineNameLookup;
 }) {
-  const { t, tc } = await getT();
-  const ready = entry.readyItems > 0;
+  const { t } = await getT();
+  const status = queueStatus(entry);
+  const ready = status === "ready";
+  const empty = status === "empty";
+  const preview = entry.itemLines.slice(0, PREVIEW_LINES);
+  const moreCount = entry.itemLines.slice(PREVIEW_LINES).reduce((sum, line) => sum + line.quantity, 0);
+  const muted = ready ? "text-white/80" : "text-[var(--color-neutral-700)]";
 
   return (
     <div
       className={`flex h-full flex-col transition-colors ${
         ready
           ? "bg-[var(--color-accent)] text-white hover:bg-[var(--color-accent-600)]"
-          : "bg-[var(--color-bg)] hover:bg-[var(--color-accent-100)]"
+          : empty
+            ? "bg-[var(--color-bg)] opacity-70 hover:opacity-100"
+            : "bg-[var(--color-bg)] hover:bg-[var(--color-accent-100)]"
       }`}
     >
-      <Link
-        href={`/pos/counter/${entry.id}`}
-        className="flex min-h-[148px] flex-1 flex-col justify-between p-[18px]"
-      >
-        <div className="flex items-start justify-between gap-2">
-          <span className="display text-[26px] leading-none">
+      <div className="flex items-start gap-2 p-[18px] pb-0">
+        <Link href={`/pos/counter/${entry.id}`} className="flex min-w-0 flex-1 items-start justify-between gap-2">
+          <span className="display text-[34px] leading-none tabular-nums">
             {entry.queueNumber ? `#${entry.queueNumber}` : "—"}
           </span>
-          <span className={ready ? "tag tag-solid" : "tag tag-neutral"}>
-            {t(salePointKey(entry.table.kind))}
-          </span>
-        </div>
+          <span className={ready ? "tag tag-solid" : "tag tag-neutral"}>{t(`pos.counter.status.${status}`)}</span>
+        </Link>
+        {/* ปุ่ม × อยู่นอกลิงก์การ์ด (ห้ามซ้อนฟอร์มใน <a>) */}
+        {empty ? <RemoveEmptyBillForm sessionId={entry.id} /> : null}
+      </div>
 
+      <Link
+        href={`/pos/counter/${entry.id}`}
+        className="flex min-h-[132px] flex-1 flex-col justify-between gap-3 p-[18px]"
+      >
         <div className="flex flex-col gap-1">
-          {entry.customerName ? (
-            <span className="truncate text-[15px]">{entry.customerName}</span>
-          ) : null}
-
-          <span className={`text-xs ${ready ? "text-white/80" : "text-[var(--color-neutral-700)]"}`}>
-            {ready
-              ? tc("pos.counter.itemsReady", entry.readyItems)
-              : entry.pendingItems > 0
-                ? tc("pos.card.preparing", entry.pendingItems)
-                : entry.draftCount > 0
-                  ? t("pos.cart.notSent")
-                  : entry.sentOrderCount > 0
-                    ? t("pos.card.allServed")
-                    : t("pos.cart.noItems")}
-          </span>
-
-          <span className="flex items-baseline justify-between gap-2">
-            <span className={`kicker ${ready ? "text-white/80" : ""}`}>
-              {formatTime(entry.openedAt, timezone)}
-            </span>
-            <span className="display text-[19px]">{formatMoney(entry.runningTotal, currency)}</span>
-          </span>
+          {entry.customerName ? <span className="truncate text-[15px] font-bold">{entry.customerName}</span> : null}
+          {/* บิลว่าง: ป้ายสถานะบอกแล้ว ไม่เขียนซ้ำในตัวการ์ด */}
+          {empty ? null : (
+            <ul className={`flex flex-col text-sm ${muted}`}>
+              {preview.map((line) => (
+                <li key={line.menuItemId} className="truncate">
+                  {line.quantity} × {names.item(line.menuItemId, line.name)}
+                </li>
+              ))}
+              {moreCount > 0 ? <li>{t("pos.counter.moreItems", { count: moreCount })}</li> : null}
+            </ul>
+          )}
         </div>
+
+        <span className="flex items-baseline justify-between gap-2">
+          <span className={`kicker ${muted}`}>
+            <Elapsed
+              since={entry.openedAt.getTime()}
+              initialMinutes={entry.waitedMinutes}
+              lateAfterMinutes={null}
+              format="long"
+            />
+          </span>
+          <span className="display text-[20px] whitespace-nowrap tabular-nums">
+            {formatMoney(entry.runningTotal, currency)}
+          </span>
+        </span>
       </Link>
 
       {/*
-        ทางลัดไปหน้าคิดเงิน — ลูกค้าซื้อกลับมักจ่ายทันทีที่สั่งหรือตอนมารับของ
-        แคชเชียร์ไม่ควรต้องเปิดจอสั่งอาหารก่อนเพียงเพื่อหาปุ่มคิดเงิน
-        · โผล่เฉพาะบิลที่ส่งครัวแล้ว (เงื่อนไขเดียวกับปุ่มในจอสั่ง — ไม่พาไปหน้าบิลเปล่า)
+        ทางลัดไปหน้าคิดเงิน — โผล่เฉพาะบิลที่ส่งครัวแล้ว (เงื่อนไขเดียวกับปุ่มในจอสั่ง — ไม่พาไปหน้าบิลเปล่า)
         · เป็นลิงก์พี่น้องของลิงก์การ์ด ไม่ซ้อนใน <a> เดียวกัน
       */}
       {entry.sentOrderCount > 0 ? (
         <div className="px-[18px] pb-[18px]">
-          <Link
-            href={`/pos/counter/${entry.id}/bill`}
-            className="btn btn-secondary btn-block whitespace-nowrap"
-          >
+          <Link href={`/pos/counter/${entry.id}/bill`} className="btn btn-secondary btn-block whitespace-nowrap">
             {t("pos.tab.checkout")}
           </Link>
         </div>
       ) : null}
     </div>
-  );
-}
-
-function formatTime(value: Date, timeZone: string) {
-  return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit" }).format(
-    value,
   );
 }

@@ -32,32 +32,34 @@ export function CartLineControls({
     IDLE_FORM_STATE,
   );
 
-  const roundButton =
-    "flex size-9 items-center justify-center rounded-full border border-neutral-300 bg-white text-lg leading-none";
+  // pill เดียว − จำนวน + (2026-12-21 · รีวิวมือถือ: คำ "Xóa" ไม่บอกว่าลบทั้งบรรทัดหรือหนึ่งชิ้น)
+  // จำนวน 1 = ไอคอนถังขยะ (ลบทั้งบรรทัด) · เครื่องหมายวาดเป็น SVG — ฟอนต์หลักไม่มี "−"
+  const stepButton = "flex size-9 items-center justify-center rounded-full text-neutral-800 active:bg-neutral-100 disabled:opacity-35";
 
   return (
     <div className="flex flex-col items-end gap-1">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center rounded-full border border-neutral-300 bg-white">
         <form action={formAction}>
           <input type="hidden" name="tableCode" value={tableCode} />
           <input type="hidden" name="orderItemId" value={orderItemId} />
           <input type="hidden" name="quantity" value={quantity - 1} />
           <SubmitButton
             pendingLabel="…"
-            className={quantity === 1 ? `${roundButton} text-xs` : roundButton}
+            className={stepButton}
+            label={quantity === 1 ? t("common.remove") : t("item.decrease")}
           >
-            {quantity === 1 ? t("common.remove") : "−"}
+            {quantity === 1 ? <TrashIcon /> : <StepIcon plus={false} />}
           </SubmitButton>
         </form>
 
-        <span className="w-6 text-center font-medium">{quantity}</span>
+        <span className="w-6 text-center text-[15px] font-bold tabular-nums">{quantity}</span>
 
         <form action={formAction}>
           <input type="hidden" name="tableCode" value={tableCode} />
           <input type="hidden" name="orderItemId" value={orderItemId} />
           <input type="hidden" name="quantity" value={quantity + 1} />
-          <SubmitButton pendingLabel="…" className={roundButton} disabled={quantity >= 99}>
-            +
+          <SubmitButton pendingLabel="…" className={stepButton} disabled={quantity >= 99} label={t("item.increase")}>
+            <StepIcon plus />
           </SubmitButton>
         </form>
       </div>
@@ -68,5 +70,22 @@ export function CartLineControls({
         </p>
       ) : null}
     </div>
+  );
+}
+
+function StepIcon({ plus }: { plus: boolean }) {
+  return (
+    <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round">
+      <path d="M4 10h12" />
+      {plus ? <path d="M10 4v12" /> : null}
+    </svg>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <svg aria-hidden viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3.5 5.5h13M8 5.5V4h4v1.5M5 5.5l.8 10.2c.1.8.7 1.3 1.5 1.3h5.4c.8 0 1.4-.5 1.5-1.3L15 5.5M8.5 8.5v5.5M11.5 8.5v5.5" />
+    </svg>
   );
 }

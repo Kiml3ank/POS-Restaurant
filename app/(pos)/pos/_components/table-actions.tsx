@@ -1,7 +1,7 @@
 "use client";
 
 import { useT } from "@/components/i18n-provider";
-import { useActionState } from "react";
+import { addTransitionType, useActionState } from "react";
 
 import { SubmitButton } from "@/components/submit-button";
 import { IDLE_FORM_STATE, type FormState } from "@/lib/form-state";
@@ -62,9 +62,39 @@ export function OpenSalePointForm({ tableId, label }: { tableId: string; label: 
         </p>
       ) : null}
 
-      <SubmitButton className="btn btn-accent h-14 px-6 text-[16px]" pendingLabel={t("pos.openingBill")}>
+      {/* `.btn-accent` ไม่มีใน globals.css — ปุ่มนี้เคยขึ้นเป็นตัวหนังสือเปล่า ๆ (2026-12-21 · ผู้ใช้ทักว่าไม่เหมือนปุ่ม) */}
+      <SubmitButton className="btn btn-primary whitespace-nowrap px-5" pendingLabel={t("pos.openingBill")}>
+        <span aria-hidden className="text-[20px] leading-none">+</span>
         {label}
       </SubmitButton>
+    </form>
+  );
+}
+
+/**
+ * ปุ่ม × ลบบิลซื้อกลับที่ยังไม่มีของ (2026-12-21) — ใช้ `closeTableAction` ตัวเดิม (ตรวจสิทธิ์ · ปิดได้เฉพาะบิลที่ไม่มีของเข้าครัว · AuditLog)
+ * เหตุผลเป็นข้อความคงที่ เพราะการ์ดโผล่ปุ่มนี้เฉพาะบิลที่ว่างจริง · server ยังตรวจซ้ำเองทุกครั้ง
+ */
+export function RemoveEmptyBillForm({ sessionId }: { sessionId: string }) {
+  const { t } = useT();
+  const [state, formAction] = useActionState<FormState, FormData>(closeTableAction, IDLE_FORM_STATE);
+
+  return (
+    <form action={formAction} className="flex flex-col items-end gap-1">
+      <input type="hidden" name="sessionId" value={sessionId} />
+      <input type="hidden" name="reason" value={t("pos.counter.removeReason")} />
+      <SubmitButton
+        className="btn btn-secondary size-11 p-0 text-[20px]"
+        pendingLabel="…"
+        label={t("pos.counter.remove")}
+      >
+        ×
+      </SubmitButton>
+      {state.status === "error" ? (
+        <p role="alert" className="text-xs text-[var(--color-danger)]">
+          {t(state.messageKey, state.params)}
+        </p>
+      ) : null}
     </form>
   );
 }
@@ -72,10 +102,12 @@ export function OpenSalePointForm({ tableId, label }: { tableId: string; label: 
 /** เปิดโต๊ะ — ปุ่มเดียว · ไม่ถามจำนวนลูกค้าแล้ว (ผู้ใช้สั่งตัดออก 2026-09-26) — คอลัมน์ `pax` ยังอยู่ในฐานเป็น 1 เสมอ บิลเก่ายังอ่านได้ */
 export function OpenTableForm({ tableId }: { tableId: string }) {
   const { t } = useT();
-  const [state, formAction] = useActionState<FormState, FormData>(
-    openTableAction,
-    IDLE_FORM_STATE,
-  );
+  // ติดชนิด `table-open` ให้ transition ของการกด → การ์ดนี้ "ขยาย" เป็นจอสั่งอาหารทั้งก้อน (`TABLE_MORPH` · 2026-12-21)
+  // ต้องเรียกก่อน await — ชนิดที่เติมหลัง await ไม่ติดกับ transition นี้
+  const [state, formAction] = useActionState<FormState, FormData>((previous, formData) => {
+    addTransitionType("table-open");
+    return openTableAction(previous, formData);
+  }, IDLE_FORM_STATE);
 
   return (
     <form action={formAction} className="flex flex-col gap-3">
@@ -101,18 +133,29 @@ export function OpenTableForm({ tableId }: { tableId: string }) {
  * ปิดรอบโต๊ะแบบไม่คิดเงิน — ใช้เฉพาะโต๊ะที่ยังไม่มีบิลเข้าครัว
  * ซ่อนไว้ใน <details> เพราะเป็นปุ่มที่ไม่ควรกดพลาด และบังคับกรอกเหตุผลก่อนเสมอ
  */
-export function CloseTableForm({ sessionId }: { sessionId: string }) {
+export function CloseTableForm({ sessionId, label }: { sessionId: string; label: string }) {
   const { t } = useT();
   const [state, formAction] = useActionState<FormState, FormData>(
     closeTableAction,
     IDLE_FORM_STATE,
   );
 
+  /*
+    ปุ่มบนหัวจอ (2026-12-21 · เดิมพับอยู่ท้ายแท็บ "Món đã gửi" แคชเชียร์หาไม่เจอ และโผล่บนโต๊ะที่มีของส่งครัวแล้วซึ่งปิดไม่ได้)
+    · หน้าจอแสดงเฉพาะรอบที่ยังไม่มีของเข้าครัว — ด่านจริงยังอยู่ที่ closeServiceSession() (error.table_has_kitchen_orders)
+    · เหตุผลยังบังคับ ≥ 3 ตัว + AuditLog เหมือนเดิม · แผงลอยใต้ปุ่ม (absolute) ไม่ดันหัวจอที่สูงตายตัว
+  */
   return (
-    <details className="panel p-4">
-      <summary className="kicker cursor-pointer">{t("pos.close.summary")}</summary>
+    <details className="relative">
+      <summary className="btn btn-secondary h-10 cursor-pointer list-none px-4 text-[15px] whitespace-nowrap [&::-webkit-details-marker]:hidden">
+        {label}
+      </summary>
 
-      <form action={formAction} className="flex flex-col gap-3 pt-4">
+      <form
+        action={formAction}
+        className="panel absolute top-full right-0 z-30 mt-2 flex w-[min(20rem,calc(100vw-2rem))] flex-col gap-3 p-4 whitespace-normal shadow-[var(--shadow-lg)]"
+      >
+        <p className="text-[14px] text-[var(--color-neutral-700)]">{t("pos.close.hint")}</p>
         <input type="hidden" name="sessionId" value={sessionId} />
         <input
           name="reason"
@@ -130,7 +173,7 @@ export function CloseTableForm({ sessionId }: { sessionId: string }) {
           </p>
         ) : null}
 
-        <SubmitButton pendingLabel={t("pos.close.pending")} className="btn btn-secondary h-12">
+        <SubmitButton pendingLabel={t("pos.close.pending")} className="btn btn-primary h-12">
           {t("pos.close.confirm")}
         </SubmitButton>
       </form>

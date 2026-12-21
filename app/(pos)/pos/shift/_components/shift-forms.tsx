@@ -68,7 +68,10 @@ export function CloseShiftForm({
 
   return (
     <details className="panel p-6">
-      <summary className="kicker cursor-pointer">{t("pos.shift.closeTitle")}</summary>
+      {/* หน้าตาเป็นปุ่มชัด ๆ (2026-12-21 · เดิมเป็นแถวตัวเล็กที่หาไม่เจอ) แต่ยังพับฟอร์มไว้ — ต้องกรอกเงินที่นับได้ก่อนกดปิดจริง */}
+      <summary className="btn btn-primary btn-block cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+        {t("pos.shift.closeTitle")}
+      </summary>
 
       <form action={formAction} className="flex flex-col gap-3 pt-4">
         <input type="hidden" name="shiftId" value={shiftId} />

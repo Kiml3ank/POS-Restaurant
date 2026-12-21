@@ -1,5 +1,6 @@
 import type { Currency, PaymentMethod } from "@/lib/generated/prisma/enums";
-import { intlLocale, type Locale } from "@/lib/i18n/locales";
+import { formatDateTime } from "@/lib/date-format";
+import type { Locale } from "@/lib/i18n/locales";
 import { countKey } from "@/lib/i18n/translate";
 import { formatMoney } from "@/lib/money";
 import { paymentMethodKey } from "@/lib/payment-method";
@@ -22,7 +23,6 @@ export function ShiftSummary({
   shift,
   currency,
   timezone,
-  locale,
   t,
 }: {
   shift: {
@@ -45,14 +45,11 @@ export function ShiftSummary({
   locale: Locale;
   t: Translator["t"];
 }) {
+  // กะที่ยังเปิด: ปลายช่วงเวลาเขียนว่า "ยังไม่ปิดกะ" ไม่ใช่ขีด (2026-12-21 · ใบที่พิมพ์เคยออกเป็น "14:20 8/11/26 — —")
   const time = (value: Date | null) =>
-    value === null
-      ? t("shift.unknownStaff")
-      : new Intl.DateTimeFormat(intlLocale(locale), {
-          dateStyle: "short",
-          timeStyle: "short",
-          timeZone: timezone,
-        }).format(value);
+    value === null ? t("shift.summary.notClosed") : formatDateTime(value, timezone);
+
+  const closed = shift.closedAt !== null;
 
   const breakdown = (shift.breakdown ?? {}) as {
     byMethod?: Record<string, { count: number; total: number }>;
@@ -66,10 +63,12 @@ export function ShiftSummary({
           {time(shift.openedAt)} — {time(shift.closedAt)}
         </p>
         <p className="text-[14px] text-[var(--color-neutral-700)]">
-          {t("shift.summary.staffLine", {
-            opener: shift.openedByStaff?.name ?? t("shift.unknownStaff"),
-            closer: shift.closedByStaff?.name ?? t("shift.unknownStaff"),
-          })}
+          {shift.closedAt === null
+            ? t("shift.summary.staffLineOpen", { opener: shift.openedByStaff?.name ?? t("shift.unknownStaff") })
+            : t("shift.summary.staffLine", {
+                opener: shift.openedByStaff?.name ?? t("shift.unknownStaff"),
+                closer: shift.closedByStaff?.name ?? t("shift.unknownStaff"),
+              })}
         </p>
       </header>
 
@@ -80,16 +79,21 @@ export function ShiftSummary({
           label={t("shift.field.openingFloat")}
           value={formatMoney(shift.openingFloat, currency)}
         />
-        <Row
-          label={t("shift.field.salesTotal")}
-          value={formatMoney(shift.salesTotal ?? 0, currency)}
-        />
-        <Row
-          label={t("shift.field.billCount")}
-          value={t(countKey("shift.bills", shift.billCount ?? 0), {
-            count: shift.billCount ?? 0,
-          })}
-        />
+        {/* ยอดของกะถูกบันทึกตอนปิดกะเท่านั้น — กะที่ยังเปิดไม่แสดง 0 ปลอม ๆ (2026-12-21 · ยอดสดอยู่ที่ /pos/shift) */}
+        {closed ? (
+          <>
+            <Row
+              label={t("shift.field.salesTotal")}
+              value={formatMoney(shift.salesTotal ?? 0, currency)}
+            />
+            <Row
+              label={t("shift.field.billCount")}
+              value={t(countKey("shift.bills", shift.billCount ?? 0), {
+                count: shift.billCount ?? 0,
+              })}
+            />
+          </>
+        ) : null}
         {/* ป้ายวิธีจ่ายมาจาก paymentMethodKey() ที่เดียวของระบบ ห้ามพิมพ์คำเองที่นี่ */}
         {Object.entries(breakdown.byMethod ?? {}).map(([method, bucket]) => (
           <Row
@@ -103,6 +107,8 @@ export function ShiftSummary({
         ))}
       </dl>
 
+      {closed ? (
+      <>
       <div className="rule" />
 
       <dl className="flex flex-col gap-2 text-[15px]">
@@ -120,6 +126,8 @@ export function ShiftSummary({
           strong={(shift.cashDifference ?? 0) !== 0}
         />
       </dl>
+      </>
+      ) : null}
 
       {shift.note ? (
         <p className="text-[14px]">{t("shift.field.note", { note: shift.note })}</p>

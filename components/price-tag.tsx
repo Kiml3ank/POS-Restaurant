@@ -21,14 +21,14 @@ export function PriceTag({
   currency: Currency;
   className?: string;
   /** ชิดขวาในแถวเมนู · ชิดซ้ายในการ์ด/หน้าจาน */
-  align?: "start" | "end";
+  align?: "start" | "center" | "end";
 }) {
   if (listPrice === null) {
     return <span className={className}>{formatMoney(price, currency)}</span>;
   }
 
   return (
-    <span className={`inline-flex flex-col leading-tight ${align === "start" ? "items-start" : "items-end"}`}>
+    <span className={`inline-flex flex-col leading-tight ${align === "start" ? "items-start" : align === "center" ? "items-center" : "items-end"}`}>
       <span className="text-[12px] font-normal whitespace-nowrap line-through opacity-60">
         {formatMoney(listPrice, currency)}
       </span>

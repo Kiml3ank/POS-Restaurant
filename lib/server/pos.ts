@@ -1,6 +1,7 @@
 import "server-only";
 
 import { Prisma } from "@/lib/generated/prisma/client";
+import { isTableOpenLong } from "@/lib/open-duration";
 import { canCancelOrderItem } from "@/lib/rbac";
 import { REALTIME_EVENT_VERSION, type RealtimeEventType } from "@/lib/realtime-events";
 import { isDineIn, needsQueueNumber } from "@/lib/sale-point";
@@ -98,6 +99,7 @@ export async function getPosTables(branchId: string) {
     const session = table.serviceSessions[0] ?? null;
     const orders = session?.orders ?? [];
     const items = orders.flatMap((order) => order.items);
+    const seatedMinutes = session ? Math.max(0, Math.floor((now - session.openedAt.getTime()) / 60_000)) : 0;
 
     return {
       id: table.id,
@@ -110,8 +112,12 @@ export async function getPosTables(branchId: string) {
         pax: session.pax,
         openedAt: session.openedAt,
         /** นาทีที่นั่งมาแล้ว ณ ตอน render — ค่าแรกของ `<Elapsed>` บนผังโต๊ะ (2026-12-21 · ต่อจากนี้เดินเองฝั่ง client) */
-        seatedMinutes: Math.max(0, Math.floor((now - session.openedAt.getTime()) / 60_000)),
+        seatedMinutes,
       },
+      /** เปิดค้างเกิน 3 ชม. — ป้ายเตือนบนผัง (`lib/open-duration.ts`) · ไม่ปิดให้เอง */
+      openedLong: session !== null && isTableOpenLong(seatedMinutes),
+      /** ออร์เดอร์ที่ส่งครัวแล้ว — 0 + ตะกร้าว่าง = "ยังไม่สั่ง" ไม่ใช่ "เสิร์ฟครบรอจ่าย" (2026-12-21) */
+      sentOrderCount: orders.filter((order) => order.status !== "DRAFT").length,
       /** ลูกค้ากด "Gọi thanh toán" จากมือถือเมื่อไร — null = ยังไม่เรียก (ดู bill-request.ts) */
       billRequestedAt: session?.billRequestedAt ?? null,
       /** ยอดค่าอาหารสะสมของรอบนี้ (ยังไม่รวมเซอร์วิสชาร์จ/VAT — บทที่ 10) */
@@ -192,6 +198,11 @@ export async function getPosSession(branchId: string, sessionId: string) {
  * เรียงตามเลขคิวจากน้อยไปมาก = ลำดับที่ลูกค้ามาถึงจริง (คนที่รอนานที่สุดอยู่บนสุด)
  * ไม่ใช่เรียงตามเวลาที่เปิดล่าสุดแบบผังโต๊ะ
  */
+/** นาทีที่ผ่านไปนับจากเวลาที่ให้ ณ ตอนเรียก — ค่าแรกของ `<Elapsed>` (หน้าจอห้ามเรียก `Date.now()` ระหว่าง render) */
+export function minutesSince(value: Date): number {
+  return Math.max(0, Math.floor((Date.now() - value.getTime()) / 60_000));
+}
+
 export async function getOpenSalePointSessions(branchId: string) {
   const sessions = await prisma.serviceSession.findMany({
     where: {
@@ -204,13 +215,34 @@ export async function getOpenSalePointSessions(branchId: string) {
       salePoint: { select: { id: true, name: true, kind: true } },
       orders: {
         where: { status: { in: [...LIVE_ORDER_STATUSES] } },
-        include: { items: { select: { status: true, quantity: true } } },
+        include: {
+          items: {
+            where: { status: { not: "CANCELLED" } },
+            orderBy: { createdAt: "asc" },
+            select: { status: true, quantity: true, menuItemId: true, nameSnapshot: true },
+          },
+        },
       },
     },
   });
 
+  const now = Date.now();
+
   return sessions.map((session) => {
     const items = session.orders.flatMap((order) => order.items);
+
+    /**
+     * สรุปจานบนการ์ดคิว (2026-12-21) — รวมจานเดียวกันข้ามออร์เดอร์ เรียงตามที่สั่งก่อน · รวมตะกร้าที่ยังไม่ส่งด้วย
+     * (การ์ดบอก "ในบิลนี้มีอะไร" ไม่ใช่ "ครัวรู้อะไรแล้ว") · ชื่อเป็น snapshot — หน้าจอแปลตามภาษาเองด้วย menuItemId
+     */
+    const itemLines: { menuItemId: string; name: string; quantity: number }[] = [];
+    for (const item of items) {
+      const line = itemLines.find((entry) => entry.menuItemId === item.menuItemId);
+      if (line) line.quantity += item.quantity;
+      else itemLines.push({ menuItemId: item.menuItemId, name: item.nameSnapshot, quantity: item.quantity });
+    }
+    const totalItems = itemLines.reduce((sum, line) => sum + line.quantity, 0);
+    const sentOrderCount = session.orders.filter((order) => order.status !== "DRAFT").length;
 
     return {
       id: session.id,
@@ -224,7 +256,13 @@ export async function getOpenSalePointSessions(branchId: string) {
       /** ตะกร้าที่ยังไม่ได้กดส่งเข้าครัว — บิลที่ค้างตรงนี้คือของที่ครัวยังไม่รู้เลยว่ามี */
       draftCount: session.orders.filter((order) => order.status === "DRAFT").length,
       /** ออร์เดอร์ที่ส่งครัวแล้ว — มีอย่างน้อยหนึ่งใบ = มีของให้คิดเงิน (เงื่อนไขเดียวกับปุ่มคิดเงินในจอสั่ง) */
-      sentOrderCount: session.orders.filter((order) => order.status !== "DRAFT").length,
+      sentOrderCount,
+      itemLines,
+      totalItems,
+      /** ไม่มีของเลยทั้งที่ส่งแล้วและในตะกร้า — การ์ดจาง + ปุ่มลบ (`closeServiceSession()` ปิดได้เฉพาะบิลที่ไม่มีของเข้าครัว) */
+      isEmpty: sentOrderCount === 0 && totalItems === 0,
+      /** นาทีที่รอนับจากเปิดบิล ณ ตอน render — ค่าแรกของ `<Elapsed>` */
+      waitedMinutes: Math.max(0, Math.floor((now - session.openedAt.getTime()) / 60_000)),
       readyItems: items
         .filter((item) => item.status === "READY")
         .reduce((sum, item) => sum + item.quantity, 0),
@@ -474,7 +512,10 @@ export async function closeServiceSession(staff: CurrentStaff, sessionId: string
 
   const session = await prisma.serviceSession.findFirst({
     where: { id: sessionId, branchId: staff.branchId, status: "OPEN" },
-    include: { orders: { where: { status: { not: "CANCELLED" } }, select: { id: true, status: true } } },
+    include: {
+      orders: { where: { status: { not: "CANCELLED" } }, select: { id: true, status: true } },
+      salePoint: { select: { kind: true } },
+    },
   });
 
   if (!session) {
@@ -518,7 +559,8 @@ export async function closeServiceSession(staff: CurrentStaff, sessionId: string
 
   await announce("table_session.changed", staff.branchId, session.salePointId);
 
-  return { ok: true as const };
+  // kind ของจุดขาย — หน้าจอใช้ตัดสินว่ากลับผังโต๊ะหรือแถบคิวซื้อกลับ (2026-12-21) · อ่านจาก DB ไม่ใช่จากฟอร์ม
+  return { ok: true as const, kind: session.salePoint.kind };
 }
 
 /**

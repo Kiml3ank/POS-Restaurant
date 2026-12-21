@@ -1,6 +1,7 @@
 import "dotenv/config";
 
 import { CURRENCIES, parseMoneyInput } from "@/lib/money";
+import { missingGroups, optionsTotal, toggleOption } from "@/lib/option-selection";
 import { canEditMenu, canToggleMenuAvailability, canAccessScreen } from "@/lib/rbac";
 import { CUSTOMER_BROADCAST_EVENTS } from "@/lib/realtime-events";
 import { addToCart, placeOrder } from "@/lib/server/cart";
@@ -107,6 +108,27 @@ async function cleanup(branchId: string) {
 }
 
 async function main() {
+  // ── กติกาเลือกตัวเลือก (lib/option-selection.ts · 2026-12-21) — ฟังก์ชันล้วน ใช้ร่วมจอลูกค้า + POS ──────
+  {
+    const spice = { id: "g-spice", required: true, minSelect: 1, maxSelect: 1, modifiers: [{ id: "none", priceDelta: 0 }, { id: "mild", priceDelta: 0 }] };
+    const top = { id: "g-top", required: false, minSelect: 0, maxSelect: 2, modifiers: [{ id: "egg", priceDelta: 10_000 }, { id: "rice", priceDelta: 5_000 }, { id: "nomeat", priceDelta: -10_000 }] };
+    const pick2 = { id: "g-two", required: true, minSelect: 2, maxSelect: 3, modifiers: [{ id: "a", priceDelta: 0 }, { id: "b", priceDelta: 0 }, { id: "c", priceDelta: 0 }] };
+    const same = (a: string[], b: string[]) => a.join(",") === b.join(",");
+
+    check("เลือกเดียว: เลือกใหม่ทับของเดิม", same(toggleOption(spice, ["none"], "mild"), ["mild"]));
+    check("เลือกหลาย: กดซ้ำ = เอาออก", same(toggleOption(top, ["egg", "rice"], "egg"), ["rice"]));
+    check("เลือกหลาย: ครบเพดานแล้วกดตัวใหม่ = ไม่เปลี่ยน", same(toggleOption(top, ["egg", "rice"], "nomeat"), ["egg", "rice"]));
+    const missing = missingGroups([spice, top, pick2], { "g-two": ["a"] });
+    check(
+      "กลุ่มที่ยังขาด: บังคับ 1 ขาด 1 · บังคับ 2 เลือก 1 ขาด 1 · กลุ่มไม่บังคับไม่นับ (เรียงตามลำดับกลุ่ม)",
+      missing.length === 2 && missing[0].id === "g-spice" && missing[0].need === 1 && missing[1].id === "g-two" && missing[1].need === 1,
+      JSON.stringify(missing),
+    );
+    check("ครบทุกกลุ่ม = ไม่ขาด", missingGroups([spice, top], { "g-spice": ["none"] }).length === 0);
+    check("ราคาตัวเลือกรวมค่าติดลบ: ไข่ +10.000 + ไม่เอาเนื้อ −10.000 = 0", optionsTotal([spice, top], { "g-top": ["egg", "nomeat"] }) === 0);
+    check("id ที่ไม่ใช่ของกลุ่มไม่ถูกนับเงิน", optionsTotal([top], { "g-top": ["egg", "ghost"] }) === 10_000);
+  }
+
   const branch = await seedHqBranch();
   const owner = await loadStaff("seed-staff-owner");
   const cashier = await loadStaff("seed-staff-cashier");

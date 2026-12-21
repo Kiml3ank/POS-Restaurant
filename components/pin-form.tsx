@@ -1,7 +1,7 @@
 "use client";
 
 import { useT } from "@/components/i18n-provider";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { addTransitionType, useActionState, useEffect, useRef, useState } from "react";
 
 import { SubmitButton } from "@/components/submit-button";
 import { IDLE_FORM_STATE, type FormState } from "@/lib/form-state";
@@ -59,7 +59,11 @@ export function PinForm({
   lastStaff?: LastStaffOnDevice | null;
 }) {
   const { t } = useT();
-  const [state, formAction] = useActionState<FormState, FormData>(action, IDLE_FORM_STATE);
+  // ชนิด "login-enter" ต้องใส่ก่อน await — ผ่านแล้ว redirect เข้าจอ = เลื่อน (ดู LOGIN_SLIDE ใน app/(pos)/layout.tsx)
+  const [state, formAction] = useActionState<FormState, FormData>((previous, formData) => {
+    addTransitionType("login-enter");
+    return action(previous, formData);
+  }, IDLE_FORM_STATE);
   const [staffCode, setStaffCode] = useState("");
   const [pin, setPin] = useState("");
 

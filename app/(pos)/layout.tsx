@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ViewTransition } from "react";
 
 import { branchDisplayName } from "@/lib/branch-name";
 import { LocaleSwitcher } from "@/components/locale-switcher";
@@ -39,7 +40,11 @@ export default async function PosLayout({
   const staff = await getCurrentStaff("pos");
 
   if (!staff) {
-    return <div className="pos-skin flex min-h-dvh flex-col">{children}</div>;
+    return (
+      <ViewTransition key="login" exit={LOGIN_SLIDE} default="none">
+        <div className="pos-skin flex min-h-dvh flex-col">{children}</div>
+      </ViewTransition>
+    );
   }
 
   /**
@@ -66,6 +71,7 @@ export default async function PosLayout({
   ]);
 
   return (
+    <ViewTransition key="shell" enter={LOGIN_SLIDE} default="none">
     <div className="pos-skin flex h-dvh flex-col overflow-hidden">
       {/* data-print-hide: แถบนี้เป็นของ "หน้าจอ" ไม่ใช่ของ "เอกสาร" — ใบเสร็จบทที่ 12
           พิมพ์จากในเชลล์นี้ ถ้าไม่แปะ แถบจะติดไปบนกระดาษความร้อนด้วย (globals.css @media print) */}
@@ -118,5 +124,14 @@ export default async function PosLayout({
 
       <BillRequestBubble requests={billRequests} />
     </div>
+    </ViewTransition>
   );
 }
+
+/**
+ * ล็อกอินสำเร็จ → หน้าล็อกอินเลื่อนออกซ้าย เชลล์ POS เลื่อนเข้าจากขวา (ผู้ใช้ขอ 2026-12-21 "after enter can do a slide")
+ * ชนิด "login-enter" ใส่ที่ `pin-form.tsx` ก่อนเรียก action · CSS `.login-slide` ใน globals.css
+ * ล็อกอินไม่ผ่าน = ไม่มีฝั่งไหนเข้า/ออก จึงไม่มีอะไรเลื่อน
+ * **ต้องมี key คนละค่า** — สองฝั่งอยู่ตำแหน่งเดียวกันใน layout เดียว ไม่มี key = React ถือเป็น "อัปเดต" ไม่ใช่เข้า/ออก
+ */
+const LOGIN_SLIDE = { "login-enter": "login-slide", default: "none" } as const;

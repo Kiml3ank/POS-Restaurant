@@ -29,6 +29,8 @@ function appOriginHost(): string[] {
 }
 
 const nextConfig: NextConfig = {
+  /** เลื่อนหน้าในจอลูกค้า (`app/(customer)/t/[tableCode]/_components/page-slide.tsx` · 2026-12-21) — จอพนักงานไม่มี <ViewTransition> จึงไม่ขยับ */
+  experimental: { viewTransition: true },
   allowedDevOrigins: [...localIpv4Addresses(), ...appOriginHost()],
   images: {
     /**

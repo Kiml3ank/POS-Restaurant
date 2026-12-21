@@ -1,5 +1,6 @@
 import "server-only";
 
+import { isShiftStale } from "@/lib/open-duration";
 import { Prisma } from "@/lib/generated/prisma/client";
 import type { OrderType, PaymentMethod, SalePointKind } from "@/lib/generated/prisma/enums";
 import type { MessageKey } from "@/lib/i18n/vi";
@@ -35,6 +36,15 @@ export async function getOpenShift(branchId: string) {
     where: { branchId, status: "OPEN" },
     orderBy: { openedAt: "desc" },
   });
+}
+
+/**
+ * กะที่เปิดค้างนานเกิน `STALE_SHIFT_HOURS` — null = ไม่มีกะเปิด หรือเปิดยังไม่นาน (2026-12-21)
+ * ใช้แสดงแถบเตือนบนผังโต๊ะ/หน้ากะเท่านั้น · **ไม่ปิดกะให้เอง** (ต้องนับเงินจริงในลิ้นชัก)
+ */
+export async function getStaleOpenShift(branchId: string) {
+  const shift = await getOpenShift(branchId);
+  return shift && isShiftStale(shift.openedAt, new Date()) ? shift : null;
 }
 
 export async function openShift(

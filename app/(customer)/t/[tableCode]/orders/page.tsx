@@ -20,6 +20,7 @@ import { ForgetGuestLink } from "../_components/guest-consent";
 
 import { CustomerHeader } from "../_components/customer-header";
 import { requestBillAction } from "../actions";
+import { PageSlide } from "../_components/page-slide";
 
 /**
  * หน้าติดตามออร์เดอร์ของโต๊ะ — ปลายทางหลังกดส่งเข้าครัว (บทที่ 7)
@@ -95,6 +96,7 @@ export default async function TableOrdersPage({
         backHref={`/t/${tableCode}`}
       />
 
+      <PageSlide>
       <main className="flex flex-1 flex-col gap-4 px-4 py-4 pb-24">
         <h1 className="text-xl font-semibold">{t("customer.orders.title", { name: context.table.name })}</h1>
 
@@ -103,6 +105,7 @@ export default async function TableOrdersPage({
             <p className="text-sm text-neutral-600">{t("customer.orders.empty")}</p>
             <Link
               href={`/t/${tableCode}`}
+              transitionTypes={["nav-back"]}
               className="rounded-lg bg-neutral-900 px-4 py-2 text-sm font-medium text-white"
             >
               {t("customer.browseMenu")}
@@ -141,14 +144,18 @@ export default async function TableOrdersPage({
                     สองเวลา (feedback อาจารย์ 2026-11-07): "เริ่มเลือก" = createdAt ของออร์เดอร์
                     (ตะกร้าถูกสร้างตอนกดใส่ชิ้นแรก — lib/server/cart.ts) · "ส่ง" = placedAt
                   */}
+                  {/* นาทีเดียวกัน = โชว์แค่ "ส่ง" (รีวิวมือถือ: "13:39 · 13:39" ซ้ำ) · ต่างกัน = โชว์สองเวลาตาม feedback อาจารย์ */}
                   <p className="text-xs text-neutral-500 tabular-nums">
-                    {t("order.addedAt", { time: timeFormatter.format(order.createdAt) })}
-                    {order.placedAt ? ` · ${t("order.sentAt", { time: timeFormatter.format(order.placedAt) })}` : ""}
+                    {order.placedAt && timeFormatter.format(order.placedAt) === timeFormatter.format(order.createdAt)
+                      ? t("order.sentAt", { time: timeFormatter.format(order.placedAt) })
+                      : `${t("order.addedAt", { time: timeFormatter.format(order.createdAt) })}${
+                          order.placedAt ? ` · ${t("order.sentAt", { time: timeFormatter.format(order.placedAt) })}` : ""
+                        }`}
                   </p>
 
                   <ul className="flex flex-col gap-1">
                     {order.items.map((line) => (
-                      <li key={line.id} className="flex items-start justify-between gap-3 text-sm">
+                      <li key={line.id} className="flex items-start justify-between gap-3 py-1 text-sm">
                         {images.has(line.menuItemId) ? (
                           <Image
                             src={images.get(line.menuItemId)!}
@@ -175,9 +182,7 @@ export default async function TableOrdersPage({
                             className="text-neutral-500"
                           />
                         </span>
-                        <span className="shrink-0 text-neutral-500">
-                          {t(orderItemStatusKey(line.status))}
-                        </span>
+                        <ItemProgress label={t(orderItemStatusKey(line.status))} step={progressStep(line.status)} />
                       </li>
                     ))}
                   </ul>
@@ -210,9 +215,10 @@ export default async function TableOrdersPage({
         ) : null}
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 mx-auto flex w-full max-w-md gap-2 border-t border-neutral-200 bg-white p-3">
+      <nav className="fixed inset-x-0 bottom-0 mx-auto flex w-full max-w-md gap-2 border-t border-neutral-200 bg-white px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]">
         <Link
           href={`/t/${tableCode}`}
+              transitionTypes={["nav-back"]}
           className={`block flex-1 rounded-lg px-4 py-3 text-center text-sm font-medium ${
             canRequestBill && !billRequested
               ? "border border-neutral-300 text-neutral-900"
@@ -233,6 +239,40 @@ export default async function TableOrdersPage({
           </form>
         ) : null}
       </nav>
+      </PageSlide>
     </>
+  );
+}
+
+/**
+ * ความคืบหน้าของรายการเป็นสามขั้น ส่งแล้ว → กำลังทำ → พร้อม (2026-12-21 · รีวิวมือถือ: ข้อความเดียว "Chờ chế biến" ไม่บอกว่าอีกนานไหม)
+ * อ่านจาก `OrderItemStatus` ที่มีอยู่ ไม่เพิ่มสถานะ · ยกเลิก = 0 ขั้น (ข้อความบอกเอง)
+ */
+function progressStep(status: string): number {
+  switch (status) {
+    case "PLACED":
+      return 1;
+    case "IN_PROGRESS":
+      return 2;
+    case "READY":
+    case "SERVED":
+      return 3;
+    default:
+      return 0;
+  }
+}
+
+function ItemProgress({ label, step }: { label: string; step: number }) {
+  return (
+    <span className="flex w-[104px] shrink-0 flex-col items-end gap-1">
+      <span className="text-right text-xs leading-tight font-medium text-neutral-700">{label}</span>
+      {step > 0 ? (
+        <span aria-hidden className="flex w-full gap-1">
+          {[1, 2, 3].map((n) => (
+            <span key={n} className={`h-1.5 flex-1 rounded-full ${n <= step ? "bg-neutral-900" : "bg-neutral-200"}`} />
+          ))}
+        </span>
+      ) : null}
+    </span>
   );
 }

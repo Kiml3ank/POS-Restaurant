@@ -7,7 +7,8 @@ import { useFormStatus } from "react-dom";
 import { SubmitButton } from "@/components/submit-button";
 import { IDLE_FORM_STATE, type FormState } from "@/lib/form-state";
 import type { Currency } from "@/lib/generated/prisma/enums";
-import { formatAmount, formatMoney, minorUnitsPerMajor, parseMoneyInput } from "@/lib/money";
+import { quickCashAmounts } from "@/lib/cash-quick";
+import { formatAmount, formatMoney, parseMoneyInput } from "@/lib/money";
 import { paymentMethodKey } from "@/lib/payment-method";
 import type { DemoPayPanel } from "@/lib/server/demo-bank";
 
@@ -148,7 +149,8 @@ export function PaymentPanel({
           />
 
           <div className="flex flex-wrap gap-2">
-            {quickAmounts(grandTotal, currency).map((amount) => (
+            {/* ยอดพอดี + ชุดธนบัตร 1-2-5 (`lib/cash-quick.ts` · 2026-12-21 · เดิมยอดกลมได้ปุ่มเดียว) */}
+            {quickCashAmounts(grandTotal, currency).map((amount) => (
               <button
                 key={amount}
                 type="button"
@@ -288,40 +290,4 @@ function CreateQrButton() {
       {pending ? t("bill.qrCreating") : t("bill.qrCreate")}
     </button>
   );
-}
-
-/**
- * ปุ่มลัด "ยอดกลม ๆ" ที่ลูกค้ามักยื่นมาให้
- *
- * ขนาดของ "ยอดกลม" ต่างกันตามสกุลเงินมาก (พันบาท กับ แสนดอง คนละสเกล) จึงคิด
- * จากจำนวนหลักของยอดจริงแทนการ hardcode ค่าแบงก์ของประเทศใดประเทศหนึ่ง:
- * ปัดขึ้นเป็นหลักถัดไป แล้วขยับเป็น 5 เท่าและ 10 เท่าของหลักนั้น
- *
- * ทุกขั้นตอนเป็นจำนวนเต็มล้วน (ยกกำลังสิบด้วยการวนคูณ ไม่ใช่ Math.pow ที่คืน float)
- * และตัดค่าที่ซ้ำ/เท่ากับยอดพอดีออก เพราะปุ่ม "พอดี" มีอยู่แล้วเป็นปุ่มแรก
- */
-function quickAmounts(grandTotal: number, currency: Currency): number[] {
-  if (grandTotal <= 0) {
-    return [];
-  }
-
-  const perMajor = minorUnitsPerMajor(currency);
-  const major = Math.floor(grandTotal / perMajor);
-  const digits = String(Math.max(major, 1)).length;
-
-  let step = 1;
-  for (let index = 0; index < Math.max(digits - 2, 0); index += 1) {
-    step *= 10;
-  }
-
-  const roundUpTo = (unit: number) => {
-    const size = unit * perMajor;
-    const remainder = grandTotal % size;
-
-    return remainder === 0 ? grandTotal : grandTotal + (size - remainder);
-  };
-
-  const candidates = [grandTotal, roundUpTo(step), roundUpTo(step * 5), roundUpTo(step * 10)];
-
-  return [...new Set(candidates)].sort((a, b) => a - b).slice(0, 4);
 }

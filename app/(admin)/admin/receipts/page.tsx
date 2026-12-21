@@ -10,6 +10,7 @@ import { canAccessScreen } from "@/lib/rbac";
 import { salePointDisplayName } from "@/lib/sale-point";
 import { listReceipts } from "@/lib/server/receipt";
 import { getCurrentStaff } from "@/lib/server/staff-session";
+import { formatDateTime as formatStaffDateTime } from "@/lib/date-format";
 
 /**
  * ลิสต์ใบเสร็จย้อนหลัง (บทที่ 12) — "Receipt management" + "Payment records"
@@ -228,9 +229,5 @@ function PageLink({
 
 /** เวลาออกใบตามเวลาของสาขา — render บน server ที่เดียว ไม่มี hydration mismatch */
 function formatIssuedAt(at: Date, timezone: string): string {
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone: timezone,
-    dateStyle: "short",
-    timeStyle: "short",
-  }).format(at);
+  return formatStaffDateTime(at, timezone);
 }

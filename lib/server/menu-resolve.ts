@@ -97,6 +97,7 @@ function resolveModifier(row: ModifierRow, ctx: Context) {
     name: row.name,
     // คำแปลส่งต่อดิบ ๆ — เลือกภาษาที่ `lib/server/menu.ts` ด้วย `localizedMenuText()` (ไฟล์นี้ตัดสินเรื่องขายได้/ราคาเท่านั้น)
     translations: row.translations,
+    imageUrl: row.imageUrl,
     sortOrder: row.sortOrder,
     owner,
     isAvailable: row.isAvailable,

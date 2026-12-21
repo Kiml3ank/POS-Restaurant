@@ -1,5 +1,7 @@
 import "server-only";
 
+import sharp from "sharp";
+
 import { MENU_IMAGE_MAX_BYTES, detectImageType, menuImageUrl } from "@/lib/menu-image";
 import { canEditMenu } from "@/lib/rbac";
 import { prisma } from "@/lib/server/db";
@@ -48,6 +50,7 @@ export async function saveMenuImage(staff: CurrentStaff, bytes: Uint8Array): Pro
       tenantId: staff.tenantId,
       mimeType,
       byteSize: bytes.length,
+      isCutout: await isCutoutImage(bytes),
       data: Buffer.from(bytes),
       uploadedByStaffId: staff.id,
     },
@@ -65,4 +68,24 @@ export async function getMenuImage(id: string): Promise<{ mimeType: string; data
   });
 
   return row ? { mimeType: row.mimeType, data: new Uint8Array(row.data) } : null;
+}
+
+/**
+ * รูปตัดพื้นหลังแล้วหรือยัง = มีช่องโปร่งใส **และ** มุมทั้งสี่โปร่งใส (alpha < 16)
+ * — PNG รูปถ่ายธรรมดาที่บังเอิญมี alpha แต่ทึบทั้งรูปจะได้ false · อ่านไฟล์ไม่ออก = false (ไม่ทำให้อัปโหลดล้ม)
+ */
+export async function isCutoutImage(bytes: Uint8Array): Promise<boolean> {
+  try {
+    const image = sharp(bytes);
+    const meta = await image.metadata();
+    if (!meta.hasAlpha || !meta.width || !meta.height) {
+      return false;
+    }
+    const { data, info } = await image.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const alphaAt = (x: number, y: number) => data[(y * info.width + x) * info.channels + info.channels - 1];
+    const last = { x: info.width - 1, y: info.height - 1 };
+    return [alphaAt(0, 0), alphaAt(last.x, 0), alphaAt(0, last.y), alphaAt(last.x, last.y)].every((alpha) => alpha < 16);
+  } catch {
+    return false;
+  }
 }

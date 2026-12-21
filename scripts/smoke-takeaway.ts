@@ -779,6 +779,39 @@ async function main() {
     queue.every((entry) => entry.id !== first.id),
   );
 
+  // การ์ดคิวแบบใหม่ (2026-12-21): สรุปจาน · บิลว่าง · นาทีที่รอ
+  const emptyEntry = third.ok ? queue.find((entry) => entry.id === third.session.id) : undefined;
+  check(
+    "บิลที่ยังไม่มีของ = isEmpty · ไม่มีบรรทัดจาน",
+    emptyEntry?.isEmpty === true && emptyEntry.itemLines.length === 0 && emptyEntry.totalItems === 0,
+    JSON.stringify({ isEmpty: emptyEntry?.isEmpty, lines: emptyEntry?.itemLines.length }),
+  );
+  check("นาทีที่รอของบิลที่เพิ่งเปิด = 0", emptyEntry?.waitedMinutes === 0, String(emptyEntry?.waitedMinutes));
+  // ใส่จานเดียวกันสองครั้ง (ต่างตัวเลือกไม่ได้ — ใช้ตัวเลือกเดียวกัน) ลงตะกร้าบิลที่สอง → การ์ดต้องรวมเป็นบรรทัดเดียว
+  for (const quantity of [2, 1]) {
+    await addToCart({
+      serviceSessionId: second.id,
+      branchId: counter.branchId,
+      tableId: counter.id,
+      timezone: counter.branch.timezone,
+      menuItemId: KRAPAO,
+      quantity,
+      modifierIds: KRAPAO_OPTIONS,
+      note: null,
+      channel: "POS",
+    });
+  }
+  const withItems = (await getOpenSalePointSessions(counter.branchId)).find((entry) => entry.id === second.id);
+  check(
+    "บิลที่มีของ = ไม่ว่าง · จานเดียวกันรวมเป็นบรรทัดเดียว · จำนวนตรงกับ totalItems",
+    withItems !== undefined &&
+      !withItems.isEmpty &&
+      withItems.itemLines.length === 1 &&
+      withItems.totalItems === 3 &&
+      withItems.itemLines.reduce((sum, line) => sum + line.quantity, 0) === withItems.totalItems,
+    JSON.stringify(withItems?.itemLines),
+  );
+
   console.log("\n── ล้างข้อมูลที่สร้างระหว่างทดสอบ ───────────────────────────────\n");
 
   await resetSalePoint(COUNTER_ID);

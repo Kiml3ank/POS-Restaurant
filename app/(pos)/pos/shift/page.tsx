@@ -2,12 +2,12 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { LiveRefresh } from "@/components/live-refresh";
-import { intlLocale } from "@/lib/i18n/locales";
+import { formatDateTime } from "@/lib/date-format";
 import { countKey } from "@/lib/i18n/translate";
 import { formatMoney } from "@/lib/money";
 import { canManageShift } from "@/lib/rbac";
 import { getT } from "@/lib/server/locale";
-import { getCashOutsideShift, getOpenShift, getShiftReport } from "@/lib/server/shift";
+import { getCashOutsideShift, getOpenShift, getShiftReport, getStaleOpenShift } from "@/lib/server/shift";
 import { getCurrentStaff } from "@/lib/server/staff-session";
 
 import { CloseShiftForm, OpenShiftForm } from "./_components/shift-forms";
@@ -27,18 +27,15 @@ export default async function PosShiftPage() {
     redirect("/pos/login");
   }
 
-  const { t, locale } = await getT();
+  const { t } = await getT();
   const currency = staff.branch.currency;
   const shift = await getOpenShift(staff.branchId);
   const report = shift ? await getShiftReport(staff.branchId, shift.id) : null;
   const outside = await getCashOutsideShift(staff.branchId);
+  const stale = (await getStaleOpenShift(staff.branchId)) !== null;
 
-  const time = (value: Date) =>
-    new Intl.DateTimeFormat(intlLocale(locale), {
-      dateStyle: "short",
-      timeStyle: "short",
-      timeZone: staff.branch.timezone,
-    }).format(value);
+  // dd/MM/yyyy HH:mm ทั้งจอพนักงาน (2026-12-21 · `lib/date-format.ts`)
+  const time = (value: Date) => formatDateTime(value, staff.branch.timezone);
 
   return (
     <main className="flex min-h-0 flex-1 flex-col overflow-auto p-4 lg:p-8">
@@ -72,6 +69,9 @@ export default async function PosShiftPage() {
         </div>
       ) : (
         <div className="flex max-w-xl flex-col gap-4">
+          {stale ? (
+            <p className="alert">{t("pos.shift.staleBanner", { time: time(report.shift.openedAt) })}</p>
+          ) : null}
           <div className="panel flex flex-col gap-3 p-6">
             <div className="flex flex-col gap-0.5">
               <p className="kicker">{t("pos.shift.xTitle")}</p>
@@ -101,6 +101,11 @@ export default async function PosShiftPage() {
               <Line
                 label={t("paymentMethod.CASH")}
                 value={formatMoney(report.cashTotal, currency)}
+              />
+              {/* QR ไม่เข้าลิ้นชัก แต่เจ้าของต้องเห็นเพื่อกระทบยอดกับบัญชีธนาคาร (2026-12-21) · บัตรยังไม่เปิดใช้ = ไม่แสดง */}
+              <Line
+                label={t("paymentMethod.QR")}
+                value={formatMoney(report.byMethod.QR.total, currency)}
               />
               <Line
                 label={t("shift.field.openingFloat")}

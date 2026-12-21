@@ -17,11 +17,14 @@ export function SubmitButton({
   pendingLabel,
   className = "",
   disabled = false,
+  label,
 }: {
   children: React.ReactNode;
   pendingLabel: string;
   className?: string;
   disabled?: boolean;
+  /** ชื่อของปุ่มสำหรับ screen reader + tooltip — ใช้เมื่อปุ่มเป็นสัญลักษณ์ล้วน เช่น × (2026-12-21) */
+  label?: string;
 }) {
   const { pending } = useFormStatus();
 
@@ -30,6 +33,8 @@ export function SubmitButton({
       type="submit"
       disabled={pending || disabled}
       aria-busy={pending}
+      aria-label={label}
+      title={label}
       className={`transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
     >
       {pending ? pendingLabel : children}

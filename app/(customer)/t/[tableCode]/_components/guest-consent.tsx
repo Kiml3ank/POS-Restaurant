@@ -12,25 +12,30 @@ export async function GuestConsentBanner({ tableCode }: { tableCode: string }) {
   const { t } = await getT();
 
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-neutral-200 bg-neutral-50 p-4">
-      <div className="flex flex-col gap-1">
-        <h2 className="font-semibold">{t("guest.consent.title")}</h2>
-        <p className="text-sm text-neutral-600">{t("guest.consent.body")}</p>
-      </div>
-      <div className="flex gap-2">
-        <form action={acceptGuestAction} className="flex-1">
+    // แถบบาง (2026-12-21 · รีวิวมือถือ: การ์ดเดิมกิน ~40% ของจอแรก) — คำอธิบายเต็มพับไว้หลัง "Lưu những gì?"
+    // ยังเป็น opt-in: ไม่กดอะไร = ไม่ยินยอม
+    <section className="flex flex-col gap-2 rounded-2xl border border-neutral-200 bg-white px-3 py-2.5">
+      <div className="flex items-center gap-2">
+        <p className="min-w-0 flex-1 text-sm font-semibold">{t("guest.consent.title")}</p>
+        <form action={declineGuestAction}>
           <input type="hidden" name="tableCode" value={tableCode} />
-          <button type="submit" className="w-full rounded-lg bg-neutral-900 px-4 py-2.5 text-sm font-medium text-white">
-            {t("guest.consent.accept")}
-          </button>
-        </form>
-        <form action={declineGuestAction} className="flex-1">
-          <input type="hidden" name="tableCode" value={tableCode} />
-          <button type="submit" className="w-full rounded-lg border border-neutral-300 px-4 py-2.5 text-sm font-medium">
+          <button type="submit" className="rounded-full px-3 py-1.5 text-sm font-medium text-neutral-600">
             {t("guest.consent.decline")}
           </button>
         </form>
+        <form action={acceptGuestAction}>
+          <input type="hidden" name="tableCode" value={tableCode} />
+          <button type="submit" className="rounded-full bg-neutral-900 px-3.5 py-1.5 text-sm font-semibold text-white">
+            {t("guest.consent.accept")}
+          </button>
+        </form>
       </div>
+      <details className="text-xs text-neutral-500">
+        <summary className="w-fit cursor-pointer list-none underline-offset-2 hover:underline [&::-webkit-details-marker]:hidden">
+          {t("guest.consent.more")}
+        </summary>
+        <p className="pt-1">{t("guest.consent.body")}</p>
+      </details>
     </section>
   );
 }
@@ -40,9 +45,11 @@ export async function ForgetGuestLink({ tableCode }: { tableCode: string }) {
   const { t } = await getT();
 
   return (
-    <form action={forgetGuestAction} className="text-center">
+    // ลิงก์เล็กท้ายหน้า ไม่ขีดเส้นใต้ + บอกว่าลืมอะไร (รีวิวมือถือ: เดิมขีดเส้นใต้กลางจอ ไม่มีคำอธิบาย)
+    <form action={forgetGuestAction} className="flex flex-wrap items-center justify-center gap-x-1.5 text-xs text-neutral-400">
       <input type="hidden" name="tableCode" value={tableCode} />
-      <button type="submit" className="text-xs text-neutral-500 underline">
+      <span>{t("guest.forget.hint")}</span>
+      <button type="submit" className="font-medium text-neutral-600 hover:underline">
         {t("guest.forget")}
       </button>
     </form>

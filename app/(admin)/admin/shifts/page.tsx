@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { intlLocale } from "@/lib/i18n/locales";
 import { formatMoney } from "@/lib/money";
 import { canAccessScreen, canViewShiftHistory } from "@/lib/rbac";
 import { getT } from "@/lib/server/locale";
 import { listShifts } from "@/lib/server/shift";
 import { getCurrentStaff } from "@/lib/server/staff-session";
+import { formatDateTime as formatStaffDateTime } from "@/lib/date-format";
 
 /**
  * ประวัติกะ (spec §14 "Managers should be able to review cash discrepancies")
@@ -31,16 +31,12 @@ export default async function AdminShiftsPage() {
     redirect("/admin/menu");
   }
 
-  const { t, locale } = await getT();
+  const { t } = await getT();
   const currency = staff.branch.currency;
   const shifts = await listShifts(staff.branchId);
 
   const time = (value: Date) =>
-    new Intl.DateTimeFormat(intlLocale(locale), {
-      dateStyle: "short",
-      timeStyle: "short",
-      timeZone: staff.branch.timezone,
-    }).format(value);
+    formatStaffDateTime(value, staff.branch.timezone);
 
   return (
     <main className="flex min-h-0 flex-1 flex-col overflow-auto p-4 lg:p-8">

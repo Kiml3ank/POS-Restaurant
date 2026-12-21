@@ -1,6 +1,7 @@
 import "dotenv/config";
 
 import { canEditSettings } from "@/lib/rbac";
+import { isShiftStale, isTableOpenLong, LONG_OPEN_TABLE_MINUTES, STALE_SHIFT_HOURS } from "@/lib/open-duration";
 import { matchesTableMapFilter, parseTableMapFilter } from "@/lib/table-map-filter";
 import { customerTableUrl } from "@/lib/table-qr";
 import { addToCart, placeOrder } from "@/lib/server/cart";
@@ -430,6 +431,22 @@ async function main() {
   check("filter bill", matchesTableMapFilter(mapTable({ session: {}, billRequestedAt: new Date() }), "bill") && !matchesTableMapFilter(mapTable({ session: {} }), "bill"));
   check("filter empty", matchesTableMapFilter(mapTable({}), "empty") && !matchesTableMapFilter(mapTable({ session: {} }), "empty"));
   check("no filter = every table", matchesTableMapFilter(mapTable({ session: {} }), null) && matchesTableMapFilter(mapTable({}), null));
+
+  // ── เปิดค้างนานเกิน (2026-12-21) — ฟังก์ชันล้วน ─────────────────────────
+  check("long-open threshold is 3 h (same as customer QR session)", LONG_OPEN_TABLE_MINUTES === 180);
+  check("table open 179 min = not long", !isTableOpenLong(179));
+  check("table open 180 min = long", isTableOpenLong(180));
+  check("stale shift threshold is 16 h", STALE_SHIFT_HOURS === 16);
+  const now = new Date("2026-12-21T10:00:00Z");
+  check("shift open 15h59 = not stale", !isShiftStale(new Date(now.getTime() - (16 * 60 - 1) * 60_000), now));
+  check("shift open 16 h = stale", isShiftStale(new Date(now.getTime() - 16 * 3_600_000), now));
+
+  // ── ผังโต๊ะจริง: โต๊ะที่เปิดแต่ยังไม่สั่ง ต้องแยกออกจาก "เสิร์ฟครบ" ──────────
+  const liveTables = await getPosTables(branchId);
+  check(
+    "getPosTables exposes sentOrderCount + openedLong",
+    liveTables.every((entry) => typeof entry.sentOrderCount === "number" && typeof entry.openedLong === "boolean"),
+  );
 
   console.log(`\n${passed} passed · ${failed} failed`);
 }

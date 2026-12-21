@@ -37,6 +37,10 @@
   หา `tableCode` ก่อน (`dev-sales-<timestamp>`) · ข้อมูลนี้ถูกนับในรายงานจริง
 - `REALTIME_DRIVER=postgres npm run dev:emit [type] [tableCode]` — ยิง event ข้าม process (ต้องตั้ง env ทั้งสคริปต์และ server)
 
+- รูปตัวเลือก (2026-12-21): `python scripts/cutout-addons.py [addon-photos]` (ตัดพื้นหลังบนเครื่อง · rembg) →
+  `npx tsx --conditions=react-server scripts/import-modifier-images.ts <โฟลเดอร์>` (ชื่อไฟล์ = `Modifier.id` · `.svg` แปลงเป็น PNG) ·
+  ไอคอนต้นฉบับ `scripts/addon-icons/*.svg`
+
 ## วัดจอ `npm run audit:screens` (`scripts/audit-screens.mjs`)
 
 - **วัดกับ `npm run build` + `npm run start -- -p 3002` เท่านั้น** ไม่ใช่ dev server · ขับ Chrome ผ่าน CDP (ไม่ต้องลง puppeteer)

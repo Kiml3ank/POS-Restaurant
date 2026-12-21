@@ -121,6 +121,9 @@ export async function getDemoPayView(token: string) {
       status: true,
       expiresAt: true,
       paidAt: true,
+      branchId: true,
+      serviceSessionId: true,
+      requestedByStaffId: true,
       branch: { select: { name: true, timezone: true, tenant: { select: { name: true } } } },
       serviceSession: { select: { status: true } },
     },
@@ -141,6 +144,14 @@ export async function getDemoPayView(token: string) {
     paidAt: request.paidAt,
     expired: request.status === "PENDING" && request.expiresAt.getTime() <= Date.now(),
     billClosed: request.status === "PENDING" && request.serviceSession.status !== "OPEN",
+    /**
+     * จ่ายแล้ว → หน้าใช้สร้างลิงก์ "Xem hóa đơn" ไปหน้าสถานะบิล `/b/<code>` (2026-12-21 · เดิมจบที่ "ปิดหน้านี้ได้")
+     * เป็น id ภายในสำหรับ server เท่านั้น — หน้า **ห้าม render ค่าเหล่านี้** (code ที่เซ็นแล้วเท่านั้นที่ขึ้นจอ)
+     */
+    billRef:
+      request.status === "PAID" && request.requestedByStaffId
+        ? { sessionId: request.serviceSessionId, branchId: request.branchId, staffId: request.requestedByStaffId }
+        : null,
   };
 }
 

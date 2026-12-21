@@ -1,7 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
+import { ViewTransition } from "react";
+
+import { TABLE_MORPH } from "@/lib/table-morph";
 
 import { menuPricesAreFinal } from "@/lib/bill";
+import { Elapsed } from "@/components/elapsed";
 import { LiveRefresh } from "@/components/live-refresh";
 import { PriceTag } from "@/components/price-tag";
 import { PromoLineNote } from "@/components/promo-line-note";
@@ -12,7 +16,7 @@ import { formatMoney } from "@/lib/money";
 import { displayOrderNumber } from "@/lib/order-number";
 import { orderItemStatusKey, orderStatusKey } from "@/lib/order-status";
 import { canCancelOrderItem, canMoveServiceSession, canServeOrderItem } from "@/lib/rbac";
-import { needsQueueNumber, showsInTableMap } from "@/lib/sale-point";
+import { needsQueueNumber, salePointKey, showsInTableMap } from "@/lib/sale-point";
 import { getT } from "@/lib/server/locale";
 import { staffLineNames, type LineNameLookup } from "@/lib/server/menu-i18n-lines";
 import { nextPromotionChangeAt } from "@/lib/server/promotions";
@@ -20,6 +24,7 @@ import { getCustomerMenu } from "@/lib/server/menu";
 import {
   CUSTOMER_NAME_MAX_LENGTH,
   getMoveTargets,
+  minutesSince,
   type PosOrder,
   type PosTableDetail,
 } from "@/lib/server/pos";
@@ -96,6 +101,8 @@ export async function SalePointScreen({
   const { table, session, orders, runningTotal } = detail;
   const cart = orders.find((order) => order.status === "DRAFT") ?? null;
   const sentOrders = orders.filter((order) => order.status !== "DRAFT");
+  // กติกาเดียวกับ closeServiceSession(): ของที่ยกเลิกหมดแล้วไม่นับ — ไม่มีของเข้าครัว = ปิดบิลได้โดยไม่รับเงิน
+  const canCloseWithoutPayment = !orders.some((order) => order.status !== "DRAFT" && order.status !== "CANCELLED");
   const cartItemCount = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
   // ชื่อจาน/ตัวเลือกตามภาษาจอ (ทาง ก · 2026-11-25) — ไม่มีคำแปล = ชื่อหลักใน snapshot
   const names = await staffLineNames(
@@ -107,6 +114,7 @@ export async function SalePointScreen({
   );
 
   const onBills = view === "bills";
+  const backLabel = showsInTableMap(table.kind) ? t("pos.map.title") : t(salePointKey("COUNTER"));
 
   /**
    * ฟอร์มทุกใบต้องบอก action ว่าเป็นบิลใบไหน — ยกเว้นโต๊ะนั่งที่มีรอบเปิดทีละรอบ
@@ -136,14 +144,28 @@ export async function SalePointScreen({
       <div className="flex h-[58px] flex-none items-stretch border-b border-[var(--color-line)]">
         <Link
           href={backHref}
+          transitionTypes={["table-close"]}
           aria-label={t("common.back")}
-          className="flex w-14 flex-none items-center justify-center border-r border-[var(--color-line)] text-xl leading-none transition-colors hover:bg-[var(--color-accent-100)]"
+          className="display flex flex-none items-center gap-1.5 border-r border-[var(--color-line)] px-3 text-[15px] whitespace-nowrap transition-colors hover:bg-[var(--color-accent-100)] lg:px-5"
         >
-          ‹
+          {/* "← ผังโต๊ะ" / "← ซื้อกลับ" แทน ‹ เปล่า ๆ (2026-12-21) — จอแคบเหลือลูกศร */}
+          <span aria-hidden className="text-xl leading-none">←</span>
+          <span className="hidden md:inline">{backLabel}</span>
         </Link>
 
-        <div className="flex flex-none items-center border-r border-[var(--color-line)] px-4 lg:px-6">
+        <div className="flex flex-none items-baseline gap-3 border-r border-[var(--color-line)] px-4 py-0 lg:px-6 self-center">
           <span className="display text-[19px] whitespace-nowrap">{heading}</span>
+          {/* เวลาตั้งแต่เปิดบิล — นับเองบนจอ (2026-12-21) · จำนวนคนไม่แสดง: pax เป็น 1 เสมอตั้งแต่ 2026-09-26 */}
+          {session ? (
+            <span className="kicker hidden whitespace-nowrap sm:inline">
+              <Elapsed
+                since={session.openedAt.getTime()}
+                initialMinutes={minutesSince(session.openedAt)}
+                lateAfterMinutes={null}
+                format="long"
+              />
+            </span>
+          ) : null}
         </div>
 
         <div className="flex min-w-0 flex-1 items-center justify-between gap-3 px-4 lg:gap-6 lg:px-6">
@@ -176,9 +198,7 @@ export async function SalePointScreen({
                   ตัวเลขในปุ่มจ่ายถูกอ่านเป็น "ยอดที่ต้องจ่าย" ซึ่งไม่ตรงกับหน้าคิดเงิน (เคยลองแล้ว: ปุ่ม 185.000 · บิล 170.100)
                   · จอแคบกว่า sm ที่มีปุ่มคิดเงิน ซ่อนยอดนี้ (หัวจอ 390px ไม่พอสำหรับทั้งสองอย่าง — หน้าคิดเงินบอกยอดจริงอยู่แล้ว)
                 */}
-                <span
-                  className={`items-baseline gap-2 lg:gap-3 ${sentOrders.length > 0 ? "hidden sm:flex" : "flex"}`}
-                >
+                <span className="hidden items-baseline gap-2 sm:flex lg:gap-3">
                   {/* ป้าย "ยอดสะสม" ตัดทิ้งบนจอแคบ — ตัวเลขที่มีสัญลักษณ์เงินนำหน้า
                       อยู่ตรงมุมนี้ อ่านออกอยู่แล้วว่าคือยอดของโต๊ะ ไม่ต้องมีป้ายบอก */}
                   <span className="kicker hidden sm:inline">{t("pos.card.runningTotal")}</span>
@@ -192,6 +212,12 @@ export async function SalePointScreen({
                   เดิมอยู่แถวเดียวกับหมวดเมนูและหน้าตาเหมือนหมวดที่ถูกเลือก ทั้งที่เป็น "การกระทำ"
                   · โผล่เฉพาะตอนมีของส่งครัวแล้ว (ไม่ใช่ปุ่มที่กดไปเจอหน้าเปล่า)
                 */}
+                {canCloseWithoutPayment ? (
+                  <CloseTableForm
+                    sessionId={session.id}
+                    label={showsInTableMap(table.kind) ? t("pos.close.button") : t("pos.counter.remove")}
+                  />
+                ) : null}
                 {sentOrders.length > 0 ? (
                   <Link
                     href={`${base}/bill`}
@@ -208,22 +234,28 @@ export async function SalePointScreen({
 
       {!session ? (
         <div className="flex flex-1 items-start justify-center overflow-auto p-8">
-          <section className="panel w-full max-w-md p-6">
-            <p className="kicker kicker-accent mb-4">{t("pos.table.empty")}</p>
-            <h2 className="display mb-6 text-[28px]">{t("pos.table.openNamed", { name: table.name })}</h2>
-            <OpenTableForm tableId={table.id} />
-          </section>
+          {/* ชื่อร่วมกับโต๊ะบนผังโต๊ะ (`table-<id>` · หน้า /pos) → แตะโต๊ะแล้วโต๊ะ "ขยาย" เป็นการ์ดนี้ · กดกลับแล้วหดคืน (2026-12-21) */}
+          <ViewTransition name={`table-${table.id}`} share={TABLE_MORPH} default="none">
+            <section className="panel w-full max-w-md p-6">
+              <p className="kicker kicker-accent mb-4">{t("pos.table.empty")}</p>
+              <h2 className="display mb-6 text-[28px]">{t("pos.table.openNamed", { name: table.name })}</h2>
+              <OpenTableForm tableId={table.id} />
+            </section>
+          </ViewTransition>
         </div>
       ) : (
-        /* จอแคบวางตะกร้าไว้ใต้เมนูเป็นแถบสรุป · จอกว้างวางไว้ขวาแบบ design เดิม */
+        /* จอแคบวางตะกร้าไว้ใต้เมนูเป็นแถบสรุป · จอกว้างวางไว้ขวาแบบ design เดิม
+           โต๊ะที่เปิดแล้ว: โต๊ะบนผัง "ขยาย" เป็นพื้นที่ทำงานทั้งก้อน (ชื่อเดียวกับการ์ดเปิดโต๊ะ → กด "Mở bàn" แล้วการ์ดก็ขยายต่อ) */
+        <ViewTransition name={`table-${table.id}`} share={TABLE_MORPH} default="none">
         <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
           <section className="flex min-h-0 min-w-0 flex-1 flex-col">
             {/* แถบหมวดเมนูเลื่อนแนวนอนได้เมื่อหมวดเยอะเกินความกว้างจอ
                 (ร้านที่มี 12 หมวดบนแท็บเล็ตแนวตั้งคือเคสปกติ ไม่ใช่เคสสุดโต่ง) */}
             {/* จำนวนจานอยู่ "นอก" แถวที่เลื่อนได้ (2026-11-10 · เคยอยู่ท้ายแถวแล้วถูกตัดเหลือ "8 ite" เมื่อหมวดเกือบเต็มแถว)
                 — หมวดเลื่อนในกล่องซ้าย ตัวนับปักขวาเห็นครบเสมอ */}
-            <div className="flex h-[58px] flex-none items-center border-b border-[var(--color-line)]">
-            <div className="flex h-full min-w-0 flex-1 items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
+            {/* ขอบจางขวา = บอกว่ามีหมวดให้เลื่อนต่อ (2026-12-21) · ตัวนับจานย้ายไปเหนือกริด */}
+            <div className="relative flex h-[58px] flex-none items-center border-b border-[var(--color-line)]">
+            <div className="flex h-full min-w-0 flex-1 items-center gap-2 overflow-x-auto px-4 pr-12 [scrollbar-width:none]">
               {/* ไม่มีแท็บ "Thực đơn" ของตัวเอง — กดหมวดไหนก็คือมุมมองเมนู · "Món đã gửi" พื้นดำ ≠ หมวด (accent) */}
               <Link
                 href={`${base}?view=bills`}
@@ -253,11 +285,10 @@ export async function SalePointScreen({
                 </Link>
               ))}
             </div>
-              {!onBills ? (
-                <span className="kicker flex-none px-6 whitespace-nowrap">
-                  {tc("common.items", activeCategory?.items.length ?? 0)}
-                </span>
-              ) : null}
+              <span
+                aria-hidden
+                className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-[var(--color-page)] to-transparent"
+              />
             </div>
 
             <div className="min-h-0 flex-1 overflow-auto p-6">
@@ -309,13 +340,14 @@ export async function SalePointScreen({
                     </div>
                   ) : null}
 
-                  <div className="max-w-md">
-                    <CloseTableForm sessionId={session.id} />
-                  </div>
                 </div>
               ) : !activeCategory ? (
                 <p className="text-[var(--color-neutral-700)]">{t("pos.menu.none")}</p>
               ) : (
+                <>
+                <p className="kicker mb-3">
+                  {activeCategory.name} · {tc("common.items", activeCategory.items.length)}
+                </p>
                 <ul className="ink-grid ink-grid-sparse grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
                   {activeCategory.items.map((item) => (
                     <li key={item.id}>
@@ -330,7 +362,11 @@ export async function SalePointScreen({
                             alt=""
                             width={98}
                             height={98}
-                            className="size-[98px] shrink-0 rounded-[var(--radius-md)] object-cover"
+                            className={
+                              item.imageCutout
+                                ? "size-[98px] shrink-0 object-contain"
+                                : "size-[98px] shrink-0 rounded-[var(--radius-md)] object-cover"
+                            }
                           />
                         ) : null}
                         <span className="flex min-w-0 flex-1 flex-col justify-between">
@@ -344,7 +380,7 @@ export async function SalePointScreen({
                               listPrice={item.listPrice}
                               promotionName={item.promotionName}
                               currency={currency}
-                              className="display text-[19px]"
+                              className="display text-[19px] whitespace-nowrap"
                             />
                           </span>
                         </span>
@@ -352,6 +388,7 @@ export async function SalePointScreen({
                     </li>
                   ))}
                 </ul>
+                </>
               )}
             </div>
           </section>
@@ -412,11 +449,11 @@ export async function SalePointScreen({
             <div className="flex flex-none flex-col gap-2 border-t border-[var(--color-line)] px-6 py-4">
               {menuPricesAreFinal(staff.branch) ? null : <p className="kicker">{t("common.taxHint")}</p>}
 
-              <div className="rule my-2" />
-
+              {/* "Món mới" = ยอดตะกร้าที่ยังไม่ส่ง ≠ "Tổng hóa đơn" บนหัวจอ (2026-12-21 · เดิมสองยอดชื่อคล้ายกันจนสับสน)
+                  · ตัวเลขใหญ่ย้ายไปอยู่ในปุ่มส่ง — ปุ่มส่งครัวไม่ใช่ปุ่มจ่าย กฎ "ห้ามยอดในปุ่มคิดเงิน" จึงไม่เกี่ยว */}
               <div className="flex items-baseline justify-between">
                 <span className="kicker">{t("pos.cart.total")}</span>
-                <span className="display text-[34px]">{formatMoney(cart?.subtotal ?? 0, currency)}</span>
+                <span className="display text-[18px] tabular-nums">{formatMoney(cart?.subtotal ?? 0, currency)}</span>
               </div>
 
               <div className="mt-2">
@@ -425,13 +462,16 @@ export async function SalePointScreen({
                   sessionId={sessionId}
                   itemCount={cartItemCount}
                   label={
-                    cartItemCount === 0 ? t("pos.cart.noItems") : tc("pos.cart.send", cartItemCount)
+                    cartItemCount === 0
+                      ? t("pos.cart.noItems")
+                      : tc("pos.cart.send", cartItemCount, { total: formatMoney(cart?.subtotal ?? 0, currency) })
                   }
                 />
               </div>
             </div>
           </CartPanel>
         </div>
+        </ViewTransition>
       )}
     </main>
   );

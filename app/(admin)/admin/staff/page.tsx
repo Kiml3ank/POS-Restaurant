@@ -5,6 +5,7 @@ import { canAccessScreen, canManageStaff, staffRoleKey } from "@/lib/rbac";
 import { getT } from "@/lib/server/locale";
 import { listChainOwnersOutsideBranch, listStaff } from "@/lib/server/staff-admin";
 import { getCurrentStaff } from "@/lib/server/staff-session";
+import { formatDateTime as formatStaffDateTime } from "@/lib/date-format";
 
 /**
  * รายชื่อพนักงานของสาขา (บทที่ 13b · spec §12)
@@ -111,9 +112,5 @@ export default async function StaffListPage() {
 }
 
 function formatDateTime(value: Date, timeZone: string) {
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone,
-    dateStyle: "short",
-    timeStyle: "short",
-  }).format(value);
+  return formatStaffDateTime(value, timeZone);
 }

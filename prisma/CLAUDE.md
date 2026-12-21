@@ -52,3 +52,5 @@
 - ข้อมูลเมนูเป็นภาษาเวียดนาม · บิลเก่าไม่กระทบเพราะเก็บ `nameSnapshot`
 - คำแปลจาน: อังกฤษใน `MENU_EN` (seed.ts) + ไทย/ลาว/จีน/เกาหลีใน `seed-dish-translations.ts` (ครบ 31 จาน · 2026-11-07) ·
   **seed เขียนทับ `translations` ทุกครั้ง** — คำที่แก้ในหลังร้านหายเมื่อสั่ง `db:seed` ซ้ำ · จานใหม่ใน seed ต้องเพิ่มคำแปลทั้งสองไฟล์
+- `Modifier.imageUrl` (2026-12-21) = URL `/api/menu-images/<id>` แบบเดียวกับ `MenuItem.imageUrl` · ไอคอนระดับเผ็ด/หวานก็เก็บเป็นรูป (ไม่มีคอลัมน์ไอคอน) · seed ไม่เติมรูป — ใช้ `scripts/import-modifier-images.ts`
+- `MenuImage.isCutout` (2026-12-21) = รูปตัดพื้นหลัง คำนวณตอน `saveMenuImage()` เท่านั้น (ไม่รับจากฟอร์ม) · รูปเก่าก่อน migration เป็น false ทั้งหมด

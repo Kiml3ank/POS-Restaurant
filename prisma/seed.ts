@@ -89,10 +89,6 @@ const MODIFIER_GROUPS = [
     ],
   },
   {
-    /**
-     * "Không thịt" (−10.000) เป็นส่วนต่างติดลบตัวเดียวของ seed — เก็บไว้เพื่อให้
-     * เส้นทาง `priceDelta < 0` ถูกเดินจริงทุกครั้งที่ทดสอบ (ส่วนลดในตัวเลือก)
-     */
     id: "seed-mg-topping",
     name: "Thêm topping",
     required: false,
@@ -101,11 +97,22 @@ const MODIFIER_GROUPS = [
     modifiers: [
       { id: "seed-mod-top-egg", name: "Trứng ốp la", priceDelta: 10_000 },
       { id: "seed-mod-top-rice", name: "Thêm cơm", priceDelta: 5_000 },
-      { id: "seed-mod-top-nomeat", name: "Không thịt", priceDelta: -10_000 },
       { id: "seed-mod-top-cheese", name: "Phô mai", priceDelta: 10_000 },
       { id: "seed-mod-top-chicken", name: "Thêm gà", priceDelta: 20_000 },
       { id: "seed-mod-top-shrimp", name: "Thêm tôm", priceDelta: 25_000 },
     ],
+  },
+  {
+    /**
+     * "Không thịt" (−10.000) เป็นส่วนต่างติดลบตัวเดียวของ seed — เก็บไว้เพื่อให้เส้นทาง `priceDelta < 0` ถูกเดินจริงทุกครั้งที่ทดสอบ
+     * · ย้ายออกจาก "Thêm topping" มาเป็นกลุ่มของตัวเอง (2026-12-21 · รีวิว UI: "เอาออก" ไม่ใช่ "ของเพิ่ม") — id ตัวเลือกเดิม
+     */
+    id: "seed-mg-remove",
+    name: "Bỏ bớt",
+    required: false,
+    minSelect: 0,
+    maxSelect: 1,
+    modifiers: [{ id: "seed-mod-top-nomeat", name: "Không thịt", priceDelta: -10_000 }],
   },
   {
     id: "seed-mg-dessert-topping",
@@ -139,6 +146,7 @@ const MENU_EN: Record<string, { name: string; description?: string }> = {
   "seed-mg-size": { name: "Size" },
   "seed-mg-sweetness": { name: "Sweetness" },
   "seed-mg-topping": { name: "Extra toppings" },
+  "seed-mg-remove": { name: "Leave out" },
   "seed-mg-dessert-topping": { name: "Dessert toppings" },
 
   "seed-mod-spice-none": { name: "Not spicy" },
@@ -290,7 +298,7 @@ const MENU_ITEMS = [
     description: "Sườn heo nướng than, ăn kèm cơm tấm, đồ chua và nước mắm pha.",
     basePrice: 65_000,
     sortOrder: 1,
-    groupIds: ["seed-mg-spice", "seed-mg-size", "seed-mg-topping"],
+    groupIds: ["seed-mg-spice", "seed-mg-size", "seed-mg-topping", "seed-mg-remove"],
   },
   {
     id: "seed-item-fried-rice",
@@ -300,7 +308,7 @@ const MENU_ITEMS = [
     description: "Cơm chiên với tôm, mực và trứng, thơm mùi hành phi.",
     basePrice: 85_000,
     sortOrder: 2,
-    groupIds: ["seed-mg-size", "seed-mg-topping"],
+    groupIds: ["seed-mg-size", "seed-mg-topping", "seed-mg-remove"],
   },
   {
     id: "seed-item-chicken-fried-rice",
@@ -320,7 +328,7 @@ const MENU_ITEMS = [
     description: "Thịt ba chỉ kho nước dừa với trứng vịt, ăn kèm dưa cải.",
     basePrice: 60_000,
     sortOrder: 4,
-    groupIds: ["seed-mg-size", "seed-mg-topping"],
+    groupIds: ["seed-mg-size", "seed-mg-topping", "seed-mg-remove"],
   },
   {
     id: "seed-item-thai-omelette-rice",
@@ -654,13 +662,13 @@ const STAFF = [
  * แก้ที่นี่แล้วใบที่ออกไปก่อนหน้าไม่เปลี่ยนตาม ซึ่งเป็นพฤติกรรมที่ต้องการ
  */
 const SELLER = {
-  tenantName: "Nhà hàng Sen Vàng",
+  tenantName: "LAORUM Restaurant",
   branchName: "Chi nhánh trung tâm",
   /** ชื่อร้านตอนจอเป็น EN (`Branch.translations` · 2026-11-10) */
   branchNameEn: "Central branch",
   taxId: "0312345678",
-  addressLine: "128 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh",
-  phone: "028 3822 1234",
+  addressLine: "Setthathirath Road, Chanthabouly, Vientiane Capital, Laos",
+  phone: "+856 21 222 123",
   receiptFooter: "Cảm ơn quý khách — hẹn gặp lại!",
 };
 
@@ -756,7 +764,7 @@ async function main() {
        * ทิ้งไว้เป็นเวลาไทยแล้ววันจะตัดผิดชั่วโมง (เวียดนามกับไทยเวลาเดียวกันก็จริง
        * แต่ชื่อโซนต้องถูก — รายงานและเอกสารแสดงชื่อโซนนี้)
        */
-      timezone: "Asia/Ho_Chi_Minh",
+      timezone: "Asia/Vientiane",
     },
   });
 
@@ -792,6 +800,8 @@ async function main() {
         update: {
           name: modifier.name,
           priceDelta: modifier.priceDelta,
+          // ตัวเลือกย้ายกลุ่มได้ (Không thịt → Bỏ bớt · 2026-12-21)
+          modifierGroupId: groupData.id,
           sortOrder: index,
           branchId: null,
           translations: menuEn(modifier.id),

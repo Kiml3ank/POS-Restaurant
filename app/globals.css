@@ -742,3 +742,276 @@
 .pos-skin.kds-skin .brand-logo {
   filter: invert(1);
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   จอลูกค้า — การเคลื่อนไหว (2026-12-21 · ผู้ใช้ขอตามคลิปตัวอย่าง)
+   1) เลื่อนหน้าซ้าย/ขวา: React <ViewTransition> (`page-slide.tsx`) ใส่คลาส .nav-forward / .nav-back ตามชนิดบน <Link>
+   2) หน้าจาน: แผ่นตัวเลือกเลื่อนขึ้นทับรูป + จานหดตามการเลื่อน (scroll-driven animation · ไม่มี JS)
+   ปิดทั้งหมดเมื่อผู้ใช้ตั้ง "ลดการเคลื่อนไหว" · เบราว์เซอร์ที่ไม่รองรับ = นิ่ง (ใช้งานได้ปกติ)
+   ══════════════════════════════════════════════════════════════════════════ */
+@keyframes customer-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes customer-slide {
+  from { translate: var(--slide-offset); }
+  to { translate: 0; }
+}
+/* แบบ "push" ของแอปมือถือ: หน้าใหม่เลื่อนเข้าเต็มความกว้าง หน้าเก่าถอยไปหนึ่งในสามแล้วจาง
+   (รอบแรกใช้ 60-80px + จาง — ผู้ใช้ลองบนมือถือแล้วบอกว่า "ไม่เห็นเลื่อน" 2026-12-21) */
+::view-transition-old(.nav-forward) {
+  --slide-offset: -30%;
+  animation: 420ms cubic-bezier(0.32, 0.72, 0, 1) both customer-slide reverse, 420ms ease-in both customer-fade reverse;
+}
+::view-transition-new(.nav-forward) {
+  --slide-offset: 100%;
+  animation: 420ms cubic-bezier(0.32, 0.72, 0, 1) both customer-slide;
+  box-shadow: -12px 0 32px -16px rgba(0, 0, 0, 0.35);
+}
+::view-transition-old(.nav-back) {
+  --slide-offset: 100%;
+  animation: 420ms cubic-bezier(0.32, 0.72, 0, 1) both customer-slide reverse;
+  z-index: 1;
+}
+::view-transition-new(.nav-back) {
+  --slide-offset: -30%;
+  animation: 420ms cubic-bezier(0.32, 0.72, 0, 1) both customer-slide, 420ms ease-out both customer-fade;
+}
+
+/* การ์ดจานเลื่อนเข้ามาทีละใบตอนเปิดหมวด (`--i` = ลำดับ · ใส่ที่ <li> ในหน้าเมนู) */
+@keyframes dish-card-in {
+  from { opacity: 0; translate: 48px 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dish-card-in {
+    animation: dish-card-in 420ms cubic-bezier(0.32, 0.72, 0, 1) both;
+    animation-delay: calc(min(var(--i, 0), 8) * 45ms + 120ms);
+  }
+}
+/* หัวจออยู่กับที่ — จุดอ้างอิงเดียวที่บอกว่า "เนื้อหาเลื่อน ไม่ใช่ทั้งจอ" */
+::view-transition-group(customer-header) { animation: none; z-index: 100; }
+::view-transition-old(customer-header) { display: none; }
+::view-transition-new(customer-header) { animation: none; }
+
+@keyframes dish-plate-shrink {
+  to { transform: translateY(-44px) scale(0.6); }
+}
+@keyframes dish-hero-dim {
+  to { opacity: 0.2; }
+}
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .dish-plate {
+      animation: dish-plate-shrink linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 260px;
+    }
+    .dish-hero-bg {
+      animation: dish-hero-dim linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 260px;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(.nav-forward), ::view-transition-new(.nav-forward),
+  ::view-transition-old(.nav-back), ::view-transition-new(.nav-back) { animation: none; }
+}
+
+/* หน้าเปิดโลโก้ของจอลูกค้า (`app/(customer)/layout.tsx`): โลโก้ขยายเข้า → ทั้งแผ่นจางหายที่ 1.3 วินาที
+   ไม่บังการกด (pointer-events: none ตั้งแต่ต้น · ลูกค้าแตะได้ทันทีถ้ารีบ) · ลดการเคลื่อนไหว = ไม่แสดงเลย */
+@keyframes splash-logo-in {
+  from { opacity: 0; transform: scale(0.82) translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes splash-out {
+  to { opacity: 0; visibility: hidden; }
+}
+.customer-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 45%, #ffffff 0%, #f3f1ec 70%, #ebe7df 100%);
+  pointer-events: none;
+  animation: splash-out 450ms ease-in 1.3s forwards;
+}
+.customer-splash-logo {
+  animation: splash-logo-in 650ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .customer-splash { display: none; }
+}
+
+/* หน้าต้อนรับ: จานลอยขึ้นลงช้า ๆ (เหลื่อมเวลากันด้วย --d) */
+@keyframes welcome-float {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -10px; }
+}
+@keyframes welcome-pop {
+  from { opacity: 0; scale: 0.6; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .welcome-dish {
+    animation: welcome-pop 700ms cubic-bezier(0.32, 0.72, 0, 1) both, welcome-float 4.5s ease-in-out infinite;
+    animation-delay: calc(1.35s + var(--d, 0s)), calc(2s + var(--d, 0s));
+  }
+}
+
+/* หน้าต้อนรับ: ข้อความ/ปุ่มลอยขึ้นทีละบรรทัดหลังหน้าโลโก้จาง (ผู้ใช้: "มีแอนิเมชันด้วยจะดี") · ปุ่มเต้นเบา ๆ หนึ่งครั้งชวนกด */
+@keyframes welcome-rise {
+  from { opacity: 0; translate: 0 18px; }
+}
+@keyframes welcome-nudge {
+  0%, 100% { scale: 1; }
+  50% { scale: 1.04; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .welcome-rise {
+    animation: welcome-rise 600ms cubic-bezier(0.32, 0.72, 0, 1) both;
+    animation-delay: calc(1.45s + var(--d, 0s));
+  }
+  .welcome-nudge button[type="submit"] {
+    animation: welcome-nudge 900ms ease-in-out 2.6s 2 both;
+  }
+}
+
+/* หัวลอยของหน้าจาน (`customer-header` overlay): เลื่อนผ่านรูปแล้วพื้นขาวค่อย ๆ โผล่หลังปุ่ม — ไม่งั้นรายการตัวเลือกวิ่งลอดใต้ปุ่มแล้วอ่านทับกัน
+   ไม่รองรับ scroll-timeline = พื้นขาวตลอด (ยังอ่านออก) */
+.dish-overlay-header::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -10px 0;
+  z-index: -1;
+  background: rgb(255 255 255 / 0.94);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 1px 0 rgb(0 0 0 / 0.06);
+}
+@supports (animation-timeline: scroll()) {
+  .dish-overlay-header::before {
+    opacity: 0;
+    animation: dish-header-bg linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 230px 290px;
+  }
+}
+@keyframes dish-header-bg {
+  to { opacity: 1; }
+}
+
+/* จอ POS: โต๊ะบนผัง ↔ จอโต๊ะ "ขยาย/หด" เป็นชิ้นเดียวกัน (React <ViewTransition share="table-morph"> · 2026-12-21)
+   กล่องย้าย/ขยายด้วยโค้งแบบแอปมือถือ · เนื้อเก่า/ใหม่จางไขว้กันกลางทาง (ไม่ยืดตัวหนังสือให้เบี้ยวนาน) */
+::view-transition-group(.table-morph) {
+  animation-duration: 460ms;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+  z-index: 50;
+}
+::view-transition-old(.table-morph) {
+  animation: 180ms ease-in both customer-fade reverse;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+::view-transition-new(.table-morph) {
+  animation: 260ms ease-out 120ms both customer-fade;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(.table-morph),
+  ::view-transition-old(.table-morph),
+  ::view-transition-new(.table-morph) { animation: none; }
+}
+
+/* จอโหลดตอนส่งออร์เดอร์ (`place-order-form.tsx`): ไอลอยขึ้นจาง · ชามเด้งเบา ๆ · แถบเดินจนเกือบเต็ม (ไม่เต็ม — ยังไม่รู้ว่าเสร็จเมื่อไร) */
+@keyframes sending-in { from { opacity: 0; } }
+@keyframes sending-steam {
+  0% { opacity: 0; translate: 0 10px; }
+  40% { opacity: 1; }
+  100% { opacity: 0; translate: 0 -14px; }
+}
+@keyframes sending-bowl { 0%, 100% { translate: 0 0; } 50% { translate: 0 -3px; } }
+@keyframes sending-progress { from { width: 4%; } to { width: 92%; } }
+.sending-overlay { animation: sending-in 220ms ease-out both; }
+.sending-steam { animation: sending-steam 1.4s ease-in-out infinite both; }
+.sending-bowl { animation: sending-bowl 1.4s ease-in-out infinite; }
+.sending-progress { animation: sending-progress 2.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .sending-steam, .sending-bowl { animation: none; }
+}
+
+/* จอ "Món chờ phục vụ" (`app/(pos)/pos/serve/page.tsx`): ว่าง = ฝาครอบโยก + ประกายกะพริบ · การ์ดใหม่เด้งลงมา */
+@keyframes serve-dome { 0%, 70%, 100% { rotate: 0deg; } 78% { rotate: -6deg; } 86% { rotate: 5deg; } 93% { rotate: -2deg; } }
+@keyframes serve-spark { 0%, 100% { opacity: 0; scale: 0.5; } 50% { opacity: 1; scale: 1; } }
+@keyframes serve-card-in { from { opacity: 0; translate: 0 -16px; scale: 0.97; } }
+@media (prefers-reduced-motion: no-preference) {
+  .serve-empty-dome { transform-box: fill-box; transform-origin: 50% 100%; animation: serve-dome 3.2s ease-in-out infinite; }
+  .serve-empty-spark { transform-box: fill-box; transform-origin: center; animation: serve-spark 1.8s ease-in-out infinite both; }
+  .serve-card-in { animation: serve-card-in 420ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+}
+
+/* ใบบิลกระดาษบนจอแคชเชียร์ (`bill-screen.tsx` · 2026-12-21 · แบบ DuayChai): กระดาษขาว เงาสองชั้น
+   ขอบล่างหยักแบบฉีกจากเครื่องพิมพ์ · เลื่อนขึ้นมาวางตอนเปิดหน้า · จ่ายแล้ว = วงถูกเด้งก่อน ใบตามมา */
+.bill-paper {
+  position: relative;
+  border-radius: 6px 6px 0 0;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 14px 34px rgb(0 0 0 / 0.12);
+  --tooth: 10px;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--tooth) 100%;
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--tooth) 100%;
+}
+/* ตารางบนกระดาษ: หัวตารางพื้นโปร่ง (กระดาษขาวอยู่แล้ว) */
+.bill-paper-table th { background: transparent; }
+@keyframes bill-paper-in { from { opacity: 0; translate: 0 28px; } }
+@keyframes paid-check-in { 0% { opacity: 0; scale: 0.4; } 70% { scale: 1.08; } 100% { opacity: 1; scale: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .bill-paper { animation: bill-paper-in 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .bill-paper-late { animation-delay: 180ms; }
+  .paid-check { animation: paid-check-in 420ms cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+}
+
+/* ฉากเปิดหน้าล็อกอินพนักงาน (POS/ครัว/หลังร้าน · ผู้ใช้ขอ 2026-12-21 "add animation when open app")
+   โลโก้ถูก "เขียน" จากซ้ายไปขวา (clip-path) + แสงวาบผ่านหนึ่งครั้ง · แผงขวาเลื่อนเข้า · ปุ่มตัวเลขเด้งไล่กัน
+   เล่นครั้งเดียวตอนโหลดหน้า — PIN ผิดแล้วหน้า render ซ้ำ (Server Action) ไม่เล่นใหม่ เพราะ DOM เดิมไม่ถูกสร้างใหม่ */
+@keyframes login-write { from { clip-path: inset(0 100% 0 0); opacity: 0.2; } 15% { opacity: 1; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
+@keyframes login-settle { from { scale: 0.96; } }
+@keyframes login-shine { from { translate: -120% 0; opacity: 1; } 85% { opacity: 1; } to { translate: 260% 0; opacity: 0; } }
+@keyframes login-pane-in { from { opacity: 0; translate: 48px 0; } }
+@keyframes login-key-in { from { opacity: 0; scale: 0.85; translate: 0 10px; } }
+@keyframes login-fade-in { from { opacity: 0; translate: 0 -8px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .login-logo { position: relative; overflow: hidden; }
+  .login-logo > img { animation: login-write 1.3s cubic-bezier(0.65, 0, 0.35, 1) both, login-settle 1.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .login-logo::after {
+    content: ""; position: absolute; inset: 0 auto 0 0; width: 40%; pointer-events: none;
+    background: linear-gradient(100deg, transparent 0%, rgb(255 255 255 / 0.55) 50%, transparent 100%);
+    translate: -120% 0; animation: login-shine 1.1s ease-in-out 1.4s both;
+  }
+  .login-fade { animation: login-fade-in 500ms ease-out 200ms both; }
+  .login-pane > div { animation: login-pane-in 650ms cubic-bezier(0.2, 0.8, 0.2, 1) 250ms both; }
+  .login-pane .ink-grid > * { animation: login-key-in 380ms cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+  .login-pane .ink-grid > :nth-child(1) { animation-delay: 550ms; }
+  .login-pane .ink-grid > :nth-child(2) { animation-delay: 590ms; }
+  .login-pane .ink-grid > :nth-child(3) { animation-delay: 630ms; }
+  .login-pane .ink-grid > :nth-child(4) { animation-delay: 670ms; }
+  .login-pane .ink-grid > :nth-child(5) { animation-delay: 710ms; }
+  .login-pane .ink-grid > :nth-child(6) { animation-delay: 750ms; }
+  .login-pane .ink-grid > :nth-child(7) { animation-delay: 790ms; }
+  .login-pane .ink-grid > :nth-child(8) { animation-delay: 830ms; }
+  .login-pane .ink-grid > :nth-child(9) { animation-delay: 870ms; }
+  .login-pane .ink-grid > :nth-child(10) { animation-delay: 910ms; }
+  .login-pane .ink-grid > :nth-child(11) { animation-delay: 950ms; }
+  .login-pane .ink-grid > :nth-child(12) { animation-delay: 990ms; }
+}
+
+/* ล็อกอินผ่าน → หน้าล็อกอินเลื่อนออกซ้าย เชลล์ POS ดันเข้าจากขวา (LOGIN_SLIDE ใน app/(pos)/layout.tsx) */
+@keyframes login-slide-out { to { translate: -30% 0; opacity: 0.4; } }
+@keyframes login-slide-in { from { translate: 100% 0; } }
+::view-transition-old(.login-slide) { animation: login-slide-out 480ms cubic-bezier(0.32, 0.72, 0, 1) both; }
+::view-transition-new(.login-slide) { animation: login-slide-in 480ms cubic-bezier(0.32, 0.72, 0, 1) both; box-shadow: -24px 0 48px rgb(0 0 0 / 0.12); }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(.login-slide), ::view-transition-new(.login-slide) { animation: none; }
+}

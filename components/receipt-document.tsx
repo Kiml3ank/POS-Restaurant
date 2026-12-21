@@ -1,3 +1,4 @@
+import { BrandLogo } from "@/components/brand-logo";
 import { PromoLineNote } from "@/components/promo-line-note";
 import { formatBp } from "@/lib/bill";
 import { intlLocale, type Locale } from "@/lib/i18n/locales";
@@ -58,7 +59,8 @@ export async function ReceiptDocument({
     <article className="receipt-doc mx-auto w-full max-w-[302px] bg-white px-4 py-5 text-[var(--color-text)]">
       {/* ── หัวเอกสาร: ตัวตนผู้ขาย ณ วันที่ออกใบ ───────────────────────── */}
       <header className="flex flex-col items-center gap-1 text-center">
-        <span className="display text-[16px] leading-tight">{receipt.sellerName}</span>
+        <BrandLogo className="mb-1 w-[70%]" />
+        <span className="display text-[14px] leading-tight">{receipt.sellerName}</span>
         <span className="text-[11px] leading-snug">{receipt.sellerBranchName}</span>
 
         {receipt.sellerAddress ? (

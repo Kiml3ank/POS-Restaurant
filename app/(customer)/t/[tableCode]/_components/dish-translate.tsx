@@ -33,7 +33,7 @@ export function DishTranslate({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex w-fit items-center gap-1.5 rounded-full border border-neutral-300 px-3 py-1.5 text-sm text-neutral-700"
+        className="inline-flex w-fit items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-neutral-500 underline-offset-2 hover:underline"
       >
         <GlobeIcon />
         {t("customer.translate.button")}
@@ -42,7 +42,19 @@ export function DishTranslate({
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-neutral-200 bg-neutral-50 p-3">
+    // ผู้ใช้ลองบนมือถือแล้วหาปุ่มปิดไม่เจอ (ลิงก์ตัวเล็กหลังชิปภาษา · 2026-12-21) → ปุ่ม ✕ วงกลมมุมขวาบนแยกจากแถวชิป
+    <div className="relative flex w-full flex-col gap-3 rounded-2xl border border-neutral-200 bg-white p-3 pr-12 text-left">
+      <button
+        type="button"
+        onClick={() => setOpen(false)}
+        aria-label={t("customer.translate.close")}
+        title={t("customer.translate.close")}
+        className="absolute top-2 right-2 flex size-9 items-center justify-center rounded-full bg-neutral-100 text-neutral-700"
+      >
+        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
+      </button>
       <div className="flex flex-wrap items-center gap-2">
         {translations.map((entry) => (
           <button
@@ -60,13 +72,6 @@ export function DishTranslate({
             {DISH_LANGUAGE_LABEL[entry.lang]}
           </button>
         ))}
-        <button
-          type="button"
-          onClick={() => setOpen(false)}
-          className="ml-auto text-sm text-neutral-500 underline"
-        >
-          {t("customer.translate.close")}
-        </button>
       </div>
 
       <div lang={DISH_LANGUAGE_TAG[current.lang]} className="flex flex-col gap-1">

@@ -2,6 +2,7 @@ import "dotenv/config";
 
 import { calculateBill, distributeByWeight } from "@/lib/bill";
 import type { Currency } from "@/lib/generated/prisma/enums";
+import { quickCashAmounts } from "@/lib/cash-quick";
 import { formatAmount, formatMoney, parseMoneyInput } from "@/lib/money";
 import { canTakePayment } from "@/lib/rbac";
 import type { RealtimeEvent } from "@/lib/realtime-events";
@@ -90,6 +91,18 @@ async function seedTwoOrders(branchId: string, timezone: string) {
 }
 
 async function main() {
+  // ── ปุ่มลัดเงินสด (2026-12-21) — ชุดธนบัตร 1-2-5 ทุกสกุล · ฟังก์ชันล้วน ──────────────
+  const same = (a: number[], b: number[]) => a.length === b.length && a.every((value, index) => value === b[index]);
+  const vnd30 = quickCashAmounts(30_000, "VND");
+  check("ปุ่มลัด 30.000 ₫ = พอดี + 40k/50k/100k/200k (เดิมได้ปุ่มเดียว)", same(vnd30, [30_000, 40_000, 50_000, 100_000, 200_000]), vnd30.join(", "));
+  const vnd215 = quickCashAmounts(215_000, "VND");
+  check("ปุ่มลัด 215.000 ₫ = พอดี + 250k/300k/400k/500k", same(vnd215, [215_000, 250_000, 300_000, 400_000, 500_000]), vnd215.join(", "));
+  const thb60 = quickCashAmounts(6_000, "THB");
+  check("ปุ่มลัด ฿60.00 (หน่วยย่อย 100) = 60/100/200/500/1000 บาท", same(thb60, [6_000, 10_000, 20_000, 50_000, 100_000]), thb60.join(", "));
+  check("ปุ่มลัดทุกค่า ≥ ยอด และเรียงจากน้อยไปมาก", vnd215.every((value: number, index: number) => value >= 215_000 && (index === 0 || value > vnd215[index - 1])));
+  check("ยอด 0 = ไม่มีปุ่มลัด", quickCashAmounts(0, "VND").length === 0);
+  check("ยอดเศษ 30.500 ₫ = พอดี + ยอดกลมถัดไป 35.000", quickCashAmounts(30_500, "VND")[1] === 35_000, quickCashAmounts(30_500, "VND").join(", "));
+
   const branch = await seedHqBranch();
   const owner = await loadStaff("seed-staff-owner");
   const cashier = await loadStaff("seed-staff-cashier");

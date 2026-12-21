@@ -12,6 +12,7 @@ import { DEFAULT_LOCALE, isLocale, LOCALES } from "@/lib/i18n/locales";
 import { tCount, translate } from "@/lib/i18n/translate";
 import { vi } from "@/lib/i18n/vi";
 import { formatMoney } from "@/lib/money";
+import { formatDateTime, formatDateTimeSeconds } from "@/lib/date-format";
 
 let passed = 0;
 let failed = 0;
@@ -246,6 +247,12 @@ async function main() {
   check("vi: ไม่มีคำว่า bếp (ใช้ chế biến)", kitchenVi.length === 0, `${kitchenVi.length} คีย์`);
   const kitchenEn = enKeys.filter((key) => /kitchen/i.test(enRecord[key]));
   check("en: ไม่มีคำว่า kitchen (ใช้ prep)", kitchenEn.length === 0, `${kitchenEn.length} คีย์`);
+
+  // ── รูปแบบวันที่เดียวทั้งจอพนักงาน dd/MM/yyyy HH:mm (2026-12-21) — ไม่ขึ้นกับภาษา/locale ของเครื่อง ──
+  const sample = new Date("2026-11-08T07:20:05Z");
+  check("วันที่ = dd/MM/yyyy HH:mm ตามเวลาร้าน", formatDateTime(sample, "Asia/Ho_Chi_Minh") === "08/11/2026 14:20", formatDateTime(sample, "Asia/Ho_Chi_Minh"));
+  check("ใช้ 24 ชม. แม้เที่ยงคืน", formatDateTime(new Date("2026-11-07T17:00:00Z"), "Asia/Ho_Chi_Minh") === "08/11/2026 00:00", formatDateTime(new Date("2026-11-07T17:00:00Z"), "Asia/Ho_Chi_Minh"));
+  check("แบบมีวินาที (บันทึกระบบ)", formatDateTimeSeconds(sample, "Asia/Ho_Chi_Minh") === "08/11/2026 14:20:05", formatDateTimeSeconds(sample, "Asia/Ho_Chi_Minh"));
 
   console.log(`\nรวม ${passed + failed} เคส — PASS ${passed} · FAIL ${failed}\n`);
 }

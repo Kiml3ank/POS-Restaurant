@@ -448,6 +448,9 @@ model Modifier {
   /// ชื่อ/คำอธิบายภาษาอื่นของหน้าลูกค้า (2026-09-26) — `{ "en": { "name": "…", "description": "…" } }` · null/ไม่มีภาษานั้น = ใช้ `name` หลัก
   /// จอครัว/POS/ใบเสร็จใช้ชื่อหลักจาก snapshot เสมอ · อ่าน/เขียนผ่าน `lib/menu-i18n.ts` เท่านั้น
   translations    Json?
+  /// รูปของตัวเลือก (2026-12-21 · ท็อปปิงมีรูปกลมบนการ์ด) — URL `/api/menu-images/<id>` เหมือน `MenuItem.imageUrl` · null = ไม่มีรูป
+  /// ตัวเลือกที่เป็น "ระดับ" (เผ็ด/หวาน/ขนาด) ใช้รูปไอคอนที่วาดแล้วอัปเป็นรูปเหมือนกัน — ไม่มีคอลัมน์ไอคอนแยก
+  imageUrl        String?
 
   /// ส่วนต่างราคา หน่วย "สตางค์" — เป็นลบได้ (เช่น "ไม่เอาเนื้อ -1000")
   priceDelta Int @default(0)
@@ -1254,6 +1257,9 @@ model MenuImage {
   tenantId          String
   mimeType          String
   byteSize          Int
+  /// รูปตัดพื้นหลังแล้ว (มุมทั้งสี่โปร่งใส) — คำนวณตอนบันทึกใน `saveMenuImage()` ไม่รับจากฟอร์ม (2026-12-21)
+  /// จอลูกค้าแสดงเป็น "จานลอย" (ไม่ตัดวงกลม · เงาตามรูปจาน) แทนการครอปรูปถ่ายเป็นวงกลม
+  isCutout          Boolean  @default(false)
   data              Bytes
   uploadedByStaffId String?
   createdAt         DateTime @default(now())

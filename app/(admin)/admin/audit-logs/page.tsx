@@ -8,6 +8,7 @@ import { CURRENCIES, formatMoney } from "@/lib/money";
 import { canAccessScreen, isStaffRole, staffRoleKey } from "@/lib/rbac";
 import { listAuditLogs } from "@/lib/server/audit";
 import { getCurrentStaff } from "@/lib/server/staff-session";
+import { formatDateTimeSeconds } from "@/lib/date-format";
 
 /**
  * บันทึกการใช้งาน / AuditLog (บทที่ 13)
@@ -286,9 +287,5 @@ function PageLink({
 
 /** เวลาตามโซนของสาขา พร้อมวินาที — ลำดับเหตุการณ์ในนาทีเดียวกันคือสิ่งที่ต้องอ่านออก */
 function formatLoggedAt(at: Date, timezone: string): string {
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone: timezone,
-    dateStyle: "short",
-    timeStyle: "medium",
-  }).format(at);
+  return formatDateTimeSeconds(at, timezone);
 }

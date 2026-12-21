@@ -1,3 +1,4 @@
+import { BrandLogo } from "@/components/brand-logo";
 import { formatBp } from "@/lib/bill";
 import { intlLocale } from "@/lib/i18n/locales";
 import { formatMoney } from "@/lib/money";
@@ -35,7 +36,8 @@ export async function PreBillDocument({
   return (
     <article className="receipt-doc hidden w-full max-w-[302px] flex-col bg-white px-4 py-5 text-black print:flex">
       <header className="flex flex-col items-center gap-1 text-center">
-        <span className="display text-[16px] leading-tight">{tenantName}</span>
+        <BrandLogo className="mb-1 w-[70%]" />
+        <span className="display text-[14px] leading-tight">{tenantName}</span>
         <span className="text-[11px] leading-snug">{branch.name}</span>
         {branch.addressLine ? <span className="text-[11px] leading-snug">{branch.addressLine}</span> : null}
         {branch.phone ? <span className="text-[11px] leading-snug">{t("receipt.phone", { phone: branch.phone })}</span> : null}

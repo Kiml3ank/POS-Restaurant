@@ -20,6 +20,7 @@ import {
   ResetPinForm,
   RevokeSessionsForm,
 } from "../_components/staff-forms";
+import { formatDateTime as formatStaffDateTime } from "@/lib/date-format";
 
 /**
  * เพิ่ม/แก้พนักงานหนึ่งคน + เครื่องที่ล็อกอินอยู่ + ประวัติการเข้า (บทที่ 13b)
@@ -235,9 +236,5 @@ function Shell({
 }
 
 function formatDateTime(value: Date, timeZone: string) {
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone,
-    dateStyle: "short",
-    timeStyle: "short",
-  }).format(value);
+  return formatStaffDateTime(value, timeZone);
 }

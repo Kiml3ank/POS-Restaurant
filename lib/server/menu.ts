@@ -2,6 +2,7 @@ import "server-only";
 
 import type { Locale } from "@/lib/i18n/locales";
 import { dishTranslations, localizedMenuText } from "@/lib/menu-i18n";
+import { prisma } from "@/lib/server/db";
 import { resolveBranchMenu, resolveBranchMenuItem } from "@/lib/server/menu-resolve";
 import type { MenuBranch } from "@/lib/server/menu-scope";
 
@@ -33,6 +34,7 @@ export type CustomerMenuItem = Awaited<ReturnType<typeof getCustomerMenuItem>>;
  */
 export async function getCustomerMenu(branch: MenuBranch, locale?: Locale) {
   const categories = await resolveBranchMenu(branch);
+  const cutouts = await cutoutImageUrls(categories.flatMap((category) => category.items.map((item) => item.imageUrl)));
 
   // หมวดที่เมนูข้างในขายไม่ได้ทั้งหมวดไม่ต้องแสดงหัวข้อค้างไว้ให้ลูกค้างง
   return categories
@@ -46,6 +48,7 @@ export async function getCustomerMenu(branch: MenuBranch, locale?: Locale) {
           name: localizedMenuText(item.name, item.translations, locale),
           description: localizedMenuText(item.description, item.translations, locale, "description"),
           imageUrl: item.imageUrl,
+          imageCutout: item.imageUrl !== null && cutouts.has(item.imageUrl),
           // sellable ⇒ มีราคา (ไม่มีราคา = เหตุผล no_price) · ราคาที่คิดจริงหลังโปร — จอเดิมที่อ่าน basePrice ได้ราคาถูกเอง
           basePrice: item.promoPrice ?? item.price!,
           listPrice: item.promotion ? item.price! : null,
@@ -78,6 +81,7 @@ export async function getCustomerMenuItem(branch: MenuBranch, menuItemId: string
     /** ชื่อ/คำอธิบายในภาษาเฉพาะเมนู (ไทย/ลาว/จีน/เกาหลี) ที่มีอยู่จริง — ปุ่ม "แปลเมนู" ของหน้าจาน (2026-11-07) */
     dishTranslations: dishTranslations(item.translations),
     imageUrl: item.imageUrl,
+    imageCutout: item.imageUrl !== null && (await cutoutImageUrls([item.imageUrl])).has(item.imageUrl),
     basePrice: item.promoPrice ?? item.price!,
     listPrice: item.promotion ? item.price! : null,
     promotionName: item.promotion ? localizedMenuText(item.promotion.name, item.promotion.translations, locale) : null,
@@ -96,8 +100,27 @@ export async function getCustomerMenuItem(branch: MenuBranch, menuItemId: string
             id: modifier.id,
             name: localizedMenuText(modifier.name, modifier.translations, locale),
             priceDelta: modifier.price!,
+            imageUrl: modifier.imageUrl,
           })),
       },
     })),
   };
+}
+
+/**
+ * URL รูปเมนูชุดไหนเป็น "รูปตัดพื้นหลัง" (`MenuImage.isCutout`) — query เดียวทั้งหน้า ไม่ยิงทีละจาน
+ * · รับเฉพาะ URL รูปที่อัปขึ้นระบบ (`/api/menu-images/<id>`) · URL ภายนอกถือว่าเป็นรูปถ่ายธรรมดา
+ */
+async function cutoutImageUrls(urls: (string | null)[]): Promise<Set<string>> {
+  const byId = new Map<string, string>();
+  for (const url of urls) {
+    const id = url?.match(/^\/api\/menu-images\/([A-Za-z0-9_-]+)$/)?.[1];
+    if (url && id) byId.set(id, url);
+  }
+  if (byId.size === 0) return new Set();
+  const rows = await prisma.menuImage.findMany({
+    where: { id: { in: [...byId.keys()] }, isCutout: true },
+    select: { id: true },
+  });
+  return new Set(rows.map((row) => byId.get(row.id)!));
 }

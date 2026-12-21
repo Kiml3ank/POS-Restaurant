@@ -1,9 +1,13 @@
 import Link from "next/link";
+import { ViewTransition } from "react";
+
+import { TABLE_MORPH } from "@/lib/table-morph";
 import { redirect } from "next/navigation";
 
 import { Elapsed } from "@/components/elapsed";
 import { LiveRefresh } from "@/components/live-refresh";
 import type { Currency } from "@/lib/generated/prisma/enums";
+import { formatDateTime } from "@/lib/date-format";
 import { formatMoney } from "@/lib/money";
 import { canAccessScreen, canManageShift } from "@/lib/rbac";
 import { salePointKey } from "@/lib/sale-point";
@@ -14,7 +18,7 @@ import {
   getPosTables,
   type PosTableSummary,
 } from "@/lib/server/pos";
-import { getOpenShift } from "@/lib/server/shift";
+import { getOpenShift, getStaleOpenShift } from "@/lib/server/shift";
 import { getCurrentStaff } from "@/lib/server/staff-session";
 
 import { TableShape, type TableTone } from "./_components/table-shape";
@@ -48,10 +52,11 @@ export default async function PosTableMapPage({
   }
 
   const currency = staff.branch.currency;
-  const [tables, takeawayQueue, openShiftRow, query] = await Promise.all([
+  const [tables, takeawayQueue, openShiftRow, staleShift, query] = await Promise.all([
     getPosTables(staff.branchId),
     getOpenSalePointSessions(staff.branchId),
     getOpenShift(staff.branchId),
+    getStaleOpenShift(staff.branchId),
     searchParams,
   ]);
   const takeawayReady = takeawayQueue.filter((entry) => entry.readyItems > 0).length;
@@ -114,6 +119,20 @@ export default async function PosTableMapPage({
           <span>{t("pos.shift.bannerNoShift")}</span>
           <span className="kicker whitespace-nowrap">{t("pos.shift.bannerAction")} ›</span>
         </Link>
+      ) : null}
+
+      {/* กะเปิดค้างเกิน 16 ชม. (2026-12-21) — เตือนทุกตำแหน่ง แต่ลิงก์เฉพาะคนที่ปิดกะได้ · ไม่ขวางการขาย */}
+      {staleShift ? (
+        canManageShift(staff.role) ? (
+          <Link href="/pos/shift" className="alert flex flex-none flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <span>{t("pos.shift.staleBanner", { time: formatDateTime(staleShift.openedAt, staff.branch.timezone) })}</span>
+            <span className="kicker whitespace-nowrap">{t("pos.shift.staleAction")} ›</span>
+          </Link>
+        ) : (
+          <p className="alert flex-none">
+            {t("pos.shift.staleBanner", { time: formatDateTime(staleShift.openedAt, staff.branch.timezone) })}
+          </p>
+        )
       ) : null}
 
       {/* แถวชิปสถานะ — `.ink-row` ห้ามคู่กับ utility ซ่อน/แสดง (specificity) · เลื่อนแนวนอนได้บนจอแคบ
@@ -197,10 +216,21 @@ function TableCard({
     ? t("pos.card.billRequested")
     : table.readyItems > 0
       ? t("pos.card.ready", { count: table.readyItems })
-      : null;
+      : // เปิดค้างเกิน 3 ชม. (2026-12-21) — ลำดับสุดท้าย: ของพร้อม/เรียกเช็คบิลเร่งกว่า
+        table.openedLong
+        ? t("pos.card.openLong")
+        : null;
+  // เปิดโต๊ะแล้วแต่ยังไม่มีอะไรเลย ≠ "เสิร์ฟครบรอจ่าย" (เดิมโต๊ะ 0 đ ขึ้นว่ารอคิดเงิน)
+  const nothingOrdered = isOpen && table.sentOrderCount === 0 && table.draftCount === 0;
 
   return (
-    <Link href={`/pos/table/${table.id}`} className="flex h-full flex-col items-center gap-2 rounded-[var(--radius-lg)] py-1">
+    <Link
+      href={`/pos/table/${table.id}`}
+      transitionTypes={["table-open"]}
+      className="flex h-full flex-col items-center gap-2 rounded-[var(--radius-lg)] py-1"
+    >
+      {/* ชื่อร่วมกับการ์ด/พื้นที่ทำงานของจอโต๊ะ (`sale-point-screen.tsx`) → โต๊ะขยายเป็นจอโต๊ะ ไม่ใช่ตัดภาพ (2026-12-21) */}
+      <ViewTransition name={`table-${table.id}`} share={TABLE_MORPH} default="none">
       <TableShape
         seats={table.seats}
         tone={tone}
@@ -225,6 +255,7 @@ function TableCard({
           <span className="text-[13px] text-[var(--color-neutral-700)]">{t("pos.card.empty")}</span>
         )}
       </TableShape>
+      </ViewTransition>
 
       <span className="flex flex-col items-center gap-0.5 text-center text-[13px] leading-snug text-[var(--color-neutral-700)]">
         {/* จำนวนที่นั่งทุกโต๊ะ (2026-12-21 · เดิมเฉพาะโต๊ะว่าง) */}
@@ -234,7 +265,8 @@ function TableCard({
           <>
             {table.pendingItems > 0 ? <span>{tc("pos.card.preparing", table.pendingItems)}</span> : null}
             {table.draftCount > 0 ? <span>{t("pos.card.cartPending")}</span> : null}
-            {table.pendingItems === 0 && table.draftCount === 0 && !needsAttention ? (
+            {nothingOrdered ? <span>{t("pos.card.notOrdered")}</span> : null}
+            {!nothingOrdered && table.pendingItems === 0 && table.draftCount === 0 && !needsAttention ? (
               <span>{t("pos.card.allServed")}</span>
             ) : null}
           </>

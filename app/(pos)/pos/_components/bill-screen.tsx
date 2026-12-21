@@ -1,3 +1,4 @@
+import { BrandLogo } from "@/components/brand-logo";
 import Link from "next/link";
 
 import { LiveRefresh } from "@/components/live-refresh";
@@ -5,7 +6,6 @@ import { PreBillDocument } from "@/components/pre-bill-document";
 import { PromoLineNote } from "@/components/promo-line-note";
 import { displayBillNumber, displayOrderNumber } from "@/lib/order-number";
 import { formatBp } from "@/lib/bill";
-import { intlLocale, type Locale } from "@/lib/i18n/locales";
 import { formatMoney, formatMoneyDelta } from "@/lib/money";
 import { orderItemStatusKey } from "@/lib/order-status";
 import { paymentMethodKey } from "@/lib/payment-method";
@@ -24,6 +24,7 @@ import type { CurrentStaff } from "@/lib/server/staff-session";
 import { PaymentPanel } from "./payment-panel";
 import { PreBillPrintButton } from "./pre-bill-print-button";
 import { StaffMealPanel } from "./staff-meal-panel";
+import { formatDateTime as formatStaffDateTime } from "@/lib/date-format";
 
 /**
  * หน้าคิดเงินและรับเงินของโต๊ะ (บทที่ 10 คิด · บทที่ 11 รับ)
@@ -68,6 +69,9 @@ export async function BillScreen({
   const { t, tc, locale } = await getT();
   const { table, session, lines, bill, discountBp, unservedCount, isEmpty } = detail;
   const currency = detail.branch.currency;
+  const tenantName =
+    (await prisma.tenant.findUnique({ where: { id: detail.branch.tenantId }, select: { name: true } }))?.name ??
+    detail.branch.name;
   // ชื่อจาน/ตัวเลือกตามภาษาจอ (ทาง ก · 2026-11-25) — ใบที่พิมพ์ยังใช้ชื่อหลักจาก snapshot
   const names = await staffLineNames(
     detail.branch.tenantId,
@@ -133,9 +137,27 @@ export async function BillScreen({
         */
         <div data-print-hide className="flex min-h-0 flex-1 flex-col overflow-auto lg:flex-row lg:overflow-hidden">
           {/* ── ซ้าย: รายการทั้งหมดในรอบโต๊ะนี้ ───────────────────────── */}
-          <section className="flex min-w-0 flex-none flex-col lg:min-h-0 lg:flex-1">
-            <div className="p-4 lg:min-h-0 lg:flex-1 lg:overflow-auto lg:p-6">
-              <table className="table">
+          {/* "ใบบิลกระดาษ" บนเวทีเทา (ผู้ใช้ขอ 2026-12-21 · แบบ DuayChai/ChaiMueang): กดคิดเงินแล้วใบเลื่อนขึ้นมาวาง
+              CSS `.bill-paper` ใน globals.css · ปุ่ม/แผงของพนักงาน (มื้อพนักงาน) อยู่ **นอก** กระดาษ — ไม่ใช่ข้อมูลบนบิล */}
+          <section className="flex min-w-0 flex-none flex-col bg-[var(--color-neutral-100)] lg:min-h-0 lg:flex-1">
+            <div className="p-4 lg:min-h-0 lg:flex-1 lg:overflow-auto lg:p-8">
+              <article className="bill-paper mx-auto w-full max-w-[520px] bg-white px-5 pt-6 pb-9 sm:px-7">
+                <header className="flex flex-col items-center gap-0.5 text-center">
+                  <BrandLogo className="mb-1 w-[62%] max-w-[210px]" />
+                  <span className="text-[13px] font-semibold">{tenantName}</span>
+                  <span className="text-[13px] text-[var(--color-neutral-700)]">{detail.branch.name}</span>
+                </header>
+                <p className="display mt-4 border-y border-[var(--color-neutral-300)] py-2 text-center text-[14px] tracking-[0.08em] uppercase">
+                  {t("bill.preBillTitle")}
+                </p>
+                <dl className="flex flex-col gap-1 border-b border-dashed border-[var(--color-neutral-300)] py-3 text-[13px]">
+                  <PaperMeta label={t("receipt.billNumber")} value={displayBillNumber(detail.branch.code, [...new Set(lines.map((line) => line.orderNumber))])} />
+                  <PaperMeta label={t("receipt.date")} value={formatStaffDateTime(new Date(), detail.branch.timezone)} />
+                  <PaperMeta label={t("receipt.staff")} value={staff.name} />
+                </dl>
+              {/* รายละเอียดแบบตารางเดิม (เลขออร์เดอร์ · สถานะ · เวลาเลือก/ส่ง · ราคาต่อหน่วย) บนกระดาษใหม่
+                  — ผู้ใช้ชอบรายละเอียดเดิม แต่อยากได้ "การแสดงบิล" แบบใหม่ (2026-12-21) */}
+              <table className="table bill-paper-table mt-2">
                 <thead>
                   <tr>
                     <th>{t("bill.col.item")}</th>
@@ -219,7 +241,7 @@ export async function BillScreen({
                 จำกัดความกว้างไว้ เพราะแถว "ป้าย ... จำนวนเงิน" ที่กว้าง 900px
                 ทำให้สายตาลากจากป้ายไปหาตัวเลขไม่ถึง
               */}
-              <div className="mt-6 flex max-w-[520px] flex-col gap-3">
+              <div className="flex flex-col gap-3 border-t border-dashed border-[var(--color-neutral-300)] pt-4">
                 {/* ส่วนลดโปรถูกหักในราคาต่อบรรทัดแล้ว — แถวนี้บอกยอดเท่านั้น ไม่หักซ้ำ (subtotal ด้านล่างเป็นยอดหลังโปร) */}
                 {detail.promotionTotal > 0 ? (
                   <Row
@@ -280,8 +302,14 @@ export async function BillScreen({
                 แล้วถูกอ่านเป็น "แถวยอดเงินอีกแถว" (ผู้ใช้รายงานเข้ามาจริงว่า
                 เข้าใจว่าทุกบิลถูกลด 10% ไปแล้ว)
               */}
-                <div className="rule my-1" />
+                <div className="mt-1 flex items-baseline justify-between gap-3 border-y-[3px] border-double border-[var(--color-neutral-900)] py-2.5">
+                  <span className="display text-[15px]">{t("bill.grandTotal")}</span>
+                  <span className="display text-[26px] tabular-nums">{formatMoney(bill.grandTotal, currency)}</span>
+                </div>
+              </div>
+              </article>
 
+              <div className="mx-auto mt-6 flex w-full max-w-[520px] flex-col gap-3">
                 <StaffMealPanel
                   tableId={table.id}
                   sessionId={sessionId}
@@ -297,11 +325,14 @@ export async function BillScreen({
           {/* ── ขวา: ยอดที่ต้องจ่าย ───────────────────────────────────── */}
           {/* กว้างเท่าตะกร้าในหน้าโต๊ะเสมอ — สองแพเนลนี้อยู่ตำแหน่งเดียวกันบนจอ
               พนักงานสลับไปมาระหว่างสองหน้านี้ตลอดเวลา ความกว้างที่ขยับไปมาทำให้สายตาเสียจังหวะ */}
-          <aside className="flex flex-none flex-col border-t border-[var(--color-line)] bg-[var(--color-neutral-100)] lg:w-[340px] lg:border-t-0 lg:border-l xl:w-1/3 xl:max-w-[560px] xl:min-w-[412px]">
-            <div className="flex flex-none items-center justify-between gap-3 border-b border-[var(--color-line)] px-6 py-4">
-              <span className="display text-[20px]">{t("bill.amountDue")}</span>
-              {/* พิมพ์ใบก่อนจ่ายได้ทุกเมื่อ — QR บนใบชี้หน้าสถานะบิล (จ่ายแล้วหรือยัง · 2026-11-08) */}
-              {session && !isEmpty ? <PreBillPrintButton label={t("bill.printPreBill")} /> : null}
+          <aside
+            id="pay-panel"
+            className="flex flex-none scroll-mt-4 flex-col border-t border-[var(--color-line)] bg-[var(--color-neutral-100)] lg:w-[340px] lg:border-t-0 lg:border-l xl:w-1/3 xl:max-w-[560px] xl:min-w-[412px]"
+          >
+            {/* ยอดอยู่บรรทัดเดียวกับหัว "ต้องจ่าย" (2026-12-21 · เดิมหัวไม่มีตัวเลข ยอดอยู่อีกแถว) */}
+            <div className="flex flex-none items-baseline justify-between gap-3 border-b border-[var(--color-line)] px-6 py-4">
+              <span className="display text-[18px]">{t("bill.amountDue")}</span>
+              <span className="display text-[30px] whitespace-nowrap tabular-nums">{formatMoney(bill.grandTotal, currency)}</span>
             </div>
 
             {/*
@@ -324,12 +355,12 @@ export async function BillScreen({
                 </p>
               ) : null}
 
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="kicker">{t("bill.grandTotal")}</span>
-                <span className="display text-[34px]">
-                  {formatMoney(bill.grandTotal, currency)}
-                </span>
-              </div>
+              {/* พิมพ์ใบก่อนจ่ายได้ทุกเมื่อ — QR บนใบชี้หน้าสถานะบิล (จ่ายแล้วหรือยัง · 2026-11-08) · ย้ายจากหัวแพเนลลงมาให้ยอดอยู่บนหัว */}
+              {session && !isEmpty ? (
+                <div className="flex justify-end">
+                  <PreBillPrintButton label={t("bill.printPreBill")} />
+                </div>
+              ) : null}
 
               <PaymentPanel
                 tableId={table.id}
@@ -347,16 +378,30 @@ export async function BillScreen({
         </div>
       )}
 
+      {/*
+        แถบจ่ายติดล่างจอแคบ (2026-12-21 · รีวิว UI: ปุ่มจ่ายตกใต้ขอบจอ ต้องเลื่อนผ่านรายการทั้งบิล)
+        เป็น **ลิงก์ไปแผงรับเงิน ไม่ใช่ฟอร์มที่สอง** — ฟอร์มซ้ำสองใบ = useActionState เดินซ้อน (กฎใน app/CLAUDE.md)
+        · อยู่นอกโซน overflow-auto และเตี้ย (กฎ "ของใน flex-none กินพื้นที่โซนที่เลื่อนได้") · จอ lg ขึ้นไปแผงอยู่ขวาเห็นตลอด ไม่ต้องมี
+      */}
+      {session && !isEmpty && canTakePayment(staff.role) ? (
+        <div data-print-hide className="flex flex-none items-center justify-between gap-3 border-t border-[var(--color-line)] bg-[var(--color-bg)] px-4 py-2 lg:hidden">
+          <span className="flex flex-col">
+            <span className="kicker">{t("bill.amountDue")}</span>
+            <span className="display text-[20px] whitespace-nowrap tabular-nums">{formatMoney(bill.grandTotal, currency)}</span>
+          </span>
+          <a href="#pay-panel" className="btn btn-primary h-12 px-6 whitespace-nowrap">
+            {t("bill.goToPay")} ↓
+          </a>
+        </div>
+      ) : null}
+
       {/* ── ใบที่พิมพ์ให้ลูกค้า (2026-11-07) — หน้าตาเดียวกับใบเสร็จ · ขึ้นเฉพาะตอนพิมพ์ ───────────────────
           QR = หน้าสถานะบิล (2026-11-08 · `lib/server/bill-qr.ts`) ไม่ใช่คำขอ DemoPay — ใบที่พิมพ์ไว้นาน/สั่งเพิ่มหลังพิมพ์
           ยังสแกนได้ และสแกนหลังจ่ายแล้วขึ้น "Đã thanh toán" · มีทุกครั้งที่บิลมีของ (ไม่ต้องกดสร้าง QR ก่อน) */}
       {session && !isEmpty ? (
         <PreBillDocument
           detail={detail}
-          tenantName={
-            (await prisma.tenant.findUnique({ where: { id: detail.branch.tenantId }, select: { name: true } }))?.name ??
-            detail.branch.name
-          }
+          tenantName={tenantName}
           staffName={staff.name}
           qrSvg={await billQrSvg(await appOrigin(), {
             sessionId: session.id,
@@ -401,6 +446,9 @@ export async function PaidSummary({ receipt, base }: { receipt: PaymentReceipt; 
    * เลขทั้งหมดไว้ที่หัวแทน
    */
   const orderNumbers = [...new Set(lines.map((line) => line.orderNumber))];
+  const tenantName =
+    (await prisma.tenant.findUnique({ where: { id: payment.branch.tenantId }, select: { name: true } }))?.name ??
+    payment.branch.name;
 
   return (
     <main className="flex min-h-0 flex-1 flex-col">
@@ -423,35 +471,90 @@ export async function PaidSummary({ receipt, base }: { receipt: PaymentReceipt; 
         ไล่จากบนลงล่างทีเดียวจบ และยื่นจอให้ลูกค้าดูได้โดยไม่ต้องอธิบายว่า
         ตัวเลขฝั่งขวามาจากรายการฝั่งซ้ายยังไง
       */}
-      <div className="min-h-0 flex-1 overflow-auto bg-[var(--color-neutral-100)] p-4 lg:p-8">
-        <article className="panel mx-auto w-full max-w-[560px]">
-          <header className="flex flex-col gap-1 border-b border-[var(--color-line)] px-5 py-4 sm:px-6">
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="display text-[20px]">{t("bill.billHeading", { name: tableName })}</span>
+      {/*
+        จ่ายแล้ว = จอ "เสร็จ" แบบ DuayChai (ผู้ใช้ส่งภาพ 2026-12-21): ซ้าย ✓ + "Đã thanh toán ยอด" + เลขบิล · วิธีจ่าย + ปุ่ม
+        ขวา ใบเสร็จกระดาษแคบเลื่อนขึ้นมา · จอแคบ ซ้อนบนลงล่าง (✓ ก่อน ใบตามมา)
+        ทุกตัวเลขยังมาจาก snapshot ใน Payment เท่านั้น (ดูคอมเมนต์หัวฟังก์ชัน)
+      */}
+      <div className="min-h-0 flex-1 overflow-auto bg-[#e3e3de]">
+        <div className="mx-auto flex min-h-full w-full max-w-[1000px] flex-col items-center justify-center gap-8 px-4 py-8 lg:flex-row lg:gap-20">
+          <div className="flex w-full max-w-[380px] flex-col items-center gap-3 text-center lg:items-start lg:text-left">
+            <div className="paid-check flex size-16 items-center justify-center rounded-full bg-[var(--color-neutral-900)] text-white">
+              <svg viewBox="0 0 24 24" className="size-8" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M5 12.5l4.5 4.5L19 7.5" />
+              </svg>
             </div>
-            <span className="kicker tabular-nums">
-              {displayBillNumber(payment.branch.code, orderNumbers)}
-            </span>
-            <span className="kicker">
-              {formatPaidAt(payment.paidAt, payment.branch.timezone, locale)}
-              {payment.paidByStaff ? ` · ${payment.paidByStaff.name}` : ""}
-            </span>
-          </header>
+            <h1 className="display text-[28px] leading-tight">
+              {t("bill.paidAmount", { amount: formatMoney(payment.grandTotal, currency) })}
+            </h1>
+            <p className="text-[14px] text-[var(--color-neutral-700)] tabular-nums">
+              {displayBillNumber(payment.branch.code, orderNumbers)} · {t(paymentMethodKey(payment.method))}
+            </p>
 
-          {/* ── รายการ ─────────────────────────────────────────────────
-              วาง "จำนวน × ราคาต่อหน่วย" ไว้ใต้ชื่อ ไม่ใช่แยกเป็นคอลัมน์ของตัวเอง
-              เพราะที่ความกว้าง 390px สี่คอลัมน์ทำให้ชื่อเมนูไทยแตกเป็นสามบรรทัด
-              แบบนี้ได้ข้อมูลชุดเดียวกันแต่อ่านได้ทั้งบนมือถือและบนจอ 1440 */}
-          <ul className="flex flex-col">
-            {lines.map((line) => (
-              <li
-                key={line.id}
-                className="flex items-start justify-between gap-4 border-b border-[var(--color-divider)] px-5 py-3 sm:px-6"
-              >
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="display text-[15px]">{names.item(line.menuItemId, line.name)}</span>
+            {/* เงินทอน = ตัวเลขที่แคชเชียร์ต้องนับจริง จึงใหญ่บนจอ ไม่ใช่แค่บนใบ */}
+            {payment.receivedAmount !== null ? (
+              <div className="mt-1 flex w-full flex-col items-center rounded-[var(--radius-lg)] bg-white/70 px-5 py-3 lg:items-start">
+                <span className="kicker">{t("bill.change")}</span>
+                <span className="display text-[32px] tabular-nums">{formatMoney(payment.changeAmount ?? 0, currency)}</span>
+              </div>
+            ) : null}
+
+            {payment.method === "QR" ? (
+              <p role="status" className="alert w-full text-left">
+                {t(payment.demoPayRequest ? "bill.demoBankNotice" : "bill.qrDemoNotice")}
+              </p>
+            ) : null}
+
+            {/* ปุ่มใบเสร็จมาก่อน — ลำดับจริงหลังรับเงินคือ "ยื่นใบให้ลูกค้า" แล้วค่อยไปโต๊ะถัดไป */}
+            <div className="mt-2 flex w-full flex-wrap justify-center gap-2 lg:justify-start">
+              {receipt.payment.receipt ? (
+                <Link href={`/pos/receipt/${receipt.payment.receipt.id}`} className="btn btn-primary display h-12 px-6">
+                  {t("bill.receiptButton")}
+                </Link>
+              ) : null}
+              <Link href="/pos" className="btn btn-secondary h-12 px-5">
+                {t("bill.backToMap")}
+              </Link>
+              {/* ซื้อกลับกลับไปที่แถบคิว (base = /pos/counter) — ป้าย "เปิดโต๊ะนี้อีกครั้ง" ผิดช่องทาง */}
+              <Link href={base} className="btn btn-secondary h-12 px-5">
+                {showsInTableMap(payment.serviceSession.salePoint.kind)
+                  ? t("bill.reopenTable")
+                  : t("pos.receipt.takeawayQueue")}
+              </Link>
+            </div>
+          </div>
+
+          {/* ── ใบเสร็จกระดาษ (หน้าตาใบที่พิมพ์ ย่อให้อ่านบนจอ) ── */}
+          <article className="bill-paper bill-paper-late w-full max-w-[330px] flex-none bg-white px-5 pt-6 pb-8 text-[13px] leading-snug">
+            <header className="flex flex-col items-center gap-0.5 text-center">
+              <BrandLogo className="mb-1 w-[62%] max-w-[210px]" />
+                  <span className="text-[13px] font-semibold">{tenantName}</span>
+              <span className="text-[12px] text-[var(--color-neutral-600)]">{payment.branch.name}</span>
+            </header>
+            <p className="display mt-3 border-y border-[var(--color-neutral-300)] py-1.5 text-center text-[13px]">
+              {t("bill.billHeading", { name: tableName })}
+            </p>
+            <dl className="flex flex-col gap-0.5 border-b border-dashed border-[var(--color-neutral-300)] py-2.5 text-[12px]">
+              <PaperMeta label={t("receipt.billNumber")} value={displayBillNumber(payment.branch.code, orderNumbers)} />
+              {receipt.payment.receipt ? (
+                <PaperMeta label={t("receipt.receiptNumber")} value={receipt.payment.receipt.number} />
+              ) : null}
+              <PaperMeta label={t("receipt.date")} value={formatPaidAt(payment.paidAt, payment.branch.timezone)} />
+              {payment.paidByStaff ? <PaperMeta label={t("receipt.staff")} value={payment.paidByStaff.name} /> : null}
+            </dl>
+
+            <ul className="flex flex-col gap-2 py-3">
+              {lines.map((line) => (
+                <li key={line.id} className="flex flex-col">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span>
+                      <b className="mr-1 tabular-nums">{line.quantity}×</b>
+                      {names.item(line.menuItemId, line.name)}
+                    </span>
+                    <span className="whitespace-nowrap tabular-nums">{formatMoney(line.lineTotal, currency)}</span>
+                  </div>
                   {line.modifiers.length > 0 ? (
-                    <span className="text-xs text-[var(--color-neutral-700)]">
+                    <span className="pl-6 text-[11px] text-[var(--color-neutral-600)]">
                       {line.modifierRefs.map((modifier) => names.modifier(modifier.modifierId, modifier.name)).join(" · ")}
                     </span>
                   ) : null}
@@ -459,125 +562,54 @@ export async function PaidSummary({ receipt, base }: { receipt: PaymentReceipt; 
                     name={line.promotionName}
                     amount={line.promotionDiscount}
                     currency={currency}
-                    className="text-[var(--color-neutral-700)]"
+                    className="pl-6 text-[11px] text-[var(--color-neutral-600)]"
                   />
-                  <span className="kicker tabular-nums">
+                  <span className="pl-6 text-[11px] text-[var(--color-neutral-600)] tabular-nums">
                     {line.quantity} × {formatMoney(line.unitPrice, currency)}
                   </span>
-                </div>
-                <span className="display shrink-0 text-right text-[15px] tabular-nums">
-                  {formatMoney(line.lineTotal, currency)}
-                </span>
-              </li>
-            ))}
-          </ul>
+                </li>
+              ))}
+            </ul>
 
-          {/* ── ยอดเงิน ─────────────────────────────────────────────── */}
-          <div className="flex flex-col gap-3 px-5 py-4 sm:px-6">
-            {receipt.promotionTotal > 0 ? (
-              <Row
-                muted
-                label={t("bill.promotionTotal")}
-                value={formatMoneyDelta(-receipt.promotionTotal, currency)}
-              />
-            ) : null}
-            <Row label={t("bill.subtotal")} value={formatMoney(payment.subtotal, currency)} />
-
-            {payment.discountAmount > 0 ? (
-              <Row
-                label={t("bill.discount")}
-                value={`-${formatMoney(payment.discountAmount, currency)}`}
-                accent
-              />
-            ) : null}
-
-            {payment.serviceChargeBp > 0 ? (
-              <Row
-                label={t("bill.serviceCharge", { pct: formatBp(payment.serviceChargeBp) })}
-                value={formatMoney(payment.serviceChargeAmount, currency)}
-              />
-            ) : null}
-
-            {/* ราคารวม VAT แล้ว = ไม่แสดงบรรทัด VAT บนจอ (ใบกำกับภาษีไทยยังแสดงตามกฎหมายใน receipt-document) */}
-            {payment.pricesIncludeVat ? null : (
-              <>
-                <Row label={t("bill.netAmount")} value={formatMoney(payment.netAmount, currency)} muted />
-                <Row
+            <dl className="flex flex-col gap-0.5 border-t border-dashed border-[var(--color-neutral-300)] py-2.5 text-[12px]">
+              {receipt.promotionTotal > 0 ? (
+                <PaperMeta label={t("bill.promotionTotal")} value={formatMoneyDelta(-receipt.promotionTotal, currency)} />
+              ) : null}
+              <PaperMeta label={t("bill.subtotal")} value={formatMoney(payment.subtotal, currency)} />
+              {payment.discountAmount > 0 ? (
+                <PaperMeta label={t("bill.discount")} value={`-${formatMoney(payment.discountAmount, currency)}`} />
+              ) : null}
+              {payment.serviceChargeBp > 0 ? (
+                <PaperMeta
+                  label={t("bill.serviceCharge", { pct: formatBp(payment.serviceChargeBp) })}
+                  value={formatMoney(payment.serviceChargeAmount, currency)}
+                />
+              ) : null}
+              {/* ราคารวม VAT แล้ว = ไม่แสดงบรรทัด VAT บนจอ (ใบกำกับภาษีไทยยังแสดงตามกฎหมายใน receipt-document) */}
+              {payment.pricesIncludeVat ? null : (
+                <PaperMeta
                   label={t("bill.vat", { pct: formatBp(payment.vatRateBp) })}
                   value={formatMoney(payment.vatAmount, currency)}
-                  muted
                 />
-              </>
-            )}
-          </div>
+              )}
+            </dl>
 
-          <div className="flex flex-col gap-3 border-t border-[var(--color-line)] px-5 py-4 sm:px-6">
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="kicker">{t("bill.grandTotal")}</span>
-              <span className="display text-[30px] tabular-nums">
-                {formatMoney(payment.grandTotal, currency)}
-              </span>
+            <div className="flex items-baseline justify-between gap-3 border-y-[3px] border-double border-[var(--color-neutral-900)] py-2">
+              <span className="display text-[14px]">{t("bill.grandTotal")}</span>
+              <span className="display text-[18px] tabular-nums">{formatMoney(payment.grandTotal, currency)}</span>
             </div>
 
-            {/* เอกสารต้องบอกได้ด้วยตัวเองว่าจ่ายด้วยอะไร ไม่ใช่ต้องไปอ่านป้ายบนแถบหัวจอ
-                (แถบหัวจอเป็นของ "หน้าจอ" ไม่ใช่ของ "บิล") */}
-            <Row label={t("bill.paidBy")} value={t(paymentMethodKey(payment.method))} muted />
-
-            {payment.receivedAmount !== null ? (
-              <>
-                <Row label={t("bill.cashReceived")} value={formatMoney(payment.receivedAmount, currency)} />
-                {/* เงินทอนคือตัวเลขที่แคชเชียร์ต้องนับตามจริง จึงใหญ่รองจากยอดรวม */}
-                <div className="flex items-baseline justify-between gap-3 border-t border-[var(--color-line)] pt-3">
-                  <span className="kicker">{t("bill.change")}</span>
-                  <span className="display text-[26px] tabular-nums">
-                    {formatMoney(payment.changeAmount ?? 0, currency)}
-                  </span>
-                </div>
-              </>
-            ) : null}
-
-            {payment.method === "QR" ? (
-              <p role="status" className="alert">
-                {t(payment.demoPayRequest ? "bill.demoBankNotice" : "bill.qrDemoNotice")}
-              </p>
-            ) : null}
-          </div>
-
-          {/*
-            เลขที่เอกสารอยู่บนตัวบิล ไม่ใช่แค่บนปุ่ม — คนที่ยื่นจอให้ลูกค้าดูต้อง
-            อ่านเลขให้ฟังได้โดยไม่ต้องกดเข้าไปอีกหน้า (บทที่ 12)
-          */}
-          {receipt.payment.receipt ? (
-            <p className="kicker border-t border-[var(--color-line)] px-5 py-3 tabular-nums sm:px-6">
-              {t("bill.receiptNo", { number: receipt.payment.receipt.number })}
-            </p>
-          ) : null}
-        </article>
-
-        {/* ปุ่มอยู่นอกกระดาษบิล — มันคือการกระทำของพนักงาน ไม่ใช่ส่วนหนึ่งของเอกสาร */}
-        <div className="mx-auto mt-4 flex w-full max-w-[560px] flex-col gap-2 sm:flex-row">
-          {/*
-            ปุ่มใบเสร็จมาก่อนปุ่มกลับผังโต๊ะ เพราะลำดับที่เกิดจริงหลังกดรับเงินคือ
-            "ยื่นใบให้ลูกค้า" แล้วค่อยเดินไปโต๊ะถัดไป — ปุ่มแรกควรเป็นสิ่งที่จะกดต่อ
-            ไม่ใช่สิ่งที่จบงาน
-          */}
-          {receipt.payment.receipt ? (
-            <Link
-              href={`/pos/receipt/${receipt.payment.receipt.id}`}
-              className="btn btn-primary display h-12 flex-1"
-            >
-              {t("bill.receiptButton")}
-            </Link>
-          ) : null}
-          <Link href="/pos" className="btn btn-secondary h-12 flex-1">
-            {t("bill.backToMap")}
-          </Link>
-          {/* ซื้อกลับกลับไปที่แถบคิว (base = /pos/counter) — ป้าย "เปิดโต๊ะนี้อีกครั้ง" ผิดช่องทาง */}
-          <Link href={base} className="btn btn-secondary h-12 flex-1">
-            {showsInTableMap(payment.serviceSession.salePoint.kind)
-              ? t("bill.reopenTable")
-              : t("pos.receipt.takeawayQueue")}
-          </Link>
+            <dl className="flex flex-col gap-0.5 border-b border-dashed border-[var(--color-neutral-300)] py-2.5 text-[12px]">
+              <PaperMeta label={t("bill.paidBy")} value={t(paymentMethodKey(payment.method))} />
+              {payment.receivedAmount !== null ? (
+                <>
+                  <PaperMeta label={t("bill.cashReceived")} value={formatMoney(payment.receivedAmount, currency)} />
+                  <PaperMeta label={t("bill.change")} value={formatMoney(payment.changeAmount ?? 0, currency)} />
+                </>
+              ) : null}
+            </dl>
+            <p className="pt-3 text-center text-[12px]">{t("receipt.defaultFooter")}</p>
+          </article>
         </div>
       </div>
     </main>
@@ -597,12 +629,18 @@ function formatClock(at: Date, timezone: string): string {
   return new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit" }).format(at);
 }
 
-function formatPaidAt(paidAt: Date, timezone: string, locale: Locale): string {
-  return new Intl.DateTimeFormat(intlLocale(locale), {
-    timeZone: timezone,
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(paidAt);
+function formatPaidAt(paidAt: Date, timezone: string): string {
+  return formatStaffDateTime(paidAt, timezone);
+}
+
+/** แถว "ป้าย ... ค่า" บนหัวกระดาษบิล */
+function PaperMeta({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <dt className="text-[var(--color-neutral-600)]">{label}</dt>
+      <dd className="text-right tabular-nums">{value}</dd>
+    </div>
+  );
 }
 
 function Row({
