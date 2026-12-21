@@ -27,12 +27,24 @@ export const LATE_AFTER_MINUTES = 12;
 export function Elapsed({
   since,
   initialMinutes,
+  lateAfterMinutes = LATE_AFTER_MINUTES,
+  format = "minutes",
 }: {
   /** epoch milliseconds ตอนที่บิลเข้าคิวครัว */
   since: number;
   initialMinutes: number;
+  /**
+   * เกินกี่นาทีถึงเน้นสี · `null` = ไม่เน้นเลย (2026-12-21) — เวลานั่งบนผังโต๊ะยาวเป็นปกติ
+   * และหน้าโต๊ะ "alert" พื้นถ่าน: เน้นเป็นสีถ่านแล้วตัวเลขจมหาย
+   */
+  lateAfterMinutes?: number | null;
+  /**
+   * `long` = ยาวเกินชั่วโมงแสดงเป็นชั่วโมง/วัน (เวลานั่งบนผังโต๊ะ · 2026-12-21) — รอบที่เปิดค้างข้ามวัน
+   * เคยขึ้น "59038 phút" · ค่าตั้งต้นนับเป็นนาทีล้วนแบบเดิม (ใบสั่งครัวไม่ควรยาวเป็นชั่วโมง)
+   */
+  format?: "minutes" | "long";
 }) {
-  const { t } = useT();
+  const { t, tc } = useT();
   const [minutes, setMinutes] = useState(initialMinutes);
 
   useEffect(() => {
@@ -48,8 +60,14 @@ export function Elapsed({
   }, [since]);
 
   return (
-    <span className={minutes >= LATE_AFTER_MINUTES ? "text-[var(--color-accent)]" : undefined}>
-      {minutes < 1 ? t("kds.elapsed.justNow") : t("kds.elapsed.minutes", { count: minutes })}
+    <span className={lateAfterMinutes !== null && minutes >= lateAfterMinutes ? "text-[var(--color-accent)]" : undefined}>
+      {minutes < 1
+        ? t("kds.elapsed.justNow")
+        : format === "minutes" || minutes < 60
+          ? t("kds.elapsed.minutes", { count: minutes })
+          : minutes < 24 * 60
+            ? t("elapsed.hoursMinutes", { hours: Math.floor(minutes / 60), minutes: minutes % 60 })
+            : tc("elapsed.days", Math.floor(minutes / (24 * 60)))}
     </span>
   );
 }

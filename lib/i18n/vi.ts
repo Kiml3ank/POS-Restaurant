@@ -546,6 +546,9 @@ export const vi = {
   "kds.updating": "Đang cập nhật...",
   "kds.elapsed.justNow": "Vừa xong",
   "kds.elapsed.minutes": "{count} phút",
+  "elapsed.hoursMinutes": "{hours} giờ {minutes} phút",
+  "elapsed.days.one": "{count} ngày",
+  "elapsed.days.other": "{count} ngày",
   "kds.login.kicker": "Màn hình chế biến · tất cả khu chế biến",
   "kds.login.submit": "Mở màn hình chế biến",
 
@@ -572,6 +575,7 @@ export const vi = {
   "pos.module.reports": "Báo cáo / Đóng ca",
   "pos.module.tablesShort": "Bàn",
   "pos.module.serveShort": "Phục vụ",
+  "pos.module.readyCount": "{count} món sẵn sàng phục vụ",
   "pos.module.kdsShort": "Chế biến",
   "pos.module.menuShort": "Thực đơn",
   "pos.module.reportsShort": "Báo cáo",
@@ -685,6 +689,11 @@ export const vi = {
   "pos.map.waiting.one": "{count} bàn có món chờ phục vụ",
   "pos.map.waiting.other": "{count} bàn có món chờ phục vụ",
   "pos.map.nothingWaiting": "Không có món chờ phục vụ",
+  "pos.map.emptyTables.one": "{count} bàn trống",
+  "pos.map.emptyTables.other": "{count} bàn trống",
+  "pos.map.filterNone": "Không có bàn nào khớp bộ lọc này",
+  "pos.map.filterClear": "Xem tất cả bàn",
+  "pos.map.filterAria": "Lọc sơ đồ bàn",
   "pos.map.title": "Sơ đồ bàn",
   "pos.map.takeawayNew": "Mở hóa đơn mang đi mới",
   "pos.map.takeawayOpen.one": "{count} hóa đơn đang mở",
@@ -1243,22 +1252,6 @@ export const vi = {
   "admin.settings.rotateConfirm": "Cấp mã QR mới cho {name}?\n\nMã QR đã in trên bàn sẽ ngừng hoạt động ngay và phải in lại.",
   "admin.settings.issuing": "Đang cấp...",
   "admin.settings.newQr": "Mã QR mới",
-
-  // ── หน้า index สำหรับ dev (app/page.tsx) ──────────────────────────────
-  "dev.kicker": "trang dev",
-  "dev.dbOk": "Kết nối cơ sở dữ liệu thành công",
-  "dev.dbFail": "Không kết nối được cơ sở dữ liệu",
-  "dev.dbCounts": "Tenant: {tenants} · Branch: {branches}",
-  "dev.dbHint": "Chạy `npm run db:up` rồi `npm run db:migrate` trước",
-  "dev.screens": "4 màn hình của hệ thống",
-  "dev.screen.customer.title": "Điện thoại khách (QR)",
-  "dev.screen.customer.desc": "Quét QR của bàn, xem thực đơn, tự gọi món",
-  "dev.screen.pos.title": "Máy nhân viên (POS)",
-  "dev.screen.pos.desc": "Mở bàn, gọi món thay khách, chuyển/gộp bàn, tính tiền",
-  "dev.screen.kds.title": "Màn hình chế biến (KDS)",
-  "dev.screen.kds.desc": "Nhận món realtime qua SSE, chia theo khu chế biến",
-  "dev.screen.admin.title": "Quản trị (admin/báo cáo)",
-  "dev.screen.admin.desc": "Doanh thu, món bán chạy, đóng ca/ngày, quản lý thực đơn–quyền",
 } as const;
 
 export type MessageKey = keyof typeof vi;

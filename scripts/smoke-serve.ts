@@ -5,7 +5,7 @@ import { addToCart, placeOrder } from "@/lib/server/cart";
 import { prisma } from "@/lib/server/db";
 import { advanceKitchenItem, serveOrderReadyItems } from "@/lib/server/kds";
 import { stopRealtime } from "@/lib/server/realtime";
-import { getServeQueue } from "@/lib/server/serve-queue";
+import { countReadyItems, getServeQueue } from "@/lib/server/serve-queue";
 import { openOrJoinServiceSession } from "@/lib/server/service-session";
 import type { CurrentStaff } from "@/lib/server/staff-session";
 import { seedHqBranch } from "@/scripts/_shared/seed-branch";
@@ -66,6 +66,11 @@ async function main() {
 
   await resetTable();
 
+  // ตัวเลขบนแถบข้าง (2026-12-21) — ฐาน dev อาจมีของพร้อมค้างอยู่ จึงเทียบส่วนต่าง ไม่ใช่ค่าตายตัว
+  const otherBranch = await prisma.branch.findFirstOrThrow({ where: { tenantId: branch.tenantId, code: "Q7" } });
+  const readyBefore = await countReadyItems(branch.id);
+  const otherReadyBefore = await countReadyItems(otherBranch.id);
+
   try {
     const session = await openOrJoinServiceSession({ tableId: TABLE_ID, branchId: branch.id, pax: 2 });
     const base = { serviceSessionId: session.id, branchId: branch.id, tableId: TABLE_ID, timezone: branch.timezone };
@@ -79,6 +84,8 @@ async function main() {
       include: { items: true },
     });
     const pho = order.items.find((item) => item.menuItemId === PHO)!;
+    const readyAfterPlace = await countReadyItems(branch.id);
+    check("แถบข้าง: น้ำ 2 ขวด (ไม่ผ่านครัว) นับทันที", readyAfterPlace === readyBefore + 2, `${readyBefore} → ${readyAfterPlace}`);
 
     const first = await getServeQueue(branch.id);
     const card1 = first.cards.find((card) => card.orderId === order.id);
@@ -92,6 +99,8 @@ async function main() {
     await advanceKitchenItem(kitchen, pho.id);
     const phoAfter = await prisma.orderItem.findUniqueOrThrow({ where: { id: pho.id } });
     check("พิสูจน์ก่อน: ครัวกดจนเฟอพร้อมแล้วจริง", phoAfter.status === "READY", phoAfter.status);
+    const readyAfterKitchen = await countReadyItems(branch.id);
+    check("แถบข้าง: ครัวกดพร้อม → +1", readyAfterKitchen === readyBefore + 3, `${readyBefore} → ${readyAfterKitchen}`);
 
     const second = await getServeQueue(branch.id);
     const card2 = second.cards.find((card) => card.orderId === order.id);
@@ -121,6 +130,9 @@ async function main() {
 
     const third = await getServeQueue(branch.id);
     check("การ์ดหายจากคิว", third.cards.every((card) => card.orderId !== order.id));
+    const readyAfterServe = await countReadyItems(branch.id);
+    check("แถบข้าง: เสิร์ฟแล้ว → กลับเท่าเดิม", readyAfterServe === readyBefore, `${readyBefore} → ${readyAfterServe}`);
+    check("แถบข้างของสาขาอื่นไม่ขยับตลอดการทดสอบ", (await countReadyItems(otherBranch.id)) === otherReadyBefore);
 
     const again = await serveOrderReadyItems(waiter, order.id);
     check("กดซ้ำ = ไม่ error · changed 0", again.ok && again.changed === 0);

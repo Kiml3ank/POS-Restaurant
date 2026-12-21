@@ -56,10 +56,13 @@ function Chairs({ count, side = false }: { count: number; side?: boolean }) {
 export function TableShape({
   seats,
   tone,
+  corners,
   children,
 }: {
   seats: number;
   tone: TableTone;
+  /** ของที่ปักบนหน้าโต๊ะ (2026-12-21) — start = เวลานั่ง (ชิดล่างกลาง) · end = ป้ายเร่งมุมบนขวา (พร้อมเสิร์ฟ/เรียกเช็คบิล) */
+  corners?: { start?: ReactNode; end?: ReactNode };
   children: ReactNode;
 }) {
   const layout = tableLayout(seats);
@@ -70,7 +73,11 @@ export function TableShape({
       <Chairs count={layout.top} />
       <span className="table-body">
         {layout.form === "square" ? <Chairs count={layout.left} side /> : null}
-        <span className="table-top">{children}</span>
+        <span className="table-top">
+          {corners?.start ? <span className="table-corner-start">{corners.start}</span> : null}
+          {children}
+          {corners?.end ? <span className="table-corner-end">{corners.end}</span> : null}
+        </span>
         {layout.form === "square" ? <Chairs count={layout.right} side /> : null}
       </span>
       <Chairs count={layout.bottom} />

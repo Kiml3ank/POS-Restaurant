@@ -92,6 +92,8 @@ export async function getPosTables(branchId: string) {
     },
   });
 
+  const now = Date.now();
+
   return tables.map((table) => {
     const session = table.serviceSessions[0] ?? null;
     const orders = session?.orders ?? [];
@@ -107,6 +109,8 @@ export async function getPosTables(branchId: string) {
         id: session.id,
         pax: session.pax,
         openedAt: session.openedAt,
+        /** นาทีที่นั่งมาแล้ว ณ ตอน render — ค่าแรกของ `<Elapsed>` บนผังโต๊ะ (2026-12-21 · ต่อจากนี้เดินเองฝั่ง client) */
+        seatedMinutes: Math.max(0, Math.floor((now - session.openedAt.getTime()) / 60_000)),
       },
       /** ลูกค้ากด "Gọi thanh toán" จากมือถือเมื่อไร — null = ยังไม่เรียก (ดู bill-request.ts) */
       billRequestedAt: session?.billRequestedAt ?? null,

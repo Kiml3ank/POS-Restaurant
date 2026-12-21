@@ -1,6 +1,7 @@
 import "dotenv/config";
 
 import { canEditSettings } from "@/lib/rbac";
+import { matchesTableMapFilter, parseTableMapFilter } from "@/lib/table-map-filter";
 import { customerTableUrl } from "@/lib/table-qr";
 import { addToCart, placeOrder } from "@/lib/server/cart";
 import { prisma } from "@/lib/server/db";
@@ -412,6 +413,23 @@ async function main() {
     await cleanup(branchId);
     console.log("\ncleanup done");
   }
+
+  // ── ตัวกรองผังโต๊ะ `?filter=` (2026-12-21) — ฟังก์ชันล้วน ไม่แตะฐาน ──────
+  check("filter: known values", parseTableMapFilter("ready") === "ready" && parseTableMapFilter("bill") === "bill" && parseTableMapFilter("empty") === "empty");
+  check(
+    "filter: unknown / repeated / missing = no filter",
+    parseTableMapFilter("xyz") === null && parseTableMapFilter(["ready", "bill"]) === null && parseTableMapFilter(undefined) === null,
+  );
+  const mapTable = (over: Partial<{ session: unknown; readyItems: number; billRequestedAt: Date | null }>) => ({
+    session: null,
+    readyItems: 0,
+    billRequestedAt: null,
+    ...over,
+  });
+  check("filter ready", matchesTableMapFilter(mapTable({ session: {}, readyItems: 2 }), "ready") && !matchesTableMapFilter(mapTable({ session: {} }), "ready"));
+  check("filter bill", matchesTableMapFilter(mapTable({ session: {}, billRequestedAt: new Date() }), "bill") && !matchesTableMapFilter(mapTable({ session: {} }), "bill"));
+  check("filter empty", matchesTableMapFilter(mapTable({}), "empty") && !matchesTableMapFilter(mapTable({ session: {} }), "empty"));
+  check("no filter = every table", matchesTableMapFilter(mapTable({ session: {} }), null) && matchesTableMapFilter(mapTable({}), null));
 
   console.log(`\n${passed} passed · ${failed} failed`);
 }

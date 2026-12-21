@@ -7,6 +7,7 @@ import { salePointBasePath, salePointDisplayName } from "@/lib/sale-point";
 import { getBillRequests } from "@/lib/server/bill-request";
 import { getT } from "@/lib/server/locale";
 import { latestCustomerOrderAt } from "@/lib/server/order-alerts";
+import { countReadyItems } from "@/lib/server/serve-queue";
 import { getCurrentStaff } from "@/lib/server/staff-session";
 
 import { logoutAction } from "./pos/actions";
@@ -58,7 +59,11 @@ export default async function PosLayout({
   });
 
   // เสียงเมื่อลูกค้าส่งออร์เดอร์จาก QR — อยู่ที่ layout เหตุผลเดียวกับลูกลอยเช็คบิล (ทุกหน้า POS ได้ยิน)
-  const customerOrderAt = await latestCustomerOrderAt(staff.branchId);
+  // ตัวเลขบนโมดูล "พร้อมเสิร์ฟ" ของแถบข้าง — layout วาดใหม่ทุก refresh จึงสดเท่าลูกลอยเช็คบิล
+  const [customerOrderAt, readyCount] = await Promise.all([
+    latestCustomerOrderAt(staff.branchId),
+    countReadyItems(staff.branchId),
+  ]);
 
   return (
     <div className="pos-skin flex h-dvh flex-col overflow-hidden">
@@ -107,7 +112,7 @@ export default async function PosLayout({
         — ถ้าสลับใน DOM จอกว้างจะกลายเป็น tab เจอเนื้อหาก่อนเมนู ซึ่งกลับด้านกัน
       */}
       <div className="flex min-h-0 flex-1 flex-col-reverse lg:flex-row">
-        <PosSidebar role={staff.role} />
+        <PosSidebar role={staff.role} readyCount={readyCount} />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
       </div>
 

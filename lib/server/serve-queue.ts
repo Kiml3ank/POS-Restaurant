@@ -77,4 +77,22 @@ export async function getServeQueue(branchId: string) {
   };
 }
 
-export type ServeCard = Awaited<ReturnType<typeof getServeQueue>>["cards"][number];
+/**
+ * จำนวนชิ้นที่พร้อมเสิร์ฟทั้งร้าน — ตัวเลขบนโมดูล "พร้อมเสิร์ฟ" ของแถบข้าง POS (2026-12-21)
+ *
+ * กติกาเดียวกับ getServeQueue: นับรายการ `READY` ของออร์เดอร์ที่ส่งแล้ว ไม่สนว่าบิลจ่ายแล้วหรือยัง
+ * (จ่ายแล้วแต่ยังไม่ได้ยก ก็ยังต้องยก) · ไม่ตัด 60 ใบแบบคิว — นับด้วย aggregate ตัวเดียว
+ */
+export async function countReadyItems(branchId: string): Promise<number> {
+  const result = await prisma.orderItem.aggregate({
+    where: {
+      status: "READY",
+      order: { branchId, status: { notIn: ["DRAFT", "CANCELLED"] } },
+    },
+    _sum: { quantity: true },
+  });
+
+  return result._sum.quantity ?? 0;
+}
+
+export type ServeCard =Awaited<ReturnType<typeof getServeQueue>>["cards"][number];

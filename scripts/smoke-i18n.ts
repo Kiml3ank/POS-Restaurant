@@ -160,8 +160,7 @@ async function main() {
   const isLegalBranchWording = (key: string) =>
     key === "error.business_names_required" ||
     key === "admin.settings.branchName" ||
-    key.startsWith("error.tax_id_invalid.") ||
-    key.startsWith("dev.");
+    key.startsWith("error.tax_id_invalid.");
 
   const viBranchWord = viKeys.filter(
     (key) => /chi nhánh/i.test(viRecord[key]) && !isLegalBranchWording(key),

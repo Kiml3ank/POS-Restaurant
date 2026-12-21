@@ -122,7 +122,8 @@
 **จอ POS บนแท็บเล็ต + ติดตั้งเป็นแอป (PWA) + ฟอนต์ Noto Sans Lao + เลขบิลเดียวบนใบเสร็จ + ชื่อสาขาสองภาษา** (`Branch.translations` · 2026-11-10 · ยังไม่มีรายงานใน `archive/report/`) ·
 **ตรวจ/รีวิว/ทำความสะอาด + ชื่อจานบนจอพนักงานตามภาษา (ทาง ก)** (2026-11-25 · `archive/report/2026-11-25-review-cleanup-staff-names.md` · ยังไม่ commit) ·
 **โลโก้ + ชื่อ "LAORUM POS"** (2026-12-09 · `archive/report/2026-12-09-laorum-brand.md` · `components/brand-logo.tsx`) ·
-smoke 29 ชุด **ผ่านทั้งหมด ณ 2026-11-25** (กับอัตราของ seed) (`npm run smoke:all` · ตรวจโปรเจกต์ + จัดโฟลเดอร์ `archive/report/2026-10-21-project-checkup.md`)
+**หน้าแรก `/` → `/pos` + ขัดเกลาผังโต๊ะ** (ชิปกรอง `?filter=` · ป้ายมุม · เวลานั่ง · ตัวเลขบนแถบข้าง · 2026-12-21 · `archive/report/2026-12-21-plan-table-map-polish.md` · ยังไม่ commit) ·
+smoke 29 ชุด **ผ่านทั้งหมด ณ 2026-12-21** (กับอัตราของ seed) (`npm run smoke:all` · ตรวจโปรเจกต์ + จัดโฟลเดอร์ `archive/report/2026-10-21-project-checkup.md`)
 
 **ตั้งใจเป็นโหมดสาธิต/ยังไม่ทำ:** รับเงินเป็นโหมดสาธิต (ไม่ต่อ gateway — ต่อจริงต้องแตก `takePayment()` เป็นสองขั้น) ·
 e-Tax ตัดออก · แยกบิล · บทที่ 14 สต็อก · Refund · `costPrice`/กำไรขั้นต้น · ปุ่มส่วนลดแบบกรอกเอง

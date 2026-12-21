@@ -397,8 +397,60 @@
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
   transition: background-color 120ms ease, box-shadow 120ms ease;
+  position: relative;
 }
 .pos-skin .table-shape[data-form="round"] .table-top { border-radius: 50%; }
+/* โต๊ะว่าง = เส้นประเข้มขึ้น (2026-12-21) — เส้น --color-line บนพื้นจอ #F1F0EE แทบมองไม่เห็น โต๊ะว่างเลยจมหาย */
+.pos-skin .table-shape[data-tone="free"] .table-top { border: 1.5px dashed var(--color-neutral-400); }
+
+/* ของปักหน้าโต๊ะ (2026-12-21) — start = เวลานั่ง ชิดล่างกลาง (ตัวเล็ก สีตามหน้าโต๊ะ) · end = ป้ายเร่ง มุมบนขวา ล้นขอบออกไปนิดให้เด่น
+   (เวลาเคยอยู่มุมบนซ้าย แล้วป้ายเร่งกว้าง ~140px ทับบนโต๊ะสี่เหลี่ยม 116px — วัดจากภาพแล้ว) */
+.pos-skin .table-corner-start {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  opacity: 0.8;
+  white-space: nowrap;
+}
+.pos-skin .table-shape[data-form="round"] .table-corner-start { bottom: 16px; }
+.pos-skin .table-corner-end {
+  position: absolute;
+  top: -12px;
+  right: -12px;
+  z-index: 1;
+}
+/* ป้ายเร่งพื้นขาว ตัว/เส้นถ่าน — อ่านออกทั้งบนโต๊ะพื้นถ่าน (alert) และพื้นจอ */
+.pos-skin .table-badge {
+  display: inline-flex;
+  align-items: center;
+  max-width: 132px;
+  padding: 4px 10px;
+  border: 1.5px solid var(--color-accent);
+  border-radius: var(--radius-pill);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: var(--shadow-md);
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* กะพริบครั้งเดียวตอนโผล่ — React คง element เดิมไว้ข้าม refresh จึงไม่เล่นซ้ำทุก 10 วินาที */
+  .pos-skin .table-badge { animation: table-badge-pop 600ms ease-out 1; }
+}
+@keyframes table-badge-pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
 /* โต๊ะยาวกว้างตามช่องกริด (มีเพดาน) · เก้าอี้กระจายตามความยาวโต๊ะ */
 .pos-skin .table-shape[data-form="long"] .table-top { flex: 0 1 188px; width: auto; min-width: 0; }
 .pos-skin .table-shape[data-form="long"] .table-chairs {
@@ -430,6 +482,35 @@
 .pos-skin a:hover .table-shape[data-tone="free"] .table-top { background: var(--color-neutral-200); }
 .pos-skin a:hover .table-shape[data-tone="busy"] .table-top { background: var(--color-neutral-400); }
 .pos-skin a:hover .table-shape[data-tone="alert"] .table-top { background: var(--color-accent-600); }
+
+/* — ตัวเลขบนโมดูลของแถบข้าง POS (`pos-sidebar.tsx` · 2026-12-21) — ถ่านทึบตัวขาว ·
+   แถวที่เลือกอยู่ (พื้นถ่าน) กลับเป็นพื้นขาว ไม่งั้นจมหาย · `-corner` = มุมบนขวาของไอคอน (แถบแคบ/แถบล่าง) */
+.pos-skin .nav-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.pos-skin [aria-current="page"] .nav-count,
+.pos-skin .is-active .nav-count {
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+.pos-skin .nav-count-corner {
+  position: absolute;
+  top: -8px;
+  right: -14px;
+  box-shadow: 0 0 0 2px var(--color-bg);
+}
 
 /* — ตัวเพิ่ม/ลดจำนวน — pill เดียว แบ่งในด้วยเส้นอ่อน */
 .pos-skin .stepper {

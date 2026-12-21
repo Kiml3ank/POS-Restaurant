@@ -132,8 +132,24 @@ const MODULES: Module[] = [
   },
 ];
 
-export function PosSidebar({ role }: { role: StaffRole }) {
+/**
+ * ตัวเลขบนโมดูล (2026-12-21) — ตอนนี้มีตัวเดียว: จำนวนชิ้นพร้อมเสิร์ฟทั้งร้านบน "พร้อมเสิร์ฟ"
+ * ตัวเลขมาจาก layout (`countReadyItems`) ซึ่งวาดใหม่ทุก refresh ของ `<LiveRefresh>` อยู่แล้ว · 0 = ไม่แสดง
+ * `tone="inverse"` = แถวที่เลือกอยู่ (พื้นถ่าน) → ป้ายพื้นขาว ไม่งั้นป้ายถ่านจมหายในพื้นถ่าน
+ */
+function ModuleCount({ count, label, className = "" }: { count: number; label: string; className?: string }) {
+  if (count <= 0) return null;
+
+  return (
+    <span className={`nav-count ${className}`} aria-label={label}>
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
+
+export function PosSidebar({ role, readyCount }: { role: StaffRole; readyCount: number }) {
   const { t } = useT();
+  const countFor = (module: Module) => (module.icon === "serve" ? readyCount : 0);
   const pathname = usePathname();
 
   const isAllowed = (module: Module) =>
@@ -182,11 +198,19 @@ export function PosSidebar({ role }: { role: StaffRole }) {
                       : "hover:bg-[var(--color-accent-100)]"
                   }`}
                 >
-                  <span className="xl:hidden">
+                  <span className="relative xl:hidden">
                     <ModuleIcon name={module.icon} />
+                    <ModuleCount
+                      count={countFor(module)}
+                      label={t("pos.module.readyCount", { count: countFor(module) })}
+                      className="nav-count-corner"
+                    />
                   </span>
                   <span className="display text-center text-[12px] leading-tight xl:hidden">{t(module.short)}</span>
                   <span className="display hidden text-[15px] xl:inline">{t(module.label)}</span>
+                  <span className="ml-auto hidden xl:inline-flex">
+                    <ModuleCount count={countFor(module)} label={t("pos.module.readyCount", { count: countFor(module) })} />
+                  </span>
                 </Link>
               ) : (
                 <div
@@ -247,7 +271,14 @@ export function PosSidebar({ role }: { role: StaffRole }) {
                 current ? "is-active" : "hover:bg-[var(--color-neutral-200)]"
               }`}
             >
-              <ModuleIcon name={module.icon} />
+              <span className="relative">
+                <ModuleIcon name={module.icon} />
+                <ModuleCount
+                  count={countFor(module)}
+                  label={t("pos.module.readyCount", { count: countFor(module) })}
+                  className="nav-count-corner"
+                />
+              </span>
               <span className="display text-center text-[12px] leading-tight">{t(module.short)}</span>
             </Link>
           );
