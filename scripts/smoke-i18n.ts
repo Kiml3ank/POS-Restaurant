@@ -8,6 +8,7 @@
  */
 import { DICTIONARIES } from "@/lib/i18n/dictionaries";
 import { en } from "@/lib/i18n/en";
+import { lo } from "@/lib/i18n/lo";
 import { DEFAULT_LOCALE, isLocale, LOCALES } from "@/lib/i18n/locales";
 import { tCount, translate } from "@/lib/i18n/translate";
 import { vi } from "@/lib/i18n/vi";
@@ -60,6 +61,15 @@ async function main() {
   });
 
   check("ทุกคีย์ .one มี .other คู่กันเสมอ", lonelyPlurals.length === 0, lonelyPlurals.join(", "));
+
+  // lo.ts ยังแปลไม่ครบ (Partial) — ตรวจเท่าที่มี: คีย์มีจริง · {token} ตรงกับต้นฉบับ · ไม่มีอักษรไทยหลุดมา
+  const loRecord = lo as Record<string, string>;
+  const tokensOf = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
+  const badLao = Object.entries(loRecord).filter(
+    ([key, text]) =>
+      viRecord[key] === undefined || text.trim() === "" || /[\u0E00-\u0E7F]/.test(text) || tokensOf(text) !== tokensOf(viRecord[key]),
+  );
+  check("ลาว: ทุกข้อความที่แปลแล้วใช้ได้ (คีย์ · token · ไม่ว่าง · ไม่มีอักษรไทย)", badLao.length === 0, badLao.length > 0 ? badLao.map(([key]) => key).join(", ") : `${Object.keys(loRecord).length}/${viKeys.length} คีย์`);
 
   console.log("\n── 2. isLocale / ค่าตั้งต้น ──────────────────────────────────\n");
 

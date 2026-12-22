@@ -22,7 +22,7 @@ Spec: `2026-12-22-plan-lao-ui-design.md` (อนุมัติแล้ว) · 
 - [x] **1. ชื่อลาวไม่หาย + ค่าตั้งต้นอังกฤษ** — `lib/menu-i18n.ts` (`MENU_BASE_LOCALE` · `TranslationPatch` ·
   `applyTranslationPatch(current: unknown, patch: TranslationPatch): MenuTranslations | null`) · `menu-admin.ts` · `promotion-admin.ts` (`nameLo`) ·
   `settings.ts` (`branchNameLo`) · ฟอร์มหมวด/กลุ่ม/ตัวเลือก/โปร/สาขามีช่องลาว · เทสต์: `smoke:menu-i18n` · `smoke:promotions` · `smoke:settings` · `smoke:i18n`
-- [ ] **2. ศัพท์กลาง + ลูกค้า/ส่วนกลาง/บิล** — `docs/i18n/lao-glossary.md` · `lib/i18n/lo.ts` (`Partial` ระหว่างทาง) ·
+- [x] **2. ศัพท์กลาง + ลูกค้า/ส่วนกลาง/บิล** — `docs/i18n/lao-glossary.md` · `lib/i18n/lo.ts` (`Partial` ระหว่างทาง) ·
   ชื่อลาวของหมวด/กลุ่ม/ตัวเลือกเวียดนามและสองสาขาใน seed + ฐาน dev · เทสต์ token ตรงกับ `vi.ts`
 - [ ] **3. POS · ครัว · กะ · `error.*` · `msg.*`**
 - [ ] **4. หลังร้าน · audit** → `lo.ts` เป็น `Record<MessageKey, string>` · `LOCALES` เพิ่ม `lo` · ปุ่ม ລາວ · `intlLocale` · `/pay` ใช้ `intlLocale`
