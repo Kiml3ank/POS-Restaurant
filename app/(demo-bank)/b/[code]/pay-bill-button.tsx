@@ -18,7 +18,7 @@ export function PayBillButton({ code, label }: { code: string; label: string }) 
   return (
     <form action={formAction} className="flex flex-col gap-3">
       {state.errorKey ? (
-        <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+        <p role="alert" className="alert">
           <span className="block font-semibold">{t("demobank.cantPay")}</span>
           {t(state.errorKey)}
         </p>
@@ -26,7 +26,7 @@ export function PayBillButton({ code, label }: { code: string; label: string }) 
       <button
         type="submit"
         disabled={pending}
-        className="h-14 rounded-2xl bg-indigo-600 text-lg font-semibold text-white shadow-sm active:bg-indigo-700 disabled:opacity-60"
+        className="btn btn-primary btn-block"
       >
         {pending ? t("demobank.paying") : label}
       </button>

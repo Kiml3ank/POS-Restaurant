@@ -49,7 +49,7 @@
 - เชน `sen-vang` · สาขา `HQ` + `Q7` · แถว `DocumentCounter` ทุกชุดใน `DOCUMENT_SERIES` (ขาดแล้วรับเงินครั้งแรกล้ม)
 - `sortOrder` ของตัวเลือกมาจากลำดับในอาร์เรย์ — **ตัวเลือกใหม่ต่อท้ายเสมอ** · "ไม่มีสถานีครัว" = `stationCode = null` ไม่ใช่แถว
 - **เมนูใน seed เป็นของเชน** (`branchId: null` · `tenantId`) · `Tenant.menuCurrency = VND` · Q7 ไม่มีสถานี DESSERT โดยตั้งใจ (ของหวานขายไม่ได้ที่ Q7)
-- ข้อมูลเมนูเป็นภาษาเวียดนาม · บิลเก่าไม่กระทบเพราะเก็บ `nameSnapshot`
+- ชื่อหลักของข้อมูลเมนูเป็นภาษาอังกฤษ (เวียดนาม/ลาวอยู่ใน `translations`) · บิลเก่าไม่กระทบเพราะเก็บ `nameSnapshot`
 - คำแปลจาน: อังกฤษใน `MENU_EN` (seed.ts) + ไทย/ลาว/จีน/เกาหลีใน `seed-dish-translations.ts` (ครบ 31 จาน · 2026-11-07) ·
   **seed เขียนทับ `translations` ทุกครั้ง** — คำที่แก้ในหลังร้านหายเมื่อสั่ง `db:seed` ซ้ำ · จานใหม่ใน seed ต้องเพิ่มคำแปลทั้งสองไฟล์
 - `Modifier.imageUrl` (2026-12-21) = URL `/api/menu-images/<id>` แบบเดียวกับ `MenuItem.imageUrl` · ไอคอนระดับเผ็ด/หวานก็เก็บเป็นรูป (ไม่มีคอลัมน์ไอคอน) · seed ไม่เติมรูป — ใช้ `scripts/import-modifier-images.ts`

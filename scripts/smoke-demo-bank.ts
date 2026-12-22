@@ -7,6 +7,7 @@ import { prisma } from "@/lib/server/db";
 import {
   createDemoPayRequest,
   demoPayPanel,
+  getDemoPayReceipt,
   getDemoPayView,
   paidPaymentIdForQr,
   payDemoRequest,
@@ -133,6 +134,8 @@ async function main() {
     );
     check("หน้าจ่าย: token ไม่มีจริง = null", (await getDemoPayView("nope")) === null);
 
+    check("ยังไม่จ่าย = ไม่มีใบเสร็จให้ดู", (await getDemoPayReceipt(first.token)) === null);
+
     // ── บิลเปลี่ยนหลังสร้าง QR ──────────────────────────────────────────
     await openWithWater(branch.id, branch.timezone, 1);
     const changed = await payDemoRequest(first.token);
@@ -160,6 +163,16 @@ async function main() {
     check("รอบขายปิดแล้ว", closed.status !== "OPEN", closed.status);
     check("จอ POS หา paymentId จาก ?qr= ได้", (await paidPaymentIdForQr(branch.id, fresh.token)) === payment.id);
     check("สาขาอื่นหาไม่เจอ", (await paidPaymentIdForQr("other-branch", fresh.token)) === null);
+
+    const bankReceipt = await getDemoPayReceipt(fresh.token);
+    check(
+      "จ่ายแล้ว = เห็นใบเสร็จของบิลนี้ ยอดและรายการตรง",
+      bankReceipt?.receipt.number === payment.receipt?.number &&
+        bankReceipt?.payment.grandTotal === payment.grandTotal &&
+        bankReceipt?.lines.reduce((sum, line) => sum + line.quantity, 0) === 3,
+      bankReceipt?.receipt.number,
+    );
+    check("ใบเสร็จของ token ปลอม/QR เก่า = null", (await getDemoPayReceipt("nope")) === null && (await getDemoPayReceipt(first.token)) === null);
 
     const twice = await payDemoRequest(fresh.token);
     const paymentCount = await prisma.payment.count({ where: { serviceSessionId: session.id } });
@@ -211,7 +224,7 @@ async function main() {
       before.state === "unpaid" && before.amount === billBefore?.bill.grandTotal,
       before.state === "unpaid" ? String(before.amount) : before.state,
     );
-    check("หน้าสถานะไม่มีรายการอาหาร/ชื่อพนักงาน", !/Nước suối|Lê|Trần|Nguyễn/.test(JSON.stringify(before)));
+    check("หน้าสถานะไม่มีรายการอาหาร/ชื่อพนักงาน", !/water|Nước suối|Lê|Trần|Nguyễn/i.test(JSON.stringify(before)));
     check("code ถูกแก้ = ไม่ถูกต้อง", (await getBillStatusView(`${code}x`)).state === "invalid");
     check("code ที่ไม่ใช่ของบิล = ไม่ถูกต้อง", (await getBillStatusView("abc~def")).state === "invalid");
 

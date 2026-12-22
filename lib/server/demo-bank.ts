@@ -9,6 +9,7 @@ import { canActInBranch, canTakePayment } from "@/lib/rbac";
 import { getSessionBill, getTableBill } from "@/lib/server/billing";
 import { prisma } from "@/lib/server/db";
 import { takePayment } from "@/lib/server/payment";
+import { getReceipt, type ReceiptDetail } from "@/lib/server/receipt";
 import type { CurrentStaff } from "@/lib/server/staff-session";
 
 /**
@@ -121,9 +122,6 @@ export async function getDemoPayView(token: string) {
       status: true,
       expiresAt: true,
       paidAt: true,
-      branchId: true,
-      serviceSessionId: true,
-      requestedByStaffId: true,
       branch: { select: { name: true, timezone: true, tenant: { select: { name: true } } } },
       serviceSession: { select: { status: true } },
     },
@@ -144,15 +142,22 @@ export async function getDemoPayView(token: string) {
     paidAt: request.paidAt,
     expired: request.status === "PENDING" && request.expiresAt.getTime() <= Date.now(),
     billClosed: request.status === "PENDING" && request.serviceSession.status !== "OPEN",
-    /**
-     * จ่ายแล้ว → หน้าใช้สร้างลิงก์ "Xem hóa đơn" ไปหน้าสถานะบิล `/b/<code>` (2026-12-21 · เดิมจบที่ "ปิดหน้านี้ได้")
-     * เป็น id ภายในสำหรับ server เท่านั้น — หน้า **ห้าม render ค่าเหล่านี้** (code ที่เซ็นแล้วเท่านั้นที่ขึ้นจอ)
-     */
-    billRef:
-      request.status === "PAID" && request.requestedByStaffId
-        ? { sessionId: request.serviceSessionId, branchId: request.branchId, staffId: request.requestedByStaffId }
-        : null,
   };
+}
+
+/** ใบเสร็จของคำขอที่จ่ายแล้ว (หน้าจ่ายสำเร็จ) — ยังไม่จ่าย/ไม่พบ = null จึงไม่มีทางเห็นรายการก่อนจ่าย */
+export async function getDemoPayReceipt(token: string): Promise<ReceiptDetail | null> {
+  const request = await prisma.demoPayRequest.findUnique({
+    where: { token },
+    select: { status: true, branchId: true, paymentId: true },
+  });
+
+  if (request?.status !== "PAID" || !request.paymentId) {
+    return null;
+  }
+
+  const receipt = await prisma.receipt.findUnique({ where: { paymentId: request.paymentId }, select: { id: true } });
+  return receipt ? getReceipt(request.branchId, receipt.id) : null;
 }
 
 /**
