@@ -88,7 +88,7 @@ export async function translateDish(
       messages: [
         {
           role: "user",
-          content: JSON.stringify({ language: "Vietnamese", name, description }),
+          content: JSON.stringify({ language: "English", name, description }),
         },
       ],
     });

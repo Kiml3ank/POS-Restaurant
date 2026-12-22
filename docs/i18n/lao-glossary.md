@@ -26,6 +26,13 @@
 | Total | ລວມ | ยอดสุดท้าย = ລວມທັງໝົດ |
 | Note | ໝາຍເຫດ | |
 | Sold out | ໝົດແລ້ວ | |
+| Restaurant (ในเชน) | ຮ້ານ | |
+| Option group | ກຸ່ມຕົວເລືອກ | |
+| Table map | ຜັງໂຕະ | |
+| Staff meal | ອາຫານພະນັກງານ | |
+| Audit log | ປະຫວັດການໃຊ້ງານ | |
+| Back office | ຫຼັງຮ້ານ | |
+| Sign out / Lock screen | ອອກຈາກລະບົບ / ລັອກໜ້າຈໍ | |
 | Cancel / Delete | ຍົກເລີກ / ລຶບ | |
 
-ชื่อเฉพาะคงเดิม: LAORUM · POS · QR · PIN · DemoPay
+ชื่อเฉพาะคงเดิม: LAORUM · POS · KDS · QR · PIN · DemoPay

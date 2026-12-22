@@ -351,12 +351,12 @@ async function sectionB(fx: Fixture) {
 
   // menu.ts: basePrice = ราคาที่คิดจริง · listPrice = ราคาก่อนลด · ชื่อโปรตามภาษา
   const shown = await promo(fx, { name: "Giờ vàng", startMinute: null, endMinute: null });
-  await prisma.promotion.update({ where: { id: shown.id }, data: { translations: { en: { name: "Happy hour" } } } });
-  const teaVi = await getCustomerMenuItem(fx.vn, fx.tea.id, "vi");
-  check("เมนูลูกค้า: basePrice = ราคาหลังโปร", teaVi?.basePrice === 23_200);
-  check("เมนูลูกค้า: listPrice = ราคาก่อนลด", teaVi?.listPrice === 29_000);
-  check("เมนูลูกค้า: ชื่อโปร vi", teaVi?.promotionName === "Giờ vàng");
-  check("เมนูลูกค้า: ชื่อโปร en", (await getCustomerMenuItem(fx.vn, fx.tea.id, "en"))?.promotionName === "Happy hour");
+  await prisma.promotion.update({ where: { id: shown.id }, data: { translations: { vi: { name: "Happy hour" } } } });
+  const teaMain = await getCustomerMenuItem(fx.vn, fx.tea.id, "en");
+  check("เมนูลูกค้า: basePrice = ราคาหลังโปร", teaMain?.basePrice === 23_200);
+  check("เมนูลูกค้า: listPrice = ราคาก่อนลด", teaMain?.listPrice === 29_000);
+  check("เมนูลูกค้า: ชื่อโปร en = ชื่อหลัก", teaMain?.promotionName === "Giờ vàng");
+  check("เมนูลูกค้า: ชื่อโปร vi", (await getCustomerMenuItem(fx.vn, fx.tea.id, "vi"))?.promotionName === "Happy hour");
   const riceRow = (await getCustomerMenu(fx.vn, "vi")).flatMap((c) => c.items).find((i) => i.id === fx.rice.id);
   check("เมนูลูกค้า: ไม่มีโปร = listPrice null", riceRow?.listPrice === null && riceRow.basePrice === 65_000);
   await offAll(fx);
@@ -446,7 +446,7 @@ async function sectionD(fx: Fixture, usedPromotionId: string) {
   console.log("\n── D. หลังร้าน ───────────────────────────────────────────────────\n");
   const input = (over: Partial<PromotionInput> = {}): PromotionInput => ({
     name: "Giờ vàng",
-    nameEn: "Happy hour",
+    nameVi: "Happy hour",
     nameLo: "ຊົ່ວໂມງທອງ",
     kind: "PERCENT",
     value: 2_000,
@@ -469,7 +469,7 @@ async function sectionD(fx: Fixture, usedPromotionId: string) {
   const id = created.ok ? created.id : "";
   const row = await prisma.promotion.findUnique({ where: { id }, include: { categories: true } });
   check("บันทึกค่าครบ + tenantId จาก staff", row?.tenantId === fx.tenant.id && row.value === 2_000 && row.categories.length === 1);
-  check("บันทึกชื่ออังกฤษ + ลาวใน translations", JSON.stringify(row?.translations) === JSON.stringify({ en: { name: "Happy hour" }, lo: { name: "ຊົ່ວໂມງທອງ" } }));
+  check("บันทึกชื่อเวียดนาม + ลาวใน translations", JSON.stringify(row?.translations) === JSON.stringify({ lo: { name: "ຊົ່ວໂມງທອງ" }, vi: { name: "Happy hour" } }));
   check("AuditLog promotion.create", (await prisma.auditLog.count({ where: { action: "promotion.create", entityId: id } })) === 1);
 
   const bad = async (over: Partial<PromotionInput>, key: string, label: string) => {
@@ -536,7 +536,7 @@ async function sectionD(fx: Fixture, usedPromotionId: string) {
   check("ผู้จัดการอ่านรายการได้ · สถานะ off", list.find((r) => r.id === id)?.status === "off");
   check("รายการไม่ปนโปรของเชนอื่น", !list.some((r) => r.id === otherTenantPromo.id));
   const edit = await getPromotionForEdit(fx.owner, id);
-  check("อ่านเพื่อแก้: nameEn + nameLo + branchIds", edit?.nameEn === "Happy hour" && edit.nameLo === "ຊົ່ວໂມງທອງ" && edit.branchIds.join() === fx.vn.id);
+  check("อ่านเพื่อแก้: nameVi + nameLo + branchIds", edit?.nameVi === "Happy hour" && edit.nameLo === "ຊົ່ວໂມງທອງ" && edit.branchIds.join() === fx.vn.id);
 
   const unused = await deletePromotion(fx.owner, id);
   check(

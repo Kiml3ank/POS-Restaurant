@@ -29,7 +29,7 @@ type Options = {
 type Promotion = {
   id: string;
   name: string;
-  nameEn: string;
+  nameVi: string;
   nameLo: string;
   kind: "PERCENT" | "AMOUNT";
   value: number;
@@ -101,8 +101,8 @@ export function PromotionForm({
             <input name="name" required maxLength={80} defaultValue={promotion?.name ?? ""} className="input h-12" />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="kicker">{t("admin.promo.nameEn")}</span>
-            <input name="nameEn" maxLength={80} defaultValue={promotion?.nameEn ?? ""} className="input h-12" />
+            <span className="kicker">{t("admin.promo.nameVi")}</span>
+            <input name="nameVi" maxLength={80} defaultValue={promotion?.nameVi ?? ""} className="input h-12" />
           </label>
           <label className="flex flex-col gap-1">
             <span className="kicker">{t("admin.i18n.nameLo")}</span>

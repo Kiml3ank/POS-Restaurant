@@ -1286,7 +1286,7 @@ model Promotion {
   id           String        @id @default(cuid())
   tenantId     String
   name         String
-  /// { en: { name } } — รูปแบบเดียวกับเมนู (lib/menu-i18n.ts)
+  /// { vi: { name } } — รูปแบบเดียวกับเมนู (lib/menu-i18n.ts)
   translations Json?
   kind         PromotionKind
   /// PERCENT = basis point (100..10000) · AMOUNT = หน่วยย่อยของ Tenant.menuCurrency

@@ -24,7 +24,7 @@ Spec: `2026-12-22-plan-lao-ui-design.md` (อนุมัติแล้ว) · 
   `settings.ts` (`branchNameLo`) · ฟอร์มหมวด/กลุ่ม/ตัวเลือก/โปร/สาขามีช่องลาว · เทสต์: `smoke:menu-i18n` · `smoke:promotions` · `smoke:settings` · `smoke:i18n`
 - [x] **2. ศัพท์กลาง + ลูกค้า/ส่วนกลาง/บิล** — `docs/i18n/lao-glossary.md` · `lib/i18n/lo.ts` (`Partial` ระหว่างทาง) ·
   ชื่อลาวของหมวด/กลุ่ม/ตัวเลือกเวียดนามและสองสาขาใน seed + ฐาน dev · เทสต์ token ตรงกับ `vi.ts`
-- [ ] **3. POS · ครัว · กะ · `error.*` · `msg.*`**
+- [x] **3. POS · ครัว · กะ · `error.*` · `msg.*`**
 - [ ] **4. หลังร้าน · audit** → `lo.ts` เป็น `Record<MessageKey, string>` · `LOCALES` เพิ่ม `lo` · ปุ่ม ລາວ · `intlLocale` · `/pay` ใช้ `intlLocale`
   · ซ่อนปุ่มแปลลาวเมื่อจอเป็นลาว
 - [ ] **5. หน้าตา + ตรวจ** — ความสูงบรรทัด `:lang(lo)` · วัดจอ vi/en/lo · ไฟล์ตรวจคำ `docs/i18n/lao-review.csv` · รายงาน + CLAUDE.md

@@ -284,8 +284,8 @@ export async function updateBusinessInfo(
     taxId: string;
     branchName: string;
     /** ชื่อร้านภาษาอังกฤษ (ขึ้นจอเมื่อเลือก EN) · ว่าง = ลบ (ใช้ชื่อหลัก) · ไม่ส่ง = คงค่าเดิม */
-    branchNameEn?: string;
-    /** ชื่อร้านภาษาลาว — กติกาเดียวกับ `branchNameEn` */
+    branchNameVi?: string;
+    /** ชื่อร้านภาษาลาว — กติกาเดียวกับ `branchNameVi` */
     branchNameLo?: string;
     addressLine: string;
     phone: string;
@@ -336,7 +336,7 @@ export async function updateBusinessInfo(
     tenantName: branch.tenant.name,
     taxId: branch.tenant.taxId,
     branchName: branch.name,
-    branchNameEn: branchTranslatedName(branch.translations, "en"),
+    branchNameVi: branchTranslatedName(branch.translations, "vi"),
     branchNameLo: branchTranslatedName(branch.translations, "lo"),
     addressLine: branch.addressLine,
     phone: branch.phone,
@@ -347,7 +347,7 @@ export async function updateBusinessInfo(
     tenantName,
     taxId: taxId || null,
     branchName,
-    branchNameEn: input.branchNameEn?.trim().slice(0, 120) ?? before.branchNameEn,
+    branchNameVi: input.branchNameVi?.trim().slice(0, 120) ?? before.branchNameVi,
     branchNameLo: input.branchNameLo?.trim().slice(0, 120) ?? before.branchNameLo,
     addressLine: input.addressLine.trim() || null,
     phone: input.phone.trim() || null,
@@ -373,7 +373,7 @@ export async function updateBusinessInfo(
         name: after.branchName,
         translations:
           applyTranslationPatch(branch.translations, {
-            en: { name: after.branchNameEn },
+            vi: { name: after.branchNameVi },
             lo: { name: after.branchNameLo },
           }) ?? Prisma.DbNull,
         addressLine: after.addressLine,

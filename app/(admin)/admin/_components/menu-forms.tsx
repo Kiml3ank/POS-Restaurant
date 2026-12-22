@@ -244,7 +244,7 @@ export function CategoryForm({
         />
       </div>
 
-      <TranslatedTextField name="nameEn" label={t("admin.i18n.nameEn")} defaultValue={readMenuTranslation(category?.translations, "en", "name")} />
+      <TranslatedTextField name="nameVi" label={t("admin.i18n.nameVi")} defaultValue={readMenuTranslation(category?.translations, "vi", "name")} />
       <TranslatedTextField lang="lo" name="nameLo" label={t("admin.i18n.nameLo")} defaultValue={readMenuTranslation(category?.translations, "lo", "name")} />
 
       <FormError state={state} />
@@ -311,7 +311,7 @@ export function MenuItemForm({
         />
       </div>
 
-      <TranslatedTextField name="nameEn" label={t("admin.i18n.nameEn")} defaultValue={readMenuTranslation(item?.translations, "en", "name")} />
+      <TranslatedTextField name="nameVi" label={t("admin.i18n.nameVi")} defaultValue={readMenuTranslation(item?.translations, "vi", "name")} />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
@@ -400,9 +400,9 @@ export function MenuItemForm({
       </div>
 
       <TranslatedTextField
-        name="descriptionEn"
-        label={t("admin.i18n.descriptionEn")}
-        defaultValue={readMenuTranslation(item?.translations, "en", "description")}
+        name="descriptionVi"
+        label={t("admin.i18n.descriptionVi")}
+        defaultValue={readMenuTranslation(item?.translations, "vi", "description")}
         multiline
       />
 
@@ -513,7 +513,7 @@ export function MenuItemGroupsForm({
   );
 }
 
-type ModifierRow = { key: string; id: string | null; name: string; nameEn: string; nameLo: string; priceText: string };
+type ModifierRow = { key: string; id: string | null; name: string; nameVi: string; nameLo: string; priceText: string };
 
 /**
  * ฟอร์มกลุ่มตัวเลือก + ตัวเลือกย่อยในฟอร์มเดียว
@@ -556,11 +556,11 @@ export function ModifierGroupForm({
           key: modifier.id,
           id: modifier.id,
           name: modifier.name,
-          nameEn: readMenuTranslation(modifier.translations, "en", "name") ?? "",
+          nameVi: readMenuTranslation(modifier.translations, "vi", "name") ?? "",
           nameLo: readMenuTranslation(modifier.translations, "lo", "name") ?? "",
           priceText: formatAmount(modifier.priceDelta, currency),
         }))
-      : [{ key: "new-0", id: null, name: "", nameEn: "", nameLo: "", priceText: formatAmount(0, currency) }],
+      : [{ key: "new-0", id: null, name: "", nameVi: "", nameLo: "", priceText: formatAmount(0, currency) }],
   );
 
   const updateRow = (key: string, patch: Partial<ModifierRow>) =>
@@ -589,7 +589,7 @@ export function ModifierGroupForm({
         />
       </div>
 
-      <TranslatedTextField name="nameEn" label={t("admin.i18n.nameEn")} defaultValue={readMenuTranslation(group?.translations, "en", "name")} />
+      <TranslatedTextField name="nameVi" label={t("admin.i18n.nameVi")} defaultValue={readMenuTranslation(group?.translations, "vi", "name")} />
       <TranslatedTextField lang="lo" name="nameLo" label={t("admin.i18n.nameLo")} defaultValue={readMenuTranslation(group?.translations, "lo", "name")} />
 
       <div className="flex flex-col gap-3 border border-[var(--color-divider)] p-3">
@@ -663,15 +663,15 @@ export function ModifierGroupForm({
               />
               {/* ช่องละหนึ่งแถวเสมอ (แม้ว่าง) — ส่งเป็นอาเรย์ขนานกับ modifierName ต้องยาวเท่ากัน */}
               <label htmlFor={`${fieldId}-mod-en-${index}`} className="sr-only">
-                {t("admin.i18n.optionEn", { n: index + 1 })}
+                {t("admin.i18n.optionVi", { n: index + 1 })}
               </label>
               <input
                 id={`${fieldId}-mod-en-${index}`}
-                name="modifierNameEn"
-                value={row.nameEn}
-                onChange={(event) => updateRow(row.key, { nameEn: event.target.value })}
+                name="modifierNameVi"
+                value={row.nameVi}
+                onChange={(event) => updateRow(row.key, { nameVi: event.target.value })}
                 autoComplete="off"
-                placeholder={t("admin.i18n.optionEnPlaceholder")}
+                placeholder={t("admin.i18n.optionViPlaceholder")}
                 className="input h-10 text-[14px]"
               />
               <label htmlFor={`${fieldId}-mod-lo-${index}`} className="sr-only">
@@ -725,7 +725,7 @@ export function ModifierGroupForm({
                 key: `new-${Date.now()}`,
                 id: null,
                 name: "",
-                nameEn: "",
+                nameVi: "",
                 nameLo: "",
                 priceText: formatAmount(0, currency),
               },
@@ -987,17 +987,17 @@ function MenuImageUpload({ onUploaded }: { onUploaded: (url: string) => void }) 
 }
 
 /**
- * ช่องชื่อภาษาอังกฤษ/ลาวของเมนู (2026-09-26 · ลาว 2026-12-22) — คนที่เลือกภาษานั้นเห็นชื่อนี้ · ว่าง = ใช้ชื่อหลัก (`lib/menu-i18n.ts`)
+ * ช่องชื่อภาษาเวียดนาม/ลาวของเมนู (2026-09-26 · ลาว 2026-12-22) — คนที่เลือกภาษานั้นเห็นชื่อนี้ · ว่าง = ใช้ชื่อหลัก (`lib/menu-i18n.ts`)
  * ไม่บังคับกรอก · จอครัว/ใบเสร็จยังใช้ชื่อหลักเสมอ
  */
 function TranslatedTextField({
-  lang = "en",
+  lang = "vi",
   name,
   label,
   defaultValue,
   multiline = false,
 }: {
-  lang?: "en" | "lo";
+  lang?: "vi" | "lo";
   name: string;
   label: string;
   defaultValue: string | null;

@@ -172,7 +172,7 @@ export async function saveCategoryAction(
     name: String(formData.get("name") ?? ""),
     owner: ownerFromForm(formData),
     translations: {
-      en: { name: String(formData.get("nameEn") ?? "") },
+      vi: { name: String(formData.get("nameVi") ?? "") },
       lo: { name: String(formData.get("nameLo") ?? "") },
     },
   });
@@ -209,7 +209,7 @@ export async function saveMenuItemAction(
      */
     basePriceText: String(formData.get("basePrice") ?? ""),
     translations: {
-      en: { name: String(formData.get("nameEn") ?? ""), description: String(formData.get("descriptionEn") ?? "") },
+      vi: { name: String(formData.get("nameVi") ?? ""), description: String(formData.get("descriptionVi") ?? "") },
       // ภาษาเฉพาะชื่อเมนู (ไทย/ลาว/จีน/เกาหลี · 2026-11-07) — ช่องว่าง = ลบคำแปลภาษานั้น
       ...Object.fromEntries(
         DISH_LANGUAGES.map((lang) => [
@@ -304,13 +304,13 @@ export async function saveModifierGroupAction(
       name: String(name),
       priceDeltaText: String(formData.getAll("modifierPrice")[index] ?? "0"),
       translations: {
-        en: { name: String(formData.getAll("modifierNameEn")[index] ?? "") },
+        vi: { name: String(formData.getAll("modifierNameVi")[index] ?? "") },
         lo: { name: String(formData.getAll("modifierNameLo")[index] ?? "") },
       },
     })),
     owner: ownerFromForm(formData),
     translations: {
-      en: { name: String(formData.get("nameEn") ?? "") },
+      vi: { name: String(formData.get("nameVi") ?? "") },
       lo: { name: String(formData.get("nameLo") ?? "") },
     },
   });
@@ -642,7 +642,7 @@ export async function updateBusinessInfoAction(
     tenantName: String(formData.get("tenantName") ?? ""),
     taxId: String(formData.get("taxId") ?? ""),
     branchName: String(formData.get("branchName") ?? ""),
-    branchNameEn: String(formData.get("branchNameEn") ?? ""),
+    branchNameVi: String(formData.get("branchNameVi") ?? ""),
     branchNameLo: String(formData.get("branchNameLo") ?? ""),
     addressLine: String(formData.get("addressLine") ?? ""),
     phone: String(formData.get("phone") ?? ""),

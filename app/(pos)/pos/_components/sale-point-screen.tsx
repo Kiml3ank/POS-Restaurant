@@ -212,6 +212,20 @@ export async function SalePointScreen({
                   เดิมอยู่แถวเดียวกับหมวดเมนูและหน้าตาเหมือนหมวดที่ถูกเลือก ทั้งที่เป็น "การกระทำ"
                   · โผล่เฉพาะตอนมีของส่งครัวแล้ว (ไม่ใช่ปุ่มที่กดไปเจอหน้าเปล่า)
                 */}
+                {/*
+                  ย้าย/รวมโต๊ะ — เฉพาะโต๊ะนั่ง เพราะบิลซื้อกลับไม่คิดเซอร์วิสชาร์จ
+                  การขยับข้ามช่องทางจะเปลี่ยนยอดที่ลูกค้าต้องจ่ายโดยไม่มีใครกด
+                  อะไรที่เกี่ยวกับเงินเลย (`lib/server/table-move.ts` ปฏิเสธไว้อีกชั้น)
+                */}
+                {moveTargets ? (
+                  <MoveTableForm
+                    sessionId={session.id}
+                    currentTotal={runningTotal}
+                    currency={currency}
+                    free={moveTargets.free}
+                    occupied={moveTargets.occupied}
+                  />
+                ) : null}
                 {canCloseWithoutPayment ? (
                   <CloseTableForm
                     sessionId={session.id}
@@ -322,23 +336,6 @@ export async function SalePointScreen({
                       />
                     ))
                   )}
-
-                  {/*
-                    ย้าย/รวมโต๊ะ — เฉพาะโต๊ะนั่ง เพราะบิลซื้อกลับไม่คิดเซอร์วิสชาร์จ
-                    การขยับข้ามช่องทางจะเปลี่ยนยอดที่ลูกค้าต้องจ่ายโดยไม่มีใครกด
-                    อะไรที่เกี่ยวกับเงินเลย (`lib/server/table-move.ts` ปฏิเสธไว้อีกชั้น)
-                  */}
-                  {moveTargets ? (
-                    <div className="max-w-md">
-                      <MoveTableForm
-                        sessionId={session.id}
-                        currentTotal={runningTotal}
-                        currency={currency}
-                        free={moveTargets.free}
-                        occupied={moveTargets.occupied}
-                      />
-                    </div>
-                  ) : null}
 
                 </div>
               ) : !activeCategory ? (

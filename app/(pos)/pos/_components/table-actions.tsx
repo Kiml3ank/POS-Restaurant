@@ -248,8 +248,8 @@ export function CustomerNameForm({
  * ปุ่มรวมจึงมีขั้นยืนยันที่ **บอกยอดของทั้งสองบิล** ก่อนเสมอ — คนกดต้องเห็นว่า
  * กำลังจะรวมเงินก้อนไหนเข้ากับก้อนไหน ไม่ใช่เห็นแค่ชื่อโต๊ะ
  *
- * อยู่ในแท็บ "บิลที่ส่งแล้ว" ซึ่งเป็นโซนที่เลื่อนได้ ไม่ใช่โซน `flex-none`
- * (กฎเดียวกับ `CustomerNameForm`)
+ * ปุ่มบนหัวจอ (2026-12-22 · เดิมพับอยู่ท้ายแท็บ "ออร์เดอร์ที่ส่งแล้ว" ผู้ใช้หาไม่เจอจนนึกว่าไม่มีฟังก์ชันนี้)
+ * แผงลอยใต้ปุ่มแบบเดียวกับ `CloseTableForm` · มือถือเหลือไอคอน และแผงกว้างเต็มจอ · รวมบิลอยู่บน ย้ายอยู่ล่าง
  */
 export function MoveTableForm({
   sessionId,
@@ -276,10 +276,16 @@ export function MoveTableForm({
   );
 
   return (
-    <details className="panel p-4">
-      <summary className="kicker cursor-pointer">{t("pos.move.summary")}</summary>
+    <details className="relative">
+      <summary
+        aria-label={t("pos.move.summary")}
+        className="btn btn-secondary h-10 cursor-pointer list-none px-3 text-[15px] whitespace-nowrap sm:px-4 [&::-webkit-details-marker]:hidden"
+      >
+        <span aria-hidden>⇄</span>
+        <span className="hidden sm:inline">{t("pos.move.button")}</span>
+      </summary>
 
-      <div className="flex flex-col gap-4 pt-4">
+      <div className="panel z-30 flex max-h-[70dvh] flex-col gap-4 overflow-y-auto p-4 whitespace-normal shadow-[var(--shadow-lg)] max-sm:fixed max-sm:inset-x-4 max-sm:top-32 sm:absolute sm:top-full sm:right-0 sm:mt-2 sm:w-[24rem]">
         {moveState.status === "error" ? (
           <p role="alert" className="alert">
             {t(moveState.messageKey, moveState.params)}
@@ -290,29 +296,6 @@ export function MoveTableForm({
             {t(mergeState.messageKey, mergeState.params)}
           </p>
         ) : null}
-
-        <div className="flex flex-col gap-2">
-          <p className="kicker">{t("pos.move.freeTitle")}</p>
-
-          {free.length === 0 ? (
-            <p className="text-[14px] text-[var(--color-neutral-700)]">{t("pos.move.noFree")}</p>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              {free.map((target) => (
-                <form key={target.id} action={moveAction}>
-                  <input type="hidden" name="sessionId" value={sessionId} />
-                  <input type="hidden" name="targetTableId" value={target.id} />
-
-                  <SubmitButton pendingLabel={t("pos.move.pending")} className="btn btn-secondary h-11 px-4">
-                    {t("pos.move.to", { name: target.name })}
-                  </SubmitButton>
-                </form>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="rule" />
 
         <div className="flex flex-col gap-2">
           <p className="kicker">{t("pos.merge.title")}</p>
@@ -356,6 +339,29 @@ export function MoveTableForm({
                 </form>
               </details>
             ))
+          )}
+        </div>
+
+        <div className="rule" />
+
+        <div className="flex flex-col gap-2">
+          <p className="kicker">{t("pos.move.freeTitle")}</p>
+
+          {free.length === 0 ? (
+            <p className="text-[14px] text-[var(--color-neutral-700)]">{t("pos.move.noFree")}</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {free.map((target) => (
+                <form key={target.id} action={moveAction}>
+                  <input type="hidden" name="sessionId" value={sessionId} />
+                  <input type="hidden" name="targetTableId" value={target.id} />
+
+                  <SubmitButton pendingLabel={t("pos.move.pending")} className="btn btn-secondary h-11 px-4">
+                    {t("pos.move.to", { name: target.name })}
+                  </SubmitButton>
+                </form>
+              ))}
+            </div>
           )}
         </div>
       </div>

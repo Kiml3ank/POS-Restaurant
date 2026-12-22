@@ -23,7 +23,7 @@ import type { CurrentStaff } from "@/lib/server/staff-session";
 
 export type PromotionInput = {
   name: string;
-  nameEn: string;
+  nameVi: string;
   nameLo: string;
   kind: PromotionKind;
   value: number;
@@ -160,7 +160,7 @@ async function guard(staff: CurrentStaff, input: PromotionInput): Promise<Failur
 }
 
 function rowData(input: PromotionInput, current: unknown = null) {
-  const translations = applyTranslationPatch(current, { en: { name: input.nameEn }, lo: { name: input.nameLo } });
+  const translations = applyTranslationPatch(current, { vi: { name: input.nameVi }, lo: { name: input.nameLo } });
 
   return {
     name: input.name.trim(),
@@ -184,7 +184,7 @@ function linkData(input: PromotionInput) {
 }
 
 /** ค่าที่ลง AuditLog — ไม่ใช่ทั้งแถว (metadata ต้องเป็น Json ธรรมดา) */
-function auditSnapshot(input: Omit<PromotionInput, "nameEn" | "nameLo" | "allBranches"> & { allBranches?: boolean }) {
+function auditSnapshot(input: Omit<PromotionInput, "nameVi" | "nameLo" | "allBranches"> & { allBranches?: boolean }) {
   return {
     name: input.name.trim(),
     kind: input.kind,
@@ -341,7 +341,7 @@ export async function getPromotionForEdit(staff: CurrentStaff, id: string) {
   return {
     id: row.id,
     name: row.name,
-    nameEn: readMenuTranslation(row.translations, "en", "name") ?? "",
+    nameVi: readMenuTranslation(row.translations, "vi", "name") ?? "",
     nameLo: readMenuTranslation(row.translations, "lo", "name") ?? "",
     translations: row.translations,
     kind: row.kind,

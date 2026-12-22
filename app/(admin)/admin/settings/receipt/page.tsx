@@ -44,7 +44,7 @@ export default async function ReceiptSettingsPage() {
             tenantName={tenant.name}
             taxId={tenant.taxId}
             branchName={branch.name}
-            branchNameEn={branchTranslatedName(branch.translations, "en")}
+            branchNameVi={branchTranslatedName(branch.translations, "vi")}
             branchNameLo={branchTranslatedName(branch.translations, "lo")}
             addressLine={branch.addressLine}
             phone={branch.phone}

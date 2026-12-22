@@ -7,7 +7,7 @@ import type { PrismaClient } from "../lib/generated/prisma/client";
  * · ใช้ร่วมกันสองทาง: `prisma/seed.ts` (ฐานใหม่) และ `scripts/import-laorum-menu.ts` (ฐานที่มีข้อมูลแล้ว)
  * · id = `lao-item-<slug>` โดย slug = ชื่อไฟล์รูปในเอกสารเมนู (รูปมาทีหลัง → import-menu-photos.ts ใช้ id นี้เป็นชื่อไฟล์)
  * · จานเดียว + กลุ่ม "เลือกเนื้อ" แทนการแตกหลายจาน · ราคาทุกตัวเป็น **กีบเต็มจำนวน** (ผู้ใช้อนุมัติช่วงราคา 2026-12-22)
- * · ชื่อหลัก = เวียดนาม (ภาษาหลักของข้อมูล · ขึ้นตั๋วครัว) · `translations` = en + lo — **ภาษาลาวต้องให้คนลาวตรวจ**
+ * · ชื่อหลัก = อังกฤษ (ขึ้นตั๋วครัว/ใบเสร็จ) · `translations` = vi + lo — คำลาวยังไม่ผ่านการตรวจโดยเจ้าของภาษา
  */
 type Text = { vi: string; en: string; lo: string };
 
@@ -162,7 +162,7 @@ const MENU: { categoryId: string; stationCode: string; dishes: Dish[] }[] = [
   { categoryId: "lao-cat-dessert", stationCode: "DESSERT", dishes: DESSERTS },
 ];
 
-const names = (text: Text) => ({ en: { name: text.en }, lo: { name: text.lo } });
+const names = (text: Text) => ({ vi: { name: text.vi }, lo: { name: text.lo } });
 const groupIdOf = (key: string) => (key === SPICE ? SPICE : `lao-mg-${key}`);
 
 /**
@@ -173,18 +173,18 @@ export async function writeLaoMenu(prisma: Pick<PrismaClient, "menuCategory" | "
   const owner = { tenantId, branchId: null };
 
   for (const { id, sortOrder, name } of CATEGORIES) {
-    const data = { name: name.vi, sortOrder, translations: names(name) };
+    const data = { name: name.en, sortOrder, translations: names(name) };
     await prisma.menuCategory.upsert({ where: { id }, update: data, create: { id, ...owner, ...data } });
   }
 
   for (const group of GROUPS) {
     const id = groupIdOf(group.id);
-    const data = { name: group.name.vi, required: true, minSelect: 1, maxSelect: 1, translations: names(group.name) };
+    const data = { name: group.name.en, required: true, minSelect: 1, maxSelect: 1, translations: names(group.name) };
     await prisma.modifierGroup.upsert({ where: { id }, update: data, create: { id, ...owner, ...data } });
 
     for (const [sortOrder, [slug, name, priceDelta]] of group.options.entries()) {
       const modifierId = `lao-mod-${group.id}-${slug}`;
-      const option = { name: name.vi, priceDelta, sortOrder, translations: names(name) };
+      const option = { name: name.en, priceDelta, sortOrder, translations: names(name) };
       await prisma.modifier.upsert({
         where: { id: modifierId },
         update: option,
@@ -201,12 +201,12 @@ export async function writeLaoMenu(prisma: Pick<PrismaClient, "menuCategory" | "
       const data = {
         categoryId,
         stationCode,
-        name: dish.vi[0],
-        description: dish.vi[1],
+        name: dish.en[0],
+        description: dish.en[1],
         basePrice: dish.price,
         sortOrder: index + 1,
         translations: {
-          en: { name: dish.en[0], description: dish.en[1] },
+          vi: { name: dish.vi[0], description: dish.vi[1] },
           lo: { name: dish.lo[0], description: dish.lo[1] },
         },
       };

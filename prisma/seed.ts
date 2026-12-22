@@ -27,9 +27,9 @@ const prisma = new PrismaClient({
 });
 
 const STATIONS = [
-  { id: "seed-station-hot", code: "HOT", name: "Bếp nóng", sortOrder: 1 },
-  { id: "seed-station-bar", code: "BAR", name: "Quầy pha chế", sortOrder: 2 },
-  { id: "seed-station-dessert", code: "DESSERT", name: "Bếp bánh", sortOrder: 3 },
+  { id: "seed-station-hot", code: "HOT", name: "Hot kitchen", sortOrder: 1 },
+  { id: "seed-station-bar", code: "BAR", name: "Drinks bar", sortOrder: 2 },
+  { id: "seed-station-dessert", code: "DESSERT", name: "Dessert station", sortOrder: 3 },
 ];
 
 /**
@@ -134,8 +134,7 @@ const MODIFIER_GROUPS = [
 
 /**
  * ชื่อ/คำอธิบายภาษาอังกฤษของเมนู dev (2026-09-28 · ผู้ใช้กด EN บนมือถือแล้วชื่อเมนูยังเป็นเวียดนาม — คอลัมน์ `translations` ว่างทุกแถว)
- * ผูกด้วย id · ชื่อหลัก (`name`) ยังเป็นเวียดนามและเป็นค่าที่ snapshot ลงบิล/ตั๋วครัว · จออ่านผ่าน `localizedMenuText()` เท่านั้น
- * id ที่ไม่มีในนี้ = ไม่มีคำแปล (จอใช้ชื่อหลัก)
+ * ผูกด้วย id · เป็น **ชื่อหลัก** (`name`) ที่ snapshot ลงบิล/ตั๋วครัว ตั้งแต่ 2026-12-22 (ดู `mainText()`) · ทุก id ต้องมีในนี้
  */
 const MENU_EN: Record<string, { name: string; description?: string }> = {
   "seed-cat-rice": { name: "Main dishes" },
@@ -278,22 +277,28 @@ const MENU_EN: Record<string, { name: string; description?: string }> = {
   },
 };
 
-/** ค่าที่เขียนลงคอลัมน์ `translations` — รูปเดียวกับ `buildMenuTranslations()` ใน `lib/menu-i18n.ts` */
-function menuEn(id: string) {
+/**
+ * ชื่อหลัก = อังกฤษจาก `MENU_EN` · ชื่อเวียดนามที่เขียนไว้ในตารางข้างล่างกลายเป็นคำแปล `vi` (ผู้ใช้ตัดสิน 2026-12-22)
+ * · ลาวของหมวด/กลุ่ม/ตัวเลือกจาก `seed-lao-names.ts` · ไทย/ลาว/จีน/เกาหลีของจานจาก `seed-dish-translations.ts`
+ */
+function mainText(row: { id: string; name: string; description?: string | null }) {
+  const { id, name, description } = row;
   const en = MENU_EN[id];
-  return en ? { en } : undefined;
-}
-
-/** คำแปลของหมวด/กลุ่ม/ตัวเลือก = อังกฤษ + ลาว (`seed-lao-names.ts`) */
-function menuEnLo(id: string) {
   const lao = LAO_CATEGORY_NAMES[id] ?? LAO_GROUP_NAMES[id] ?? LAO_MODIFIER_NAMES[id];
-  return { ...menuEn(id), ...(lao ? { lo: { name: lao } } : {}) };
-}
 
-/** คำแปลของ "จาน" = อังกฤษ + ไทย/ลาว/จีน/เกาหลี (`seed-dish-translations.ts` · 2026-11-07) */
-function menuItemTranslations(id: string) {
-  const merged = { ...menuEn(id), ...DISH_TRANSLATIONS[id] };
-  return Object.keys(merged).length > 0 ? merged : undefined;
+  if (!en) {
+    throw new Error(`${id} ไม่มีชื่ออังกฤษใน MENU_EN`);
+  }
+
+  return {
+    name: en.name,
+    ...(en.description ? { description: en.description } : {}),
+    translations: {
+      vi: { name, ...(description ? { description } : {}) },
+      ...(lao ? { lo: { name: lao } } : {}),
+      ...DISH_TRANSLATIONS[id],
+    },
+  };
 }
 
 const MENU_ITEMS = [
@@ -640,7 +645,7 @@ const TABLES = [
   { id: "seed-table-b2", name: "B2", tableCode: "b2r3cy", seats: 6, sortOrder: 5, kind: "DINE_IN" as const },
   {
     id: "seed-counter-1",
-    name: "Quầy mang đi",
+    name: "Takeaway counter",
     tableCode: "counter1",
     seats: 0,
     sortOrder: 90,
@@ -671,13 +676,13 @@ const STAFF = [
  */
 const SELLER = {
   tenantName: "LAORUM Restaurant",
-  branchName: "Chi nhánh trung tâm",
-  /** ชื่อร้านตอนจอเป็น EN (`Branch.translations` · 2026-11-10) */
-  branchNameEn: "Central branch",
+  branchName: "Central branch",
+  /** ชื่อร้านตอนจอเป็น VI (`Branch.translations`) */
+  branchNameVi: "Chi nhánh trung tâm",
   taxId: "0312345678",
   addressLine: "Setthathirath Road, Chanthabouly, Vientiane Capital, Laos",
   phone: "+856 21 222 123",
-  receiptFooter: "Cảm ơn quý khách — hẹn gặp lại!",
+  receiptFooter: "Thank you — see you again!",
 };
 
 /** รหัสเชนที่พิมพ์ตอนตั้งเครื่อง — scripts/_shared/seed-branch.ts อ้างถึงค่านี้ */
@@ -694,13 +699,13 @@ const TENANT_SLUG = "sen-vang";
  */
 const SECOND_BRANCH = {
   code: "Q7",
-  name: "Chi nhánh Quận 7",
-  nameEn: "District 7 branch",
+  name: "District 7 branch",
+  nameVi: "Chi nhánh Quận 7",
   addressLine: "45 Nguyễn Thị Thập, Quận 7, TP. Hồ Chí Minh",
   phone: "028 3777 5678",
   stations: [
-    { id: "seed-q7-station-hot", code: "HOT", name: "Bếp nóng", sortOrder: 1 },
-    { id: "seed-q7-station-bar", code: "BAR", name: "Quầy pha chế", sortOrder: 2 },
+    { id: "seed-q7-station-hot", code: "HOT", name: "Hot kitchen", sortOrder: 1 },
+    { id: "seed-q7-station-bar", code: "BAR", name: "Drinks bar", sortOrder: 2 },
   ],
   tables: [
     { id: "seed-q7-table-c1", name: "C1", tableCode: "q7c1hx", seats: 4, sortOrder: 1, kind: "DINE_IN" as const },
@@ -738,13 +743,13 @@ async function main() {
     update: {
       addressLine: SELLER.addressLine,
       phone: SELLER.phone,
-      translations: { en: { name: SELLER.branchNameEn }, lo: { name: LAO_BRANCH_NAMES.HQ } },
+      translations: { vi: { name: SELLER.branchNameVi }, lo: { name: LAO_BRANCH_NAMES.HQ } },
     },
     create: {
       tenantId: tenant.id,
       code: "HQ",
       name: SELLER.branchName,
-      translations: { en: { name: SELLER.branchNameEn }, lo: { name: LAO_BRANCH_NAMES.HQ } },
+      translations: { vi: { name: SELLER.branchNameVi }, lo: { name: LAO_BRANCH_NAMES.HQ } },
       addressLine: SELLER.addressLine,
       phone: SELLER.phone,
       receiptFooter: SELLER.receiptFooter,
@@ -787,9 +792,9 @@ async function main() {
   for (const category of CATEGORIES) {
     await prisma.menuCategory.upsert({
       where: { id: category.id },
-      update: { name: category.name, sortOrder: category.sortOrder, branchId: null, translations: menuEnLo(category.id) },
+      update: { ...mainText(category), sortOrder: category.sortOrder, branchId: null },
       // เมนูทั้งหมดเป็นของเชน (branchId: null) — ทุกร้านในเชนใช้ร่วมกัน (spec เมนูกลางของเชน)
-      create: { ...category, tenantId: tenant.id, branchId: null, translations: menuEnLo(category.id) },
+      create: { ...category, ...mainText(category), tenantId: tenant.id, branchId: null },
     });
   }
 
@@ -798,29 +803,28 @@ async function main() {
 
     await prisma.modifierGroup.upsert({
       where: { id: groupData.id },
-      update: { ...groupData, branchId: null, translations: menuEnLo(groupData.id) },
-      create: { ...groupData, tenantId: tenant.id, branchId: null, translations: menuEnLo(groupData.id) },
+      update: { ...groupData, ...mainText(groupData), branchId: null },
+      create: { ...groupData, ...mainText(groupData), tenantId: tenant.id, branchId: null },
     });
 
     for (const [index, modifier] of modifiers.entries()) {
       await prisma.modifier.upsert({
         where: { id: modifier.id },
         update: {
-          name: modifier.name,
+          ...mainText(modifier),
           priceDelta: modifier.priceDelta,
           // ตัวเลือกย้ายกลุ่มได้ (Không thịt → Bỏ bớt · 2026-12-21)
           modifierGroupId: groupData.id,
           sortOrder: index,
           branchId: null,
-          translations: menuEnLo(modifier.id),
         },
         create: {
           ...modifier,
+          ...mainText(modifier),
           sortOrder: index,
           tenantId: tenant.id,
           branchId: null,
           modifierGroupId: groupData.id,
-          translations: menuEnLo(modifier.id),
         },
       });
     }
@@ -832,16 +836,14 @@ async function main() {
     await prisma.menuItem.upsert({
       where: { id: itemData.id },
       update: {
-        name: itemData.name,
-        description: itemData.description,
+        ...mainText(itemData),
         basePrice: itemData.basePrice,
         sortOrder: itemData.sortOrder,
         categoryId: itemData.categoryId,
         stationCode: itemData.stationCode,
         branchId: null,
-        translations: menuItemTranslations(itemData.id),
       },
-      create: { ...itemData, tenantId: tenant.id, branchId: null, translations: menuItemTranslations(itemData.id) },
+      create: { ...itemData, ...mainText(itemData), tenantId: tenant.id, branchId: null },
     });
 
     for (const [index, modifierGroupId] of groupIds.entries()) {
@@ -908,13 +910,13 @@ async function main() {
     update: {
       addressLine: SECOND_BRANCH.addressLine,
       phone: SECOND_BRANCH.phone,
-      translations: { en: { name: SECOND_BRANCH.nameEn }, lo: { name: LAO_BRANCH_NAMES.Q7 } },
+      translations: { vi: { name: SECOND_BRANCH.nameVi }, lo: { name: LAO_BRANCH_NAMES.Q7 } },
     },
     create: {
       tenantId: tenant.id,
       code: SECOND_BRANCH.code,
       name: SECOND_BRANCH.name,
-      translations: { en: { name: SECOND_BRANCH.nameEn }, lo: { name: LAO_BRANCH_NAMES.Q7 } },
+      translations: { vi: { name: SECOND_BRANCH.nameVi }, lo: { name: LAO_BRANCH_NAMES.Q7 } },
       addressLine: SECOND_BRANCH.addressLine,
       phone: SECOND_BRANCH.phone,
       receiptFooter: SELLER.receiptFooter,
