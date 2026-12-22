@@ -13,7 +13,7 @@ Hệ thống được thiết kế với tiêu chí dễ sử dụng, đảm b�
 ## II. MỤC TIÊU CỦA ĐỀ TÀI
 
 - Khảo sát và phân tích quy trình vận hành thực tế của một nhà hàng phục vụ tại bàn, từ lúc khách gọi món đến lúc thanh toán.
-- Xây dựng hệ thống POS gồm 4 màn hình phối hợp thời gian thực: khách hàng (gọi món qua đường dẫn/mã định danh riêng của từng bàn), nhân viên (mở bàn, tính tiền), bếp (nhận và xử lý order), và quản lý hậu đài.
+- Xây dựng hệ thống POS gồm 4 màn hình phối hợp thời gian thực: khách hàng (gọi món bằng cách quét mã QR riêng của từng bàn), nhân viên (mở bàn, tính tiền), bếp (nhận và xử lý order), và quản lý hậu đài.
 - Xác định các chức năng cốt lõi của hệ thống: quản lý thực đơn, quản lý bàn, xử lý đơn hàng, tính tiền, thanh toán, xuất hóa đơn và phân quyền nhân viên.
 - Hình thành cơ sở lý thuyết và mô hình dữ liệu phục vụ cho việc phát triển một hệ thống POS chính xác, dễ thao tác và có khả năng triển khai thực tế.
 

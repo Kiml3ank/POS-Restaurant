@@ -42,8 +42,8 @@ Mỗi slide có: lời nói gợi ý + thời lượng ước tính. Tổng kho�
 > Về phương pháp, em bắt đầu bằng khảo sát quy trình vận hành thực tế của một nhà hàng
 > phục vụ tại bàn, từ đó phân tích nghiệp vụ, thiết kế mô hình dữ liệu, rồi xây dựng
 > lần lượt theo từng module theo hướng phát triển lặp — hoàn thiện và kiểm thử xong một
-> module mới chuyển sang module tiếp theo. Toàn bộ hệ thống được kiểm thử bằng 811 kịch
-> bản tự động chạy trực tiếp trên cơ sở dữ liệu thật, cùng với kiểm thử giao diện qua
+> module mới chuyển sang module tiếp theo. Toàn bộ hệ thống được kiểm thử bằng 29 bộ
+> kiểm thử tự động (1.495 phép kiểm tra) chạy trực tiếp trên cơ sở dữ liệu thật, cùng với kiểm thử giao diện qua
 > trình duyệt.
 
 ---
@@ -123,16 +123,14 @@ màn hình, không đọc hết nguyên văn bên dưới, chỉ dùng làm ý c
 
 ### Slide 10 — Màn hình khách hàng (45 giây)
 
-> Đây là màn hình gọi món dành cho khách hàng, truy cập qua đường dẫn riêng của từng
+> Đây là màn hình gọi món dành cho khách hàng, mở bằng cách quét mã QR in tại
 > bàn. Khách xem thực đơn theo danh mục, chọn món kèm các tùy chọn như size hay độ cay,
 > giỏ hàng được lưu ở phía máy chủ nên không bị mất nếu lỡ tải lại trang. Sau khi gửi
 > đơn, khách có thể theo dõi trạng thái món ăn của mình theo thời gian thực mà không cần
 > hỏi lại nhân viên.
 >
-> Em xin nói rõ một điểm: hiện tại khách truy cập bằng đường dẫn riêng của bàn, hạ tầng
-> để chuyển sang quét mã QR thật đã có sẵn — mỗi bàn đã có mã định danh duy nhất — nhưng
-> phần sinh ảnh QR để in dán tại bàn thì em chưa kịp hoàn thiện, đây là một trong những
-> hạn chế em sẽ nói ở phần kết luận.
+> Khi ăn xong, khách bấm gọi thanh toán ngay trên điện thoại. Nếu trả bằng mã QR minh họa
+> DemoPay, phiếu thanh toán hiện ngay trên điện thoại và khách tải về được dưới dạng ảnh.
 
 ### Slide 11 — Màn hình nhân viên phục vụ/thu ngân (45 giây)
 
@@ -171,18 +169,17 @@ màn hình, không đọc hết nguyên văn bên dưới, chỉ dùng làm ý c
 > trên cùng một bộ dữ liệu. Việc tính tiền được thực hiện bằng số nguyên tuyệt đối, có
 > kiểm thử xác nhận bằng số liệu thực tế để đảm bảo không có sai số làm tròn. Hệ thống
 > có phân quyền theo 5 vai trò kèm nhật ký kiểm toán đầy đủ. Và toàn bộ được kiểm chứng
-> bằng 811 kịch bản kiểm thử tự động, chạy trực tiếp trên cơ sở dữ liệu thật chứ không
+> bằng 29 bộ kiểm thử tự động với 1.495 phép kiểm tra, chạy trực tiếp trên cơ sở dữ liệu thật chứ không
 > phải dữ liệu giả lập.
 
 ### Slide 15 — Hạn chế & hướng phát triển (40 giây)
 
-> Bên cạnh đó, đề tài vẫn còn một số hạn chế mà em nhận thức rõ. Như đã nói, phần sinh
-> ảnh mã QR thật cho từng bàn chưa hoàn thiện. Module quản lý tồn kho nguyên liệu cũng
-> chưa có, hiện chỉ dừng ở mức đánh dấu món còn bán hay ngừng bán. Và phần thanh toán
+> Bên cạnh đó, đề tài vẫn còn một số hạn chế mà em nhận thức rõ. Module quản lý
+> tồn kho nguyên liệu chưa có, hiện chỉ dừng ở mức đánh dấu món còn bán hay ngừng bán. Và phần thanh toán
 > hiện đang ở chế độ minh họa quy trình, chưa kết nối cổng thanh toán thật.
 >
-> Về hướng phát triển tiếp theo, em dự định hoàn thiện việc sinh mã QR, xây dựng module
-> tồn kho, thêm báo cáo đóng ca — mà mô hình dữ liệu đã chuẩn bị sẵn — và tích hợp cổng
+> Về hướng phát triển tiếp theo, em dự định hoàn thiện giao diện tiếng Lào, xây dựng module
+> tồn kho, thêm tách hóa đơn và hoàn tiền, và tích hợp cổng
 > thanh toán thật theo từng loại tiền tệ. Ngoài ra em cũng đang cân nhắc hướng tích hợp
 > AI vào hệ thống, ví dụ gợi ý món cho khách dựa trên lịch sử gọi món, một trợ lý giúp
 > quản lý hỏi báo cáo doanh thu bằng ngôn ngữ tự nhiên, hoặc phát hiện các thao tác bất
@@ -207,6 +204,5 @@ màn hình, không đọc hết nguyên văn bên dưới, chỉ dùng làm ý c
 - **Nếu bị hỏi "hệ thống đã dùng thật chưa?"** — trả lời trung thực: hiện là sản phẩm
   hoàn chỉnh về mặt nghiệp vụ và đã kiểm thử kỹ trên môi trường phát triển, nhưng phần
   thanh toán thật và triển khai thực tế tại một quán cụ thể là bước tiếp theo.
-- **Nếu bị hỏi về mã QR** — trả lời thẳng như đã nêu ở slide 10/15, không né tránh: hạ
-  tầng đã có (mã định danh riêng từng bàn), phần còn thiếu là sinh ảnh QR để in — đây là
-  một hạng mục nhỏ, không phải thiết kế lại từ đầu.
+- **Nếu bị hỏi về mã QR** — mã QR gọi món đã in và quét được thật (hậu đài xuất tờ A4);
+  riêng mã QR thanh toán là ngân hàng mô phỏng DemoPay, chưa có tiền thật được chuyển.

@@ -49,7 +49,7 @@ Hệ thống hỗ trợ:
 - Phát hành lại mã định danh mới cho một bàn khi cần (mã cũ ngay lập tức không còn hiệu lực với ai truy cập sau đó, nhưng không ảnh hưởng đến phiên đang phục vụ).
 - Ngoài bàn ngồi tại chỗ, hệ thống còn hỗ trợ **quầy bán mang về**, hoạt động theo số thứ tự thay vì theo tên bàn, không tính phí dịch vụ và luôn mở phiên mới cho mỗi lượt khách thay vì gộp chung.
 
-> **⚠ Chưa hoàn thiện:** mã định danh nói trên được thiết kế để dùng làm mã QR (khách quét bằng camera điện thoại để vào thẳng trang gọi món), nhưng hệ thống **hiện chưa sinh ra ảnh mã QR thật** — trang cấu hình bàn ở hậu đài chỉ hiển thị mã này dưới dạng chữ. Trong phạm vi hiện tại, khách hàng cần được cung cấp đường dẫn trực tiếp (ví dụ dán ở bàn dưới dạng chữ, hoặc nhân viên hỗ trợ) thay vì quét mã QR thật.
+Mã định danh nói trên được dùng làm **mã QR in tại bàn**: trang "In mã QR" ở hậu đài xuất tờ A4 gồm mã QR của các bàn để cắt và dán. Khách quét bằng camera điện thoại là vào thẳng trang gọi món của đúng bàn đó, không cần cài ứng dụng hay đăng ký tài khoản.
 
 #### 2.2.4. Quản lý đơn hàng và bếp (Kitchen Display System)
 
@@ -62,6 +62,8 @@ Bếp chỉ được phép chuyển trạng thái món theo một chiều (đã 
 Toàn bộ phép tính tiền (giá món, phí dịch vụ, thuế giá trị gia tăng, giảm giá) được thực hiện bằng số nguyên (đơn vị nhỏ nhất của tiền tệ), tuân thủ thứ tự tính phí dịch vụ trước rồi mới tính thuế trên tổng đã gồm phí dịch vụ, để loại bỏ hoàn toàn sai số làm tròn số thực.
 
 Hệ thống hỗ trợ thanh toán bằng tiền mặt hoặc mã QR (ở chế độ minh họa quy trình, chưa kết nối cổng thanh toán ngân hàng thật), và có cơ chế chống thao tác gửi thanh toán trùng lặp khi nhân viên bấm nút nhiều lần liên tiếp. Một hóa đơn chỉ được đóng khi toàn bộ đơn hàng trong phiên đã có trạng thái phù hợp; hệ thống luôn tính lại số tiền cần thu ngay tại thời điểm xác nhận, không tin vào số tiền được gửi sẵn từ giao diện, nhằm tránh trường hợp hóa đơn thay đổi giữa lúc nhân viên xem và lúc bấm xác nhận.
+
+Với phương thức mã QR, hệ thống xây dựng một "ngân hàng mô phỏng" tên **DemoPay**: khách quét mã trên màn hình tính tiền, xem số tiền và bấm thanh toán trên điện thoại của mình. Sau khi thanh toán, phiếu thanh toán đầy đủ hiện ngay trên điện thoại và khách có thể **tải phiếu về máy dưới dạng ảnh**; màn hình POS đồng thời tự chuyển sang trạng thái đã thanh toán.
 
 #### 2.2.6. Quản lý hóa đơn
 
@@ -176,7 +178,7 @@ Sơ đồ trên phân rã hệ thống thành 9 nhóm chức năng chính, tươ
 
 **b) Luồng sự kiện chính:**
 
-1. Bắt đầu: Khách hàng truy cập đường dẫn gọi món riêng của bàn (dự kiến qua quét mã QR — xem ghi chú ở cuối mục này).
+1. Bắt đầu: Khách hàng quét mã QR dán tại bàn để mở trang gọi món riêng của bàn.
 2. Hệ thống mở (hoặc tham gia) phiên gọi món của bàn đó.
 3. Xem thực đơn: hệ thống hiển thị danh mục và món ăn còn bán.
 4. Chọn món:
@@ -206,7 +208,6 @@ Sơ đồ trên phân rã hệ thống thành 9 nhóm chức năng chính, tươ
   Cả hai dải là **phép đếm có thể giải thích được**, không phải mô hình học máy, và chỉ gồm các món nhà hàng đang bán được. Chạm vào
   một món sẽ mở trang chi tiết món như bình thường.
 
-> **⚠ Chưa hoàn thiện:** toàn bộ luồng trên đã hoạt động đúng khi khách hàng có sẵn đường dẫn của bàn, nhưng hệ thống hiện **chưa sinh được ảnh mã QR thật** để bước 1 ("quét mã QR") diễn ra đúng như thiết kế ban đầu.
 
 #### 2.5.3. Chức năng quản lý đơn hàng tại bếp (KDS)
 
@@ -240,10 +241,10 @@ Sơ đồ trên phân rã hệ thống thành 9 nhóm chức năng chính, tươ
 2. Hệ thống tổng hợp toàn bộ đơn hàng chưa thanh toán trong phiên của bàn đó, tính tổng tiền món, phí dịch vụ, thuế và hiển thị số tiền cần thu.
 3. Chọn phương thức thanh toán: nhân viên chọn tiền mặt hoặc mã QR.
 4. Xác nhận thanh toán:
-   - Nhân viên xác nhận.
+   - Tiền mặt: nhân viên nhập số tiền nhận và xác nhận. Mã QR: khách quét mã và bấm thanh toán trên điện thoại.
    - Hệ thống tính lại toàn bộ số tiền tại thời điểm xác nhận (không dùng số liệu cũ từ màn hình), kiểm tra khớp với số tiền hiển thị trước đó.
    - Hệ thống ghi nhận khoản thanh toán, đóng phiên bàn, phát hành hóa đơn.
-5. Kết thúc: hệ thống hiển thị màn hình xác nhận đã thanh toán, bàn trở về trạng thái trống.
+5. Kết thúc: hệ thống hiển thị màn hình xác nhận đã thanh toán, bàn trở về trạng thái trống. Nếu thanh toán bằng mã QR, phiếu thanh toán hiện trên điện thoại của khách kèm nút tải về.
 
 **c) Luồng sự kiện phụ:**
 
@@ -262,7 +263,7 @@ Sơ đồ trên phân rã hệ thống thành 9 nhóm chức năng chính, tươ
 1. Bắt đầu: Quản lý đăng nhập, chọn mục "Bàn & điểm bán hàng".
 2. Thêm bàn mới: quản lý nhập tên bàn, số chỗ ngồi, loại điểm bán (bàn ngồi tại chỗ/quầy mang về); hệ thống tự sinh mã QR ngẫu nhiên duy nhất cho bàn.
 3. Phát hành lại mã QR: quản lý xác nhận; hệ thống sinh mã mới, vô hiệu hóa mã cũ, ghi lại mã cũ vào nhật ký kiểm toán để truy vết khi cần.
-4. Chuyển/gộp bàn (thực hiện bởi nhân viên): nhân viên chọn bàn nguồn và bàn đích; hệ thống chuyển toàn bộ đơn hàng chưa thanh toán trong một thao tác duy nhất.
+4. Chuyển/gộp bàn (thực hiện bởi nhân viên): nhân viên mở bàn nguồn, bấm nút "Chuyển / Gộp" ở đầu trang, chọn bàn đang có khách để gộp hóa đơn hoặc bàn trống để chuyển sang; hệ thống chuyển toàn bộ đơn hàng chưa thanh toán trong một thao tác duy nhất.
 5. Ngừng hoạt động bàn: hệ thống từ chối nếu bàn đang có hóa đơn chưa thanh toán.
 6. Kết thúc: quản lý thực hiện thao tác khác hoặc đăng xuất.
 

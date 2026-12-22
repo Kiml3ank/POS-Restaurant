@@ -37,6 +37,6 @@ Next.js 16.2 (App Router) + React 19 + TypeScript ở tầng giao diện; Server
 
 ## Hiện trạng
 
-Hệ thống đã hoàn chỉnh và chạy được thực tế qua toàn bộ luồng nghiệp vụ chính: từ mở bàn, gọi món, chế biến, tính tiền, thanh toán, phát hành hóa đơn, đến báo cáo doanh thu và quản lý nhân viên/thực đơn/bàn từ hậu đài. Được kiểm chứng bằng 811 kịch bản kiểm thử tự động chạy trực tiếp trên cơ sở dữ liệu thật, cùng công cụ đo tự động hiện tượng tràn giao diện trên nhiều kích thước màn hình.
+Hệ thống đã hoàn chỉnh và chạy được thực tế qua toàn bộ luồng nghiệp vụ chính: từ mở bàn, gọi món, chế biến, tính tiền, thanh toán, phát hành hóa đơn, đến báo cáo doanh thu và quản lý nhân viên/thực đơn/bàn từ hậu đài. Được kiểm chứng bằng 29 bộ kiểm thử tự động (1.495 phép kiểm tra) chạy trực tiếp trên cơ sở dữ liệu thật, cùng công cụ đo tự động hiện tượng tràn giao diện trên nhiều kích thước màn hình.
 
-Phần thanh toán hiện ở chế độ minh họa quy trình (chưa nối cổng thanh toán ngân hàng/ví điện tử thật), và khách hàng hiện gọi món qua đường dẫn riêng của từng bàn — hạ tầng để chuyển sang quét mã QR thật đã có (mã định danh duy nhất theo bàn), nhưng bước sinh ảnh QR để in dán tại bàn chưa được cài đặt.
+Khách hàng quét mã QR in tại bàn để gọi món. Phần thanh toán hiện ở chế độ minh họa quy trình (ngân hàng mô phỏng DemoPay, chưa nối cổng thanh toán thật): khách trả tiền trên điện thoại, nhận phiếu thanh toán và tải về dưới dạng ảnh. Giao diện có tiếng Anh và tiếng Việt; tiếng Lào đang hoàn thiện.

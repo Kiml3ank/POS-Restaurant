@@ -51,12 +51,12 @@ Dự án được tổ chức theo các thư mục chính như sau:
 
 #### 4.3.1. Nguyên tắc thiết kế
 
-Giao diện được xây dựng theo một hệ thống thiết kế riêng, đặt tên nội bộ là *"Modernist"*, với các đặc điểm:
+Giao diện được xây dựng theo một hệ thống thiết kế riêng, áp dụng thống nhất cho màn hình nhân viên, bếp, hậu đài và trang thanh toán trên điện thoại, với các đặc điểm:
 
-- Không bo góc (radius 0) ở toàn bộ các thành phần trong khu vực nhân viên/bếp/hậu đài.
-- Dùng viền mực đậm 2px làm ranh giới chính giữa các khối, thay cho đổ bóng.
-- Chỉ một màu nhấn duy nhất; trạng thái được thể hiện bằng độ đậm nhạt thay vì nhiều màu sắc khác nhau, giúp người dùng không bị rối khi nhìn nhanh trên màn hình bận rộn.
-- Chữ số và chữ Latin dùng phông Archivo, chữ tiếng địa phương dùng phông riêng có đủ ký tự — đảm bảo hiển thị đúng trên mọi ngôn ngữ hệ thống hỗ trợ.
+- Nền xám ấm, các khối nội dung là thẻ bo góc mềm, viền mảnh và bóng nhẹ; nút bấm hình viên thuốc, cao tối thiểu 44px để dễ chạm khi thao tác nhanh.
+- Chỉ một màu nhấn duy nhất (màu than); trạng thái được thể hiện bằng độ đậm nhạt thay vì nhiều màu sắc khác nhau, giúp người dùng không bị rối khi nhìn nhanh trên màn hình bận rộn. Màu đỏ chỉ dành cho thông báo lỗi.
+- Toàn hệ thống dùng phông Noto Sans Lao kết hợp Noto Sans — đảm bảo hiển thị đúng chữ Lào, chữ Việt và ký hiệu tiền tệ (₭, ₫, ฿).
+- Giao diện có hai ngôn ngữ là tiếng Anh (mặc định) và tiếng Việt, đổi được ngay trên mọi màn hình; giao diện tiếng Lào đang được hoàn thiện. Tên món, danh mục và tùy chọn có tên chính bằng tiếng Anh kèm bản dịch tiếng Việt, tiếng Lào.
 - Nhận diện thương hiệu thống nhất: hệ thống mang tên **LAORUM POS**; logo xuất hiện trên trang đăng nhập của màn hình nhân viên, bếp và hậu đài, trên tiêu đề tab trình duyệt và trên biểu tượng khi cài đặt hệ thống như một ứng dụng (PWA) lên điện thoại, máy tính bảng. Logo được lưu dạng nét mực trên nền trong suốt nên dùng được trên mọi màu nền — riêng màn hình bếp nền tối, logo tự đảo sang màu trắng.
 - Toàn bộ màn hình khu vực nhân viên đều đáp ứng (responsive) từ khổ điện thoại đến máy tính bàn, vì nhân viên thao tác bằng nhiều loại thiết bị khác nhau tại quầy.
 
@@ -68,7 +68,7 @@ Giao diện được xây dựng theo một hệ thống thiết kế riêng, đ
 
 #### 4.3.3. Các màn hình chính
 
-Các hình dưới đây được chụp trực tiếp từ hệ thống đang chạy (bản build thật, giao diện tiếng Việt, dữ liệu mẫu của chi nhánh trung tâm).
+Các hình dưới đây được chụp trực tiếp từ hệ thống đang chạy (bản build thật, giao diện tiếng Việt, dữ liệu mẫu của chi nhánh trung tâm tại Viêng Chăn, tiền tệ là kíp Lào).
 
 **a) Trang đăng nhập (`/pos/login`, `/kds/login`, `/admin/login`)**
 
@@ -79,7 +79,8 @@ Các hình dưới đây được chụp trực tiếp từ hệ thống đang c
 
 **b) Màn hình khách hàng (`/t/<mã bàn>`)**
 
-- Khách quét mã QR tại bàn, xem thực đơn có ảnh món theo danh mục, chọn tùy chọn và gửi món mà không cần cài ứng dụng.
+- Khách quét mã QR tại bàn, chọn danh mục bằng ảnh món, xem chi tiết từng món, chọn tùy chọn và gửi món mà không cần cài ứng dụng.
+- Khách theo dõi trạng thái từng món theo thời gian thực và có thể bấm "Gọi thanh toán" ngay trên điện thoại.
 - Khách có thể đồng ý cho hệ thống ghi nhớ thiết bị để gợi ý lại các món đã gọi ở lần sau.
 
 ![Màn hình gọi món của khách hàng trên điện thoại](hinh/khach-hang.jpg)
@@ -94,9 +95,17 @@ Các hình dưới đây được chụp trực tiếp từ hệ thống đang c
 
 ![Trang một bàn: món đã gọi, thực đơn và giỏ hàng](hinh/trang-ban.jpg)
 
+- Nút "Chuyển / Gộp" ở đầu trang mở danh sách bàn: gộp hóa đơn với bàn đang có khách, hoặc chuyển toàn bộ hóa đơn sang bàn trống.
+
+![Gộp hóa đơn hai bàn hoặc chuyển sang bàn trống](hinh/gop-ban.jpg)
+
 - Trang tính tiền hiển thị chi tiết hóa đơn và các phương thức thanh toán (tiền mặt có gợi ý số tiền nhận, mã QR).
 
 ![Trang tính tiền và thanh toán](hinh/tinh-tien.jpg)
+
+- Khi chọn mã QR, khách quét mã và thanh toán trên trang ngân hàng mô phỏng DemoPay. Thanh toán xong, phiếu thanh toán hiện ngay trên điện thoại và khách bấm nút để tải phiếu về máy dưới dạng ảnh.
+
+![Thanh toán QR trên điện thoại khách: phiếu thanh toán và nút tải về](hinh/thanh-toan-qr.jpg)
 
 **d) Màn hình bếp — Kitchen Display System (`/kds`)**
 
@@ -121,7 +130,7 @@ Các hình dưới đây được chụp trực tiếp từ hệ thống đang c
 #### 4.4.1. Xây dựng cơ sở dữ liệu
 
 - Mô hình dữ liệu được khai báo khai báo trong `prisma/schema.prisma`; mỗi thay đổi mô hình được quản lý qua các tệp migration do Prisma sinh ra (`npx prisma migrate dev`), giúp lịch sử thay đổi cấu trúc bảng được theo dõi đầy đủ thay vì sửa tay trực tiếp trên cơ sở dữ liệu.
-- Dữ liệu mẫu được nạp qua `prisma/seed.ts`: 5 danh mục, 31 món ăn, 5 nhóm tùy chọn (21 tùy chọn con), 3 trạm chế biến, 6 bàn/điểm bán hàng và 4 tài khoản nhân viên mẫu.
+- Dữ liệu mẫu được nạp qua `prisma/seed.ts`: 2 chi nhánh (Viêng Chăn dùng kíp Lào, Quận 7 dùng đồng Việt Nam), 9 danh mục, 73 món ăn (trong đó 42 món Lào), 17 nhóm tùy chọn (49 tùy chọn con), 3 trạm chế biến ở chi nhánh trung tâm, 9 bàn/điểm bán hàng và 6 tài khoản nhân viên mẫu.
 - Script seed được viết theo kiểu "upsert theo id cố định", cho phép chạy lại nhiều lần mà không tạo dữ liệu trùng lặp.
 
 #### 4.4.2. Cài đặt phân lớp theo kiến trúc
@@ -173,21 +182,21 @@ Hệ thống ưu tiên **kiểm thử tích hợp trên cơ sở dữ liệu th�
 
 #### 4.5.3. Kịch bản kiểm thử
 
-Mỗi module nghiệp vụ có một bộ kịch bản kiểm thử riêng, chạy trực tiếp với cơ sở dữ liệu thật và tự dọn dẹp dữ liệu đã tạo sau khi chạy xong. Tổng số kịch bản tại thời điểm hoàn thiện báo cáo:
+Mỗi module nghiệp vụ có một hoặc nhiều bộ kiểm thử riêng, chạy trực tiếp với cơ sở dữ liệu PostgreSQL thật và tự dọn dẹp dữ liệu đã tạo sau khi chạy xong. Tại lần chạy ngày 22/12/2026, hệ thống có 29 bộ kiểm thử với số phép kiểm tra như sau:
 
-| Module | Số kịch bản | | Module | Số kịch bản |
+| Nhóm chức năng | Số phép kiểm tra | | Nhóm chức năng | Số phép kiểm tra |
 |---|---:|---|---|---:|
-| Gọi món & giỏ hàng | 31 | | Đặt lại PIN & phiên đăng nhập | 33 |
-| Màn hình nhân viên (POS) | 58 | | Quản lý nhân viên (hậu đài) | 44 |
-| Bếp (KDS) | 55 | | Cấu hình hệ thống | 40 |
-| Tính hóa đơn | 48 | | Báo cáo doanh thu | 31 |
-| Thanh toán | 67 | | Chuyển/gộp bàn | 63 |
-| Quản lý thực đơn | 55 | | Quản lý bàn/điểm bán hàng | 49 |
-| Hóa đơn (ABB) | 82 | | | |
-| Giảm giá nhân viên | 78 | | **Tổng cộng** | **811** |
-| Bán mang về/quầy | 77 | | | |
+| Gọi món & giỏ hàng | 36 | | Chuyển/gộp bàn | 66 |
+| Màn hình nhân viên & phục vụ | 80 | | Bàn/điểm bán hàng & mã QR | 67 |
+| Bếp (KDS) | 55 | | Thực đơn, ảnh món & gợi ý món | 116 |
+| Tính hóa đơn & gọi thanh toán | 67 | | Khuyến mãi | 123 |
+| Thanh toán tiền mặt & QR (DemoPay) | 136 | | Chuỗi nhiều chi nhánh | 142 |
+| Phiếu thanh toán | 82 | | Nhân viên & phiên đăng nhập | 82 |
+| Giảm giá nhân viên | 80 | | Ca làm việc & báo cáo | 120 |
+| Bán mang về/quầy | 93 | | Cấu hình, ngôn ngữ & thiết bị khách | 150 |
+| | | | **Tổng cộng** | **1.495** |
 
-Toàn bộ 811 kịch bản đều đạt (PASS) tại thời điểm hoàn thiện đề tài.
+Toàn bộ 29 bộ kiểm thử với 1.495 phép kiểm tra đều đạt (PASS).
 
 #### 4.5.4. Công cụ kiểm thử
 
@@ -212,7 +221,7 @@ Toàn bộ 811 kịch bản đều đạt (PASS) tại thời điểm hoàn thi�
 
 #### 4.6.2. Hướng dẫn sử dụng
 
-Hệ thống có tài liệu hướng dẫn sử dụng riêng cho từng nhóm người dùng, tương ứng với bốn màn hình: khách hàng (truy cập đường dẫn gọi món riêng của từng bàn — hiện chưa có ảnh mã QR để quét, xem ghi chú ở mục 4.3.3), nhân viên phục vụ/thu ngân và nhân viên bếp (đăng nhập bằng mã số + PIN vào đúng màn hình của mình), và quản lý/chủ quán (truy cập màn hình hậu đài).
+Hệ thống có tài liệu hướng dẫn sử dụng riêng cho từng nhóm người dùng, tương ứng với bốn màn hình: khách hàng (quét mã QR dán tại bàn để mở trang gọi món), nhân viên phục vụ/thu ngân và nhân viên bếp (đăng nhập bằng mã số + PIN vào đúng màn hình của mình), và quản lý/chủ quán (truy cập màn hình hậu đài).
 
 #### 4.6.3. Bảo trì và nâng cấp
 
@@ -220,9 +229,9 @@ Một số hạng mục cần hoàn thiện trước khi đưa vào vận hành 
 
 - Thu hẹp phạm vi cấu hình cho phép tải ảnh từ nguồn ngoài (hiện đang để mở rộng cho môi trường phát triển).
 - Bổ sung giới hạn số lần thử đăng nhập theo địa chỉ IP ở tầng hạ tầng (ngoài giới hạn theo mã nhân viên đã có).
-- Triển khai chức năng báo cáo đóng ca (đã có sẵn mô hình dữ liệu nhưng chưa có giao diện sử dụng).
+- Hoàn thiện giao diện tiếng Lào cho phần hậu đài và nhờ người bản ngữ rà soát lại từ ngữ.
 
 #### 4.6.4. Đảm bảo chất lượng liên tục
 
-- Toàn bộ 15 bộ kịch bản kiểm thử được chạy lại sau mỗi thay đổi đáng kể trước khi xác nhận hoàn thành.
+- Toàn bộ 29 bộ kiểm thử được chạy lại sau mỗi thay đổi đáng kể trước khi xác nhận hoàn thành.
 - Mỗi giai đoạn phát triển được ghi lại thành một báo cáo kỹ thuật riêng, mô tả quyết định thiết kế, các trường hợp đặc biệt đã xử lý và kết quả kiểm thử — phục vụ việc tra cứu lại khi phát triển các giai đoạn tiếp theo.

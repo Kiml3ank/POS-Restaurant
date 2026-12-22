@@ -126,7 +126,8 @@
 **ขัดเกลาจอซื้อกลับ + จอสั่งโต๊ะ + ไอคอนแถบข้างจอกว้าง** (2026-12-21 · `archive/report/2026-12-21-plan-takeaway-order-screens.md` · ยังไม่ commit) ·
 **รีวิว UI รอบ 1: โต๊ะยังไม่สั่ง/เปิดนาน · เตือนกะค้าง · วันที่ dd/MM/yyyy (`lib/date-format.ts`)** + **รอบ 2 หน้าจ่ายเงิน: ปุ่มลัดเงินสด 1-2-5 (`lib/cash-quick.ts`) · ยอดบนหัวแพเนล · แถบจ่ายติดล่างมือถือ** + **ปุ่ม "Đóng bàn" บนหัวจอเฉพาะบิลที่ยังไม่มีของเข้าครัว** + **หน้าเลือกตัวเลือกใหม่ (POS + ลูกค้า · `lib/option-selection.ts` · กลุ่ม "Bỏ bớt")** (2026-12-21 · `archive/report/2026-12-21-ui-review-round1.md` · ยังไม่ commit) ·
 **หน้าลูกค้า QR แบบ "จานกลม" + รูปของตัวเลือก (`Modifier.imageUrl`) + รอบ A รีวิวมือถือ** + หน้าเลือกหมวด · เลื่อนหน้า/ปัดจาน (View Transitions) · หน้าโลโก้ + หน้าต้อนรับ · รูปจานตัดพื้น 22 จาน (`MenuImage.isCutout`) · POS โต๊ะบนผัง↔จอโต๊ะขยาย/หด (`lib/table-morph.ts`) (2026-12-21 · `archive/report/2026-12-21-plan-customer-qr-redesign.md` · ยังไม่ commit · smoke:all 29/29 ผ่าน) ·
-smoke 29 ชุด **ผ่านทั้งหมด ณ 2026-12-21** (กับอัตราของ seed) (`npm run smoke:all` · ตรวจโปรเจกต์ + จัดโฟลเดอร์ `archive/report/2026-10-21-project-checkup.md`)
+**อังกฤษเป็นชื่อหลัก + ปุ่ม ⇄ Move / Merge บนหัวจอโต๊ะ** (2026-12-22 · `archive/report/2026-12-22-english-main-merge-button.md`) · **DemoPay: ใบเสร็จขึ้นหลังจ่าย + ดาวน์โหลด PNG + ธีมแอป** (2026-12-22 · `archive/report/2026-12-22-demopay-receipt-download.md`) · **เล่ม Word + สไลด์อัปเดตถึง 2026-12-22** (แก้ที่ `docs/do-an-2/phan-*.md` + `build-slides.py` แล้วสร้างใหม่ ห้ามแก้ไฟล์ .docx/.pptx ตรง ๆ) ·
+smoke 29 ชุด **ผ่านทั้งหมด ณ 2026-12-22** (กับอัตราของ seed) (`npm run smoke:all` · ตรวจโปรเจกต์ + จัดโฟลเดอร์ `archive/report/2026-10-21-project-checkup.md`)
 
 **ตั้งใจเป็นโหมดสาธิต/ยังไม่ทำ:** รับเงินเป็นโหมดสาธิต (ไม่ต่อ gateway — ต่อจริงต้องแตก `takePayment()` เป็นสองขั้น) ·
 e-Tax ตัดออก · แยกบิล · บทที่ 14 สต็อก · Refund · `costPrice`/กำไรขั้นต้น · ปุ่มส่วนลดแบบกรอกเอง

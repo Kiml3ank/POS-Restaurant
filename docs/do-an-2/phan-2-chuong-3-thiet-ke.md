@@ -76,6 +76,7 @@ Hệ thống được chia thành các module nghiệp vụ chính như sau, tư
 
 - Tính hóa đơn theo đúng thứ tự phí dịch vụ trước, thuế sau, toàn bộ bằng số nguyên
 - Thanh toán bằng tiền mặt hoặc mã QR (chế độ minh họa), có cơ chế chống thanh toán trùng
+- Sau khi thanh toán bằng mã QR, khách xem phiếu thanh toán trên điện thoại và tải về dưới dạng ảnh
 - Phát hành hóa đơn với số thứ tự liên tục theo chi nhánh, lưu cố định thông tin người bán tại thời điểm phát hành; hỗ trợ in lại
 
 #### 3.3.7. Module quản lý nhân viên
@@ -98,7 +99,7 @@ Hệ thống được chia thành các module nghiệp vụ chính như sau, tư
 
 ### 3.4. Thiết kế cơ sở dữ liệu
 
-Cơ sở dữ liệu được thiết kế trên PostgreSQL thông qua Prisma ORM. **Toàn bộ cột lưu giá trị tiền tệ đều dùng kiểu số nguyên (Int)**, biểu diễn theo đơn vị nhỏ nhất của tiền tệ (ví dụ 6000 = 60.000 ₫ hoặc 60,00 ฿ tùy chi nhánh), **không sử dụng kiểu số thực/thập phân** cho bất kỳ giá trị tiền nào, nhằm loại bỏ hoàn toàn sai số làm tròn trong tính toán tài chính — đây là nguyên tắc thiết kế bắt buộc xuyên suốt toàn bộ hệ thống.
+Cơ sở dữ liệu được thiết kế trên PostgreSQL thông qua Prisma ORM. **Toàn bộ cột lưu giá trị tiền tệ đều dùng kiểu số nguyên (Int)**, biểu diễn theo đơn vị nhỏ nhất của tiền tệ (ví dụ 6000 = ₭6,000, 6.000 ₫ hoặc ฿60.00 tùy tiền tệ của chi nhánh), **không sử dụng kiểu số thực/thập phân** cho bất kỳ giá trị tiền nào, nhằm loại bỏ hoàn toàn sai số làm tròn trong tính toán tài chính — đây là nguyên tắc thiết kế bắt buộc xuyên suốt toàn bộ hệ thống.
 
 #### 3.4.1. Bảng BRANCH (Chi nhánh)
 

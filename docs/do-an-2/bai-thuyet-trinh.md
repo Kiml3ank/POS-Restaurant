@@ -31,7 +31,7 @@ không cần dán nguyên đoạn văn dài như trong báo cáo.
 - Khảo sát quy trình vận hành thực tế một nhà hàng phục vụ tại bàn
 - Phân tích nghiệp vụ → thiết kế mô hình dữ liệu → xây dựng theo từng module
 - Phát triển lặp (iterative): hoàn thiện và kiểm thử từng module trước khi sang module tiếp
-- Kiểm thử tự động trên cơ sở dữ liệu thật (811 kịch bản) + kiểm thử giao diện qua trình duyệt thật
+- Kiểm thử tự động trên cơ sở dữ liệu thật (29 bộ, 1.495 phép kiểm tra) + kiểm thử giao diện qua trình duyệt thật
 
 ---
 
@@ -115,7 +115,7 @@ Dán vào plantuml.com/plantuml để lấy ảnh PNG.
 - Xem thực đơn theo danh mục, chọn món kèm tùy chọn
 - Giỏ hàng lưu phía máy chủ — không mất khi tải lại trang
 - Theo dõi trạng thái đơn hàng theo thời gian thực
-- *Lưu ý khi trình bày:* nêu rõ hiện dùng đường dẫn riêng của bàn, ảnh mã QR để quét chưa được sinh ra (hạng mục còn thiếu)
+- Quét mã QR in tại bàn; gọi thanh toán, trả tiền qua QR minh họa và tải phiếu thanh toán về điện thoại
 
 ### Slide 11 — Màn hình nhân viên phục vụ/thu ngân (`/pos`)
 
@@ -144,12 +144,12 @@ Dán vào plantuml.com/plantuml để lấy ảnh PNG.
 - 4 màn hình hoàn chỉnh, phối hợp thời gian thực trên cùng dữ liệu
 - Tính tiền chính xác tuyệt đối, có kiểm thử xác nhận bằng số liệu thực tế
 - Phân quyền 5 vai trò + nhật ký kiểm toán đầy đủ
-- 811 kịch bản kiểm thử tự động, chạy trên cơ sở dữ liệu thật
+- 29 bộ kiểm thử tự động (1.495 phép kiểm tra), chạy trên cơ sở dữ liệu thật
 
 ### Slide 15 — Hạn chế & hướng phát triển
 
-- Chưa sinh ảnh mã QR thật; chưa có module tồn kho đầy đủ; thanh toán còn ở chế độ minh họa
-- Hướng phát triển: tích hợp cổng thanh toán thật, báo cáo đóng ca, tồn kho, và tích hợp AI (gợi ý món, trợ lý báo cáo bằng ngôn ngữ tự nhiên, phát hiện bất thường trên nhật ký kiểm toán)
+- Chưa có module tồn kho đầy đủ; thanh toán còn ở chế độ minh họa; giao diện tiếng Lào chưa hoàn thiện
+- Hướng phát triển: tích hợp cổng thanh toán thật, tách hóa đơn, tồn kho, và tích hợp AI (gợi ý món, trợ lý báo cáo bằng ngôn ngữ tự nhiên, phát hiện bất thường trên nhật ký kiểm toán)
 
 ### Slide 16 — Cảm ơn / Hỏi đáp
 
