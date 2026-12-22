@@ -542,9 +542,14 @@ async function main() {
  * ค่าเดิมของสาขาถูกคืนใน finally เสมอ แม้เคสจะพัง
  */
 async function runVietnamCase(branchId: string, cashierId: string) {
-  const original = await prisma.branch.findUniqueOrThrow({ where: { id: branchId } });
+  const original = await prisma.branch.findUniqueOrThrow({
+    where: { id: branchId },
+    include: { tenant: { select: { menuCurrency: true } } },
+  });
 
   try {
+    // ราคาเมนูเชนต้องเป็นสกุลเดียวกับสาขา ไม่งั้นทุกจานเป็น no_price แล้วบิลว่าง (เมนูเชนเป็นกีบตั้งแต่ 2026-12-22)
+    await prisma.tenant.update({ where: { id: original.tenantId }, data: { menuCurrency: "VND" } });
     await prisma.branch.update({
       where: { id: branchId },
       data: {
@@ -605,6 +610,10 @@ async function runVietnamCase(branchId: string, cashierId: string) {
     );
   } finally {
     await resetTable(TABLE_ID);
+    await prisma.tenant.update({
+      where: { id: original.tenantId },
+      data: { menuCurrency: original.tenant.menuCurrency },
+    });
     await prisma.branch.update({
       where: { id: branchId },
       data: {

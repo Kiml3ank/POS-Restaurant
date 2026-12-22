@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 
 import { useT } from "@/components/i18n-provider";
 import { SubmitButton } from "@/components/submit-button";
@@ -14,6 +14,8 @@ export function OpenShiftForm() {
     openShiftAction,
     IDLE_FORM_STATE,
   );
+  // คุมค่าเอง — React ล้างฟอร์มหลัง action ทุกครั้ง แม้ action คืน error (ดู CloseShiftForm)
+  const [openingFloat, setOpeningFloat] = useState("");
 
   const { t } = useT();
 
@@ -23,6 +25,8 @@ export function OpenShiftForm() {
         <span className="kicker">{t("pos.shift.openingFloatLabel")}</span>
         <input
           name="openingFloat"
+          value={openingFloat}
+          onChange={(event) => setOpeningFloat(event.target.value)}
           type="text"
           inputMode="decimal"
           required
@@ -63,6 +67,12 @@ export function CloseShiftForm({
     closeShiftAction,
     IDLE_FORM_STATE,
   );
+  /**
+   * คุมค่าเอง: React ล้างช่องที่ไม่ได้คุมหลัง action เสมอ แม้คืน error — นับเงินไม่ตรงแล้วลืมหมายเหตุ
+   * ยอดที่พิมพ์ไว้หายไปด้วย เติมแค่หมายเหตุแล้วกดซ้ำจึงปิดกะไม่ได้ (ผู้ใช้เจอ 2026-12-22)
+   */
+  const [countedCash, setCountedCash] = useState("");
+  const [note, setNote] = useState("");
 
   const { t } = useT();
 
@@ -82,6 +92,8 @@ export function CloseShiftForm({
           <span className="kicker">{t("pos.shift.countedLabel")}</span>
           <input
             name="countedCash"
+            value={countedCash}
+            onChange={(event) => setCountedCash(event.target.value)}
             type="text"
             inputMode="decimal"
             required
@@ -93,6 +105,8 @@ export function CloseShiftForm({
           <span className="kicker">{t("pos.shift.noteLabel")}</span>
           <input
             name="note"
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
             type="text"
             maxLength={200}
             placeholder={t("pos.shift.notePlaceholder")}

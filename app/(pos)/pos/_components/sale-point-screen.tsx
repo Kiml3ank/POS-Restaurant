@@ -348,7 +348,7 @@ export async function SalePointScreen({
                 <p className="kicker mb-3">
                   {activeCategory.name} · {tc("common.items", activeCategory.items.length)}
                 </p>
-                <ul className="ink-grid ink-grid-sparse grid-cols-1 sm:grid-cols-2 xl:grid-cols-3">
+                <ul className="ink-grid ink-grid-sparse grid-cols-1 sm:grid-cols-2 2xl:grid-cols-3">
                   {activeCategory.items.map((item) => (
                     <li key={item.id}>
                       <Link

@@ -103,14 +103,23 @@ async function cleanup(tenantId: string) {
 
 async function main() {
   const hq: MenuBranch = await seedHqBranch();
-  const q7: MenuBranch = await prisma.branch.findFirstOrThrow({
+  const q7Original = await prisma.branch.findFirstOrThrow({
     where: { code: SEED_SECOND_CODE, tenant: { slug: SEED_TENANT_SLUG } },
+    include: { tenant: { select: { menuCurrency: true } } },
   });
   const tenantId = hq.tenantId;
+  const { menuCurrency } = q7Original.tenant;
 
   await cleanup(tenantId);
 
   try {
+    // ชุดนี้ทดสอบเมนูเชนที่ขายได้ทั้งสองร้าน — Q7 ของ seed เป็น VND แต่เมนูเชนเป็นกีบ (2026-12-22)
+    // จึงตั้ง Q7 เป็นสกุลเดียวกับเชนชั่วคราว แล้วคืนใน finally · เคสคนละสกุลอยู่ที่ A9/A10
+    const q7: MenuBranch = await prisma.branch.update({
+      where: { id: q7Original.id },
+      data: { currency: menuCurrency },
+    });
+
     console.log("\n── A. ด่านเดียวที่ตัดสินราคา (menu-resolve.ts) ─────────────────\n");
 
     const cat = await prisma.menuCategory.create({
@@ -184,11 +193,11 @@ async function main() {
     await prisma.menuItem.update({ where: { id: chainItem.id }, data: { isAvailable: true } });
 
     // ร้านคนละสกุล: ใช้ branch ที่เปลี่ยนสกุลในหน่วยความจำ ไม่แตะแถว Q7 จริง
-    const q7Lak: MenuBranch = { ...q7, currency: "LAK" };
+    const q7Foreign: MenuBranch = { ...q7, currency: menuCurrency === "VND" ? "LAK" : "VND" };
     check(
       "A9 ร้านคนละสกุลไม่มีราคาเชน → no_price · ราคาร้านที่ตั้งไว้ใช้ได้",
-      (await find(q7Lak, dessert.id))?.reasons.includes("no_price") === true &&
-        (await find(q7Lak, chainItem.id))?.price === 55_000,
+      (await find(q7Foreign, dessert.id))?.reasons.includes("no_price") === true &&
+        (await find(q7Foreign, chainItem.id))?.price === 55_000,
     );
 
     const group = await prisma.modifierGroup.create({
@@ -203,11 +212,11 @@ async function main() {
     await prisma.menuItemModifierGroup.create({ data: { menuItemId: chainItem.id, modifierGroupId: group.id } });
 
     const mods = async (branch: MenuBranch) => (await find(branch, chainItem.id))?.groups[0]?.modifiers ?? [];
-    const lakMods = await mods(q7Lak);
+    const foreignMods = await mods(q7Foreign);
     check(
       "A10 ตัวเลือกฟรี (0) ใช้ได้ข้ามสกุล · ตัวเลือกเสียเงินไม่มีราคา",
-      lakMods.find((m) => m.id === free.id)?.sellable === true &&
-        lakMods.find((m) => m.id === paid.id)?.reasons.includes("no_price") === true,
+      foreignMods.find((m) => m.id === free.id)?.sellable === true &&
+        foreignMods.find((m) => m.id === paid.id)?.reasons.includes("no_price") === true,
     );
 
     await prisma.modifierBranchSetting.create({ data: { modifierId: paid.id, branchId: q7.id, price: 12_000 } });
@@ -481,6 +490,7 @@ async function main() {
       !managerMove.ok && managerMove.errorKey === "error.cannot_edit_chain_menu",
     );
   } finally {
+    await prisma.branch.update({ where: { id: q7Original.id }, data: { currency: q7Original.currency } });
     await cleanup(tenantId);
   }
 

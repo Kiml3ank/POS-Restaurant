@@ -6,6 +6,7 @@ import { PrismaClient } from "../lib/generated/prisma/client";
 import { hashPin } from "../lib/server/pin";
 import { DOCUMENT_SERIES } from "../lib/receipt";
 import { DISH_TRANSLATIONS } from "./seed-dish-translations";
+import { writeLaoMenu } from "./seed-lao-menu";
 
 /**
  * Seed สำหรับ dev — 1 เชน 2 สาขา (เมนูเป็นของเชน ทั้งสองร้านใช้ร่วมกัน · Q7 ไม่มีสถานี DESSERT จึงขายของหวานไม่ได้)
@@ -15,7 +16,7 @@ import { DISH_TRANSLATIONS } from "./seed-dish-translations";
  * ไม่ห่อ $transaction เพราะไม่ใช่ธุรกรรมทางธุรกิจที่ต้อง atomic — ถ้าพังกลางทาง
  * สั่งซ้ำได้เลย (ต่างจากการย้าย/รวมโต๊ะในบทที่ 9 ที่ต้องเป็น transaction เดียวจริง ๆ)
  *
- * ── ร้านเวียดนาม ราคาเป็นดอง (งาน i18n + VND 2026-09) ──────────────────────
+ * ── ร้านในเวียงจันทน์ ราคาเป็นกีบ (2026-12-22 · เดิมเป็นดอง ตัวเลขเท่าเดิม) ──────────────────────
  * ข้อมูลเมนูเป็นภาษาเวียดนามภาษาเดียว (เป็น "ข้อมูล" ไม่ใช่ "กรอบ" — ไม่แปลตามปุ่ม)
  * **id ทุกตัวคงเดิม** แม้ชื่อ id จะมาจากเมนูไทยชุดก่อน (seed-item-krapao ฯลฯ)
  * เพราะสคริปต์ smoke และเครื่องมือ dev อ้างถึง id พวกนี้ตรง ๆ
@@ -43,8 +44,8 @@ const CATEGORIES = [
 ];
 
 /**
- * ⚠ ราคาทุกค่าเป็น **ดองเต็มจำนวน** — VND ไม่มีหน่วยย่อย `45000` คือ `45.000 ₫`
- * ไม่ใช่ 450 ₫ (ดู minorUnitsPerMajor ใน lib/money.ts) ห้ามมีเศษแบบสตางค์เด็ดขาด
+ * ⚠ ราคาทุกค่าเป็น **กีบเต็มจำนวน** — LAK ไม่มีหน่วยย่อย `45000` คือ `₭45,000`
+ * ไม่ใช่ ₭450 (ดู minorUnitsPerMajor ใน lib/money.ts) ห้ามมีเศษแบบสตางค์เด็ดขาด
  *
  * ⚠ `sortOrder` ของตัวเลือกมาจาก **ลำดับในอาร์เรย์** (loop ใช้ index)
  * การแทรกตัวเลือกใหม่กลางอาร์เรย์จึงเลื่อนเลขของตัวที่อยู่ถัดไป — ตัวเลือกที่
@@ -712,8 +713,8 @@ async function main() {
     create: {
       id: "seed-tenant",
       slug: TENANT_SLUG,
-      // ราคาเมนูเชนเป็นดอง (ร้านแรก HQ เป็น VND) — ไม่อยู่ใน update: ห้ามเปลี่ยนสกุลของราคาที่มีอยู่แล้ว
-      menuCurrency: "VND",
+      // ราคาเมนูเชนเป็นกีบ (ร้านแรก HQ เป็น LAK · สาขา Q7 ที่เป็น VND จึงยังไม่มีราคา) — ไม่อยู่ใน update: ห้ามเปลี่ยนสกุลของราคาที่มีอยู่แล้ว
+      menuCurrency: "LAK",
       name: SELLER.tenantName,
       taxId: SELLER.taxId,
     },
@@ -754,10 +755,10 @@ async function main() {
        */
       pricesIncludeVat: false,
       /**
-       * ⚠ VND ไม่มีหน่วยย่อย — 45000 คือ 45.000 ₫ ราคาทุกตัวข้างบนเป็นดองเต็มจำนวน
+       * ⚠ LAK ไม่มีหน่วยย่อย — 45000 คือ ₭45,000 ราคาทุกตัวข้างบนเป็นกีบเต็มจำนวน
        * เขียนไว้ตรง ๆ เพราะสกุลเงินเป็นสิ่งที่ "ต้องตั้งใจเลือก" ไม่ใช่ค่าที่ปล่อยผ่าน
        */
-      currency: "VND",
+      currency: "LAK",
       /**
        * ⚠ ตัวนี้ลืมง่ายที่สุดในไฟล์ — timezone คุม branchDayKey() ซึ่งใช้ทั้งกับ
        * เลขบิลรายวัน (orderNumber) และ unique key ของเลขคิว [branchId, queueDay, queueNumber]
@@ -845,6 +846,11 @@ async function main() {
         create: { menuItemId: itemData.id, modifierGroupId, sortOrder: index },
       });
     }
+  }
+
+  // หมวดอาหารลาว ราคาเป็นกีบ — ฐานเก่าที่เมนูเชนยังเป็นสกุลอื่นข้ามไป (ราคาจะผิดความหมาย)
+  if (tenant.menuCurrency === "LAK") {
+    await writeLaoMenu(prisma, tenant.id);
   }
 
   for (const table of TABLES) {
@@ -959,11 +965,11 @@ async function main() {
     ].join("\n"),
   );
 
-  // ฐานเก่าที่สร้างก่อนเปลี่ยนเป็นร้านเวียดนาม — upsert ไม่เขียนทับสกุลเงิน (ดูเหตุผลข้างบน)
-  // ราคาเมนูใหม่เป็นดองเต็มจำนวน ถ้าสาขายังเป็นบาท 65000 จะกลายเป็น ฿650.00
-  if (branch.currency !== "VND") {
+  // ฐานเก่าที่สร้างก่อนเปลี่ยนเป็นกีบ — upsert ไม่เขียนทับสกุลเงิน (ดูเหตุผลข้างบน)
+  // ราคาเมนูใหม่เป็นกีบเต็มจำนวน ถ้าสาขายังเป็นบาท 65000 จะกลายเป็น ฿650.00
+  if (branch.currency !== "LAK") {
     console.warn(
-      `\n⚠ สาขานี้ยังเป็น ${branch.currency} แต่ราคาใน seed เป็นดอง — สั่ง npm run db:reset ` +
+      `\n⚠ สาขานี้ยังเป็น ${branch.currency} แต่ราคาใน seed เป็นกีบ — สั่ง npm run db:reset ` +
         "แล้ว npx prisma migrate dev และ npm run db:seed ใหม่",
     );
   }

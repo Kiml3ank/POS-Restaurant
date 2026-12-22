@@ -66,7 +66,7 @@ const SEED_CODES = Object.values(SEED_STAFF).map((staff) => staff.code);
 const TEMP_OWNER_CODE = "S-OWN";
 const Q7_TABLE_ID = "seed-q7-table-c1";
 
-/** สาขาที่ชุดนี้สร้างผ่าน createBranch() — สกุล LAK เพื่อให้หน้าเชนมีสองสกุลเงินจริง */
+/** สาขาที่ชุดนี้สร้างผ่าน createBranch() — คนละสกุลกับเมนูเชน เพื่อให้หน้าเชนมีสองสกุลเงินจริงและเมนูเชนไม่มีราคาที่นี่ */
 const SMOKE_BRANCH_CODE = "SMK";
 
 /**
@@ -544,7 +544,12 @@ async function main() {
     });
     const ownerAtHq = ownerHqRow as CurrentStaff;
 
-    const validInput = { name: "Chi nhánh thử", code: "smk", currency: "LAK", timezone: "Asia/Vientiane" };
+    const { menuCurrency } = await prisma.tenant.findUniqueOrThrow({
+      where: { id: hq.tenantId },
+      select: { menuCurrency: true },
+    });
+    const smkCurrency = menuCurrency === "LAK" ? "VND" : "LAK";
+    const validInput = { name: "Chi nhánh thử", code: "smk", currency: smkCurrency, timezone: "Asia/Vientiane" };
     const byManager = await createBranch(managerActor, validInput);
     check("ผู้จัดการเพิ่มสาขาไม่ได้", !byManager.ok && byManager.errorKey === "error.cannot_manage_chain");
 
