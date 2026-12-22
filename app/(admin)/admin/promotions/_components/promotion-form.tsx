@@ -30,6 +30,7 @@ type Promotion = {
   id: string;
   name: string;
   nameEn: string;
+  nameLo: string;
   kind: "PERCENT" | "AMOUNT";
   value: number;
   startDay: string;
@@ -94,7 +95,7 @@ export function PromotionForm({
       <form action={formAction} className="panel flex flex-col gap-5 p-5">
         {promotion ? <input type="hidden" name="id" value={promotion.id} /> : null}
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-3">
           <label className="flex flex-col gap-1">
             <span className="kicker">{t("admin.promo.name")}</span>
             <input name="name" required maxLength={80} defaultValue={promotion?.name ?? ""} className="input h-12" />
@@ -102,6 +103,10 @@ export function PromotionForm({
           <label className="flex flex-col gap-1">
             <span className="kicker">{t("admin.promo.nameEn")}</span>
             <input name="nameEn" maxLength={80} defaultValue={promotion?.nameEn ?? ""} className="input h-12" />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="kicker">{t("admin.i18n.nameLo")}</span>
+            <input name="nameLo" lang="lo" maxLength={80} defaultValue={promotion?.nameLo ?? ""} className="input h-12" />
           </label>
         </div>
 

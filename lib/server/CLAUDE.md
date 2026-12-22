@@ -132,7 +132,7 @@
   · **ห้ามดึงคอลัมน์ `data` ในลิสต์** · เป็น Route Handler ไม่ใช่ Server Action (action จำกัด body 1 MB)
 - **แปลชื่อเมนูรายจาน (`dish-translate.ts` · 2026-11-07):** ภาษา `DISH_LANGUAGES` (th/lo/zh/ko) **ไม่ใช่ภาษาจอ** — เก็บในคอลัมน์ `translations`
   เดียวกับ `en` · `translateDish()` **ไม่เขียนฐาน** คืนข้อความให้ฟอร์มเติม เจ้าของกดบันทึกเอง · ลูกค้าอ่านของที่บันทึกแล้ว (ไม่เรียก AI ตอนกด)
-  · ไม่มี `ANTHROPIC_API_KEY` = `error.ai_not_configured` · `buildMenuTranslations()` **แทนที่ทั้งคอลัมน์** — ฟอร์มเมนูต้องส่งทุกภาษา
+  · ไม่มี `ANTHROPIC_API_KEY` = `error.ai_not_configured` · การบันทึกผ่าน `applyTranslationPatch()` — ภาษา/ช่องที่ไม่ได้ส่ง = คงเดิม · ว่าง = ลบช่องนั้น · `null` = ล้างทั้งหมด (ห้ามแทนที่ทั้งคอลัมน์ — เคยลบชื่อลาว 2026-12-22)
 - `menu-admin.ts` แยกจาก `menu.ts` เด็ดขาด (ไฟล์หลังกรอง `isAvailable` ทุกชั้นให้ลูกค้า — ห้ามรวมเป็น flag)
 - ลบได้เฉพาะของที่ไม่เคยถูกใช้ (นับ `OrderItem`/`OrderItemModifier` ก่อน) ที่เหลือปิดขาย · `minSelect` > จำนวนตัวเลือก = ปฏิเสธ
   · `sortOrder` ไม่มี unique → เขียนเลขใหม่ทั้งชุด · AuditLog เก็บราคาก่อน-หลังเสมอแม้ไม่เปลี่ยน

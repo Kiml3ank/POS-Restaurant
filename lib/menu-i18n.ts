@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, LOCALES, type Locale } from "@/lib/i18n/locales";
+import { LOCALES, type Locale } from "@/lib/i18n/locales";
 
 /**
  * ชื่อเมนูหลายภาษา (2026-09-26 · ผู้ใช้เจอว่ากด EN บนหน้าลูกค้าแล้วชื่อเมนู/ตัวเลือกไม่เปลี่ยน)
@@ -15,6 +15,9 @@ import { DEFAULT_LOCALE, LOCALES, type Locale } from "@/lib/i18n/locales";
  */
 
 export type MenuTextField = "name" | "description";
+
+/** ภาษาของ `name` หลักในฐาน — ไม่ผูกกับภาษาตั้งต้นของจอ (`DEFAULT_LOCALE`) ซึ่งเปลี่ยนได้ */
+export const MENU_BASE_LOCALE: Locale = "vi";
 
 /**
  * ภาษา "เฉพาะชื่อเมนู" (feedback อาจารย์ 2026-11-07 ข้อ 5) — **ไม่ใช่ภาษาของหน้าจอ**
@@ -47,6 +50,9 @@ type TranslationKey = Locale | DishLanguage;
 
 export type MenuTranslations = Partial<Record<TranslationKey, Partial<Record<MenuTextField, string>>>>;
 
+/** ค่าจากฟอร์ม — ภาษา/ช่องที่ **ไม่ได้ส่ง** = คงเดิม · ส่งค่าว่าง = ลบช่องนั้น */
+export type TranslationPatch = Partial<Record<TranslationKey, Partial<Record<MenuTextField, string | null | undefined>>>>;
+
 /** ชื่อแปลยาวสุดเท่าชื่อหลัก (กันข้อความยาวเกินจอมือถือ · ไม่ใช่ความปลอดภัย) */
 export const MENU_TRANSLATION_MAX = { name: 120, description: 500 } as const;
 
@@ -66,14 +72,14 @@ export function readMenuTranslation(translations: unknown, locale: TranslationKe
   return typeof value === "string" && value.trim() !== "" ? value : null;
 }
 
-/** ข้อความที่แสดงตามภาษา — ภาษาหลัก (`DEFAULT_LOCALE`) ใช้ `base` เสมอ · ภาษาอื่นไม่มีคำแปล = `base` */
+/** ข้อความที่แสดงตามภาษา — ภาษาหลัก (`MENU_BASE_LOCALE`) ใช้ `base` เสมอ · ภาษาอื่นไม่มีคำแปล = `base` */
 export function localizedMenuText<T extends string | null>(
   base: T,
   translations: unknown,
   locale: Locale | undefined,
   field: MenuTextField = "name",
 ): T | string {
-  if (!locale || locale === DEFAULT_LOCALE) {
+  if (!locale || locale === MENU_BASE_LOCALE) {
     return base;
   }
 
@@ -82,15 +88,12 @@ export function localizedMenuText<T extends string | null>(
 
 /**
  * รวมค่าจากฟอร์มเป็น Json ที่เก็บได้ — ช่องว่าง = ไม่มีคำแปลภาษานั้น · ไม่มีเลยสักช่อง = `null`
- * เก็บเฉพาะภาษาใน `LOCALES` (ยกเว้นภาษาหลัก `DEFAULT_LOCALE`) และ `DISH_LANGUAGES` — คีย์อื่นถูกทิ้ง
- *
- * ⚠ ผลลัพธ์ **แทนที่ทั้งคอลัมน์** — ฟอร์มที่บันทึกเมนูต้องส่งทุกภาษาที่มีช่อง ไม่งั้นคำแปลภาษาที่ไม่ได้ส่งหาย
+ * เก็บเฉพาะภาษาใน `LOCALES` (ยกเว้นภาษาหลัก `MENU_BASE_LOCALE`) และ `DISH_LANGUAGES` — คีย์อื่นถูกทิ้ง
+ * · การบันทึกจากฟอร์มใช้ `applyTranslationPatch()` ซึ่งไม่ลบภาษาที่ฟอร์มไม่ได้ส่ง
  */
-export function buildMenuTranslations(
-  input: Partial<Record<TranslationKey, Partial<Record<MenuTextField, string | null | undefined>>>>,
-): MenuTranslations | null {
+export function buildMenuTranslations(input: TranslationPatch): MenuTranslations | null {
   const out: MenuTranslations = {};
-  const keys: TranslationKey[] = [...LOCALES.filter((locale) => locale !== DEFAULT_LOCALE), ...DISH_LANGUAGES];
+  const keys: TranslationKey[] = [...LOCALES.filter((locale) => locale !== MENU_BASE_LOCALE), ...DISH_LANGUAGES];
 
   for (const locale of keys) {
     const fields: Partial<Record<MenuTextField, string>> = {};
@@ -104,6 +107,28 @@ export function buildMenuTranslations(
   }
 
   return Object.keys(out).length > 0 ? out : null;
+}
+
+/**
+ * เขียนค่าจากฟอร์มทับคำแปลเดิม **เฉพาะช่องที่ฟอร์มส่งมา** — ฟอร์มที่มีแค่ช่อง EN ต้องไม่ลบชื่อลาว
+ * (เคยลบ: ฟอร์มหมวด/กลุ่ม/โปรแทนที่ทั้งคอลัมน์ · เจอ 2026-12-22) · `current` มาจากฐาน ห้ามเชื่อรูปร่าง
+ */
+export function applyTranslationPatch(current: unknown, patch: TranslationPatch): MenuTranslations | null {
+  const merged: TranslationPatch = {};
+
+  for (const key of [...LOCALES, ...DISH_LANGUAGES] as TranslationKey[]) {
+    merged[key] = {
+      name: readMenuTranslation(current, key, "name"),
+      description: readMenuTranslation(current, key, "description"),
+    };
+
+    for (const field of ["name", "description"] as const) {
+      const value = patch[key]?.[field];
+      if (value !== undefined) merged[key][field] = value;
+    }
+  }
+
+  return buildMenuTranslations(merged);
 }
 
 /** คำแปลเฉพาะเมนูที่มีอยู่จริง (มีชื่อแปล) ตามลำดับ `DISH_LANGUAGES` — ปุ่ม "แปลเมนู" ของลูกค้าแสดงเฉพาะภาษาเหล่านี้ */

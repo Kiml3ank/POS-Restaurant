@@ -447,6 +447,7 @@ async function sectionD(fx: Fixture, usedPromotionId: string) {
   const input = (over: Partial<PromotionInput> = {}): PromotionInput => ({
     name: "Giờ vàng",
     nameEn: "Happy hour",
+    nameLo: "ຊົ່ວໂມງທອງ",
     kind: "PERCENT",
     value: 2_000,
     startDay: "2026-01-01",
@@ -468,7 +469,7 @@ async function sectionD(fx: Fixture, usedPromotionId: string) {
   const id = created.ok ? created.id : "";
   const row = await prisma.promotion.findUnique({ where: { id }, include: { categories: true } });
   check("บันทึกค่าครบ + tenantId จาก staff", row?.tenantId === fx.tenant.id && row.value === 2_000 && row.categories.length === 1);
-  check("บันทึกชื่ออังกฤษใน translations", JSON.stringify(row?.translations) === JSON.stringify({ en: { name: "Happy hour" } }));
+  check("บันทึกชื่ออังกฤษ + ลาวใน translations", JSON.stringify(row?.translations) === JSON.stringify({ en: { name: "Happy hour" }, lo: { name: "ຊົ່ວໂມງທອງ" } }));
   check("AuditLog promotion.create", (await prisma.auditLog.count({ where: { action: "promotion.create", entityId: id } })) === 1);
 
   const bad = async (over: Partial<PromotionInput>, key: string, label: string) => {
@@ -535,7 +536,7 @@ async function sectionD(fx: Fixture, usedPromotionId: string) {
   check("ผู้จัดการอ่านรายการได้ · สถานะ off", list.find((r) => r.id === id)?.status === "off");
   check("รายการไม่ปนโปรของเชนอื่น", !list.some((r) => r.id === otherTenantPromo.id));
   const edit = await getPromotionForEdit(fx.owner, id);
-  check("อ่านเพื่อแก้: nameEn + branchIds", edit?.nameEn === "Happy hour" && edit.branchIds.join() === fx.vn.id);
+  check("อ่านเพื่อแก้: nameEn + nameLo + branchIds", edit?.nameEn === "Happy hour" && edit.nameLo === "ຊົ່ວໂມງທອງ" && edit.branchIds.join() === fx.vn.id);
 
   const unused = await deletePromotion(fx.owner, id);
   check(

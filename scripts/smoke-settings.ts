@@ -1,5 +1,6 @@
 import "dotenv/config";
 
+import { branchTranslatedName } from "@/lib/branch-name";
 import { canEditSettings, canEditTaxSettings } from "@/lib/rbac";
 import { getTableBill } from "@/lib/server/billing";
 import { addToCart, placeOrder } from "@/lib/server/cart";
@@ -292,6 +293,23 @@ async function main() {
       afterInfo.tenant.taxId === "0105561000000",
       String(afterInfo.tenant.taxId),
     );
+    // ชื่อลาวของสาขา (2026-12-22): เขียนลาวแล้วชื่ออังกฤษต้องอยู่ · ไม่ส่ง = คงเดิม · ว่าง = ลบ
+    const branchNames = async (extra: { branchNameLo?: string }) => {
+      await updateBusinessInfo(owner, {
+        tenantName: "ร้านทดสอบตั้งค่า", taxId: "0105561000000", branchName: original.name,
+        addressLine: "123 ถนนทดสอบ", phone: "02-111-2222", receiptFooter: "ขอบคุณครับ · Wi-Fi: posdemo", ...extra,
+      });
+      const { translations } = await prisma.branch.findUniqueOrThrow({ where: { id: branchId }, select: { translations: true } });
+      return { en: branchTranslatedName(translations, "en"), lo: branchTranslatedName(translations, "lo") };
+    };
+    const enBefore = branchTranslatedName(original.translations, "en");
+    const loBefore = branchTranslatedName(original.translations, "lo");
+    const withLao = await branchNames({ branchNameLo: "ສາຂາທົດສອບ" });
+    const untouched = await branchNames({});
+    const blank = await branchNames({ branchNameLo: "" });
+    check("ชื่อลาวของสาขาบันทึกได้ ชื่ออังกฤษไม่หาย", withLao.lo === "ສາຂາທົດສອບ" && withLao.en === enBefore, JSON.stringify(withLao));
+    check("ไม่ส่งชื่อลาว = คงเดิม · ส่งว่าง = ลบเฉพาะลาว", untouched.lo === "ສາຂາທົດສອບ" && blank.lo === "" && blank.en === enBefore);
+    await branchNames({ branchNameLo: loBefore });
     check("ข้อความท้ายใบถูกเก็บ", afterInfo.receiptFooter === "ขอบคุณครับ · Wi-Fi: posdemo");
     check(
       "ใบเสร็จที่ออกไปก่อนหน้ายัง snapshot ชื่อเดิมไว้ ไม่เปลี่ยนตาม",

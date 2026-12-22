@@ -178,6 +178,32 @@ async function main() {
     const fallback = findItem(await getCustomerMenu(owner.branch, "en"));
     check("ล้างแล้ว EN ตกกลับชื่อหลัก", fallback?.name === "I18N Cơm thử 2", fallback?.name);
 
+    // ── 4ข. แก้ภาษาเดียวแล้วภาษาอื่นต้องอยู่ครบ (2026-12-22 · ฟอร์มหมวด/กลุ่มเคยลบชื่อลาวทิ้งตอนบันทึก) ──
+    const nameOf = (row: { translations: unknown } | undefined, lang: "en" | "lo") =>
+      readMenuTranslation(row?.translations, lang, "name");
+    await upsertCategory(owner, { id: cat.id, name: "I18N Món thử", translations: { en: { name: "EN1" }, lo: { name: "ລາວ1" } } });
+    await upsertCategory(owner, { id: cat.id, name: "I18N Món thử", translations: { en: { name: "EN2" } } });
+    const catKept = await prisma.menuCategory.findUniqueOrThrow({ where: { id: cat.id } });
+    check("หมวด: แก้แค่ EN ชื่อลาวยังอยู่", nameOf(catKept, "en") === "EN2" && nameOf(catKept, "lo") === "ລາວ1", JSON.stringify(catKept.translations));
+    await upsertCategory(owner, { id: cat.id, name: "I18N Món thử", translations: { lo: { name: "  " } } });
+    const catBlank = await prisma.menuCategory.findUniqueOrThrow({ where: { id: cat.id } });
+    check("หมวด: ช่องลาวว่าง = ลบเฉพาะลาว", nameOf(catBlank, "en") === "EN2" && nameOf(catBlank, "lo") === null);
+
+    const readGroup = () => prisma.modifierGroup.findUniqueOrThrow({ where: { id: group.id }, include: { modifiers: { orderBy: { sortOrder: "asc" } } } });
+    const saveGroup = async (lang: "en" | "lo", text: string) => {
+      const current = await readGroup();
+      await upsertModifierGroup(owner, {
+        id: group.id, name: current.name, required: false, minSelect: 0, maxSelect: 1,
+        translations: { [lang]: { name: text } },
+        modifiers: current.modifiers.map((m) => ({ id: m.id, name: m.name, priceDeltaText: "0", translations: { [lang]: { name: text } } })),
+      });
+    };
+    await saveGroup("lo", "ລາວ2");
+    await saveGroup("en", "EN3");
+    const groupKept = await readGroup();
+    check("กลุ่ม + ตัวเลือก: แก้แค่ EN ชื่อลาวยังอยู่ทุกแถว",
+      [groupKept, ...groupKept.modifiers].every((row) => nameOf(row, "en") === "EN3" && nameOf(row, "lo") === "ລາວ2"));
+
     // ── 5. ชื่อบรรทัดบนจอพนักงาน (ทาง ก · 2026-11-25) ─────────────────────
     // ค่าที่คาดหวังอ่านจาก translations ในฐาน ไม่เขียนชื่อไว้เอง (ชื่อเปลี่ยนตาม seed)
     const [seedItem, seedMod] = await Promise.all([

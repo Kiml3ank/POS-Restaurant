@@ -5,7 +5,7 @@ import { Prisma } from "@/lib/generated/prisma/client";
 import type { PromotionKind } from "@/lib/generated/prisma/enums";
 import type { MessageParams } from "@/lib/i18n/translate";
 import type { MessageKey } from "@/lib/i18n/vi";
-import { buildMenuTranslations, readMenuTranslation } from "@/lib/menu-i18n";
+import { applyTranslationPatch, readMenuTranslation } from "@/lib/menu-i18n";
 import { promotionStatus } from "@/lib/promotion";
 import { canManagePromotions } from "@/lib/rbac";
 import { prisma } from "@/lib/server/db";
@@ -24,6 +24,7 @@ import type { CurrentStaff } from "@/lib/server/staff-session";
 export type PromotionInput = {
   name: string;
   nameEn: string;
+  nameLo: string;
   kind: PromotionKind;
   value: number;
   startDay: string;
@@ -158,8 +159,8 @@ async function guard(staff: CurrentStaff, input: PromotionInput): Promise<Failur
   return null;
 }
 
-function rowData(input: PromotionInput) {
-  const translations = buildMenuTranslations({ en: { name: input.nameEn } });
+function rowData(input: PromotionInput, current: unknown = null) {
+  const translations = applyTranslationPatch(current, { en: { name: input.nameEn }, lo: { name: input.nameLo } });
 
   return {
     name: input.name.trim(),
@@ -183,7 +184,7 @@ function linkData(input: PromotionInput) {
 }
 
 /** ค่าที่ลง AuditLog — ไม่ใช่ทั้งแถว (metadata ต้องเป็น Json ธรรมดา) */
-function auditSnapshot(input: Omit<PromotionInput, "nameEn" | "allBranches"> & { allBranches?: boolean }) {
+function auditSnapshot(input: Omit<PromotionInput, "nameEn" | "nameLo" | "allBranches"> & { allBranches?: boolean }) {
   return {
     name: input.name.trim(),
     kind: input.kind,
@@ -258,7 +259,7 @@ export async function updatePromotion(
     await tx.promotionItem.deleteMany({ where: { promotionId: id } });
     await tx.promotionCategory.deleteMany({ where: { promotionId: id } });
     await tx.promotionBranch.deleteMany({ where: { promotionId: id } });
-    await tx.promotion.update({ where: { id }, data: { ...rowData(input), ...linkData(input) } });
+    await tx.promotion.update({ where: { id }, data: { ...rowData(input, existing.translations), ...linkData(input) } });
     await writeAudit(tx, staff, "promotion.update", id, {
       before: auditSnapshot(existing),
       after: auditSnapshot(input),
@@ -341,6 +342,8 @@ export async function getPromotionForEdit(staff: CurrentStaff, id: string) {
     id: row.id,
     name: row.name,
     nameEn: readMenuTranslation(row.translations, "en", "name") ?? "",
+    nameLo: readMenuTranslation(row.translations, "lo", "name") ?? "",
+    translations: row.translations,
     kind: row.kind,
     value: row.value,
     startDay: row.startDay,

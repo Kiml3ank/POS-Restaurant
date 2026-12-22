@@ -1,7 +1,7 @@
 import "server-only";
 
-import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/locales";
-import { readMenuTranslation } from "@/lib/menu-i18n";
+import type { Locale } from "@/lib/i18n/locales";
+import { MENU_BASE_LOCALE, readMenuTranslation } from "@/lib/menu-i18n";
 import { prisma } from "@/lib/server/db";
 
 /**
@@ -24,7 +24,7 @@ export async function getLineNameTranslations(
   const items = new Map<string, string>();
   const modifiers = new Map<string, string>();
 
-  if (locale === DEFAULT_LOCALE || lines.length === 0) {
+  if (locale === MENU_BASE_LOCALE || lines.length === 0) {
     return { items, modifiers };
   }
 

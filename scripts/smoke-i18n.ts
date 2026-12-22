@@ -63,7 +63,7 @@ async function main() {
 
   console.log("\n── 2. isLocale / ค่าตั้งต้น ──────────────────────────────────\n");
 
-  check("ค่าตั้งต้นคือเวียดนาม", DEFAULT_LOCALE === "vi", DEFAULT_LOCALE);
+  check("ค่าตั้งต้นคืออังกฤษ (ผู้ใช้ตัดสิน 2026-12-22)", DEFAULT_LOCALE === "en", DEFAULT_LOCALE);
   check("รู้จักสองภาษา", LOCALES.length === 2, LOCALES.join(","));
   check("isLocale ผ่านเฉพาะค่าที่รู้จัก", isLocale("vi") && isLocale("en"));
   check(

@@ -2,7 +2,7 @@ import "server-only";
 
 import { Prisma } from "@/lib/generated/prisma/client";
 import type { Currency } from "@/lib/generated/prisma/enums";
-import type { MenuTranslations } from "@/lib/menu-i18n";
+import { applyTranslationPatch, type TranslationPatch } from "@/lib/menu-i18n";
 import { parseMoneyInput } from "@/lib/money";
 import { canEditChainMenu, canEditMenu, canToggleMenuAvailability } from "@/lib/rbac";
 import { REALTIME_EVENT_VERSION } from "@/lib/realtime-events";
@@ -65,12 +65,14 @@ const CHAIN_DENIED = { ok: false, errorKey: "error.cannot_edit_chain_menu" } as 
 
 /**
  * คำแปลชื่อเมนู (`lib/menu-i18n.ts`) — **undefined = ไม่แตะของเดิม** (ผู้เรียกที่ไม่รู้จักคำแปล เช่นสคริปต์เก่า ไม่ล้างให้) ·
- * null = ล้าง (Json nullable ต้องส่ง `Prisma.DbNull` ไม่ใช่ null ตรง ๆ) · object = บันทึก (ประกอบด้วย `buildMenuTranslations()` แล้ว)
+ * null = ล้าง (Json nullable ต้องส่ง `Prisma.DbNull` ไม่ใช่ null ตรง ๆ) · object = เขียนทับ **เฉพาะภาษา/ช่องที่ส่งมา** (`applyTranslationPatch()`)
  */
-function translationsData(translations: MenuTranslations | null | undefined) {
-  if (translations === undefined) {
+function translationsData(current: { translations: unknown } | null | undefined, patch: TranslationPatch | null | undefined) {
+  if (patch === undefined) {
     return {};
   }
+
+  const translations = patch === null ? null : applyTranslationPatch(current?.translations, patch);
 
   return { translations: translations === null ? Prisma.DbNull : (translations as Prisma.InputJsonValue) };
 }
@@ -428,7 +430,7 @@ export async function moveSortOrder(
  */
 export async function upsertCategory(
   staff: CurrentStaff,
-  input: { id: string | null; name: string; owner?: MenuOwner; translations?: MenuTranslations | null },
+  input: { id: string | null; name: string; owner?: MenuOwner; translations?: TranslationPatch | null },
 ): Promise<MenuAdminResult<{ id: string }>> {
   if (!canEditMenu(staff.role)) {
     return { ok: false, errorKey: "error.cannot_edit_category" as const };
@@ -458,7 +460,7 @@ export async function upsertCategory(
     if (existing) {
       await tx.menuCategory.update({
         where: { id: existing.id },
-        data: { name, ...translationsData(input.translations) },
+        data: { name, ...translationsData(existing, input.translations) },
       });
 
       await writeAudit(tx, staff, "menu.category.update", "category", existing.id, {
@@ -474,7 +476,7 @@ export async function upsertCategory(
       data: {
         ...ownerData(staff, owner),
         name,
-        ...translationsData(input.translations),
+        ...translationsData(null, input.translations),
         sortOrder: await nextSortOrder(tx, "category", staff.branch, owner, null),
       },
     });
@@ -500,7 +502,7 @@ export async function upsertMenuItem(
     imageUrl: string | null;
     basePriceText: string;
     owner?: MenuOwner;
-    translations?: MenuTranslations | null;
+    translations?: TranslationPatch | null;
   },
 ): Promise<MenuAdminResult<{ id: string }>> {
   if (!canEditMenu(staff.role)) {
@@ -585,7 +587,7 @@ export async function upsertMenuItem(
     stationCode,
     imageUrl: input.imageUrl,
     basePrice,
-    ...translationsData(input.translations),
+    ...translationsData(existing, input.translations),
   };
 
   const id = await prisma.$transaction(async (tx) => {
@@ -864,9 +866,9 @@ export async function upsertModifierGroup(
     required: boolean;
     minSelect: number;
     maxSelect: number;
-    modifiers: { id: string | null; name: string; priceDeltaText: string; translations?: MenuTranslations | null }[];
+    modifiers: { id: string | null; name: string; priceDeltaText: string; translations?: TranslationPatch | null }[];
     owner?: MenuOwner;
-    translations?: MenuTranslations | null;
+    translations?: TranslationPatch | null;
   },
 ): Promise<MenuAdminResult<{ id: string }>> {
   if (!canEditMenu(staff.role)) {
@@ -908,7 +910,7 @@ export async function upsertModifierGroup(
     id: string | null;
     name: string;
     priceDelta: number;
-    translations: MenuTranslations | null | undefined;
+    translations: TranslationPatch | null | undefined;
   }[] = [];
 
   for (const row of rows) {
@@ -942,7 +944,7 @@ export async function upsertModifierGroup(
       required: input.required,
       minSelect: input.minSelect,
       maxSelect: input.maxSelect,
-      ...translationsData(input.translations),
+      ...translationsData(existing, input.translations),
     };
 
     const groupId = existing
@@ -969,7 +971,7 @@ export async function upsertModifierGroup(
             name: row.name,
             priceDelta: row.priceDelta,
             sortOrder: index + 1,
-            ...translationsData(row.translations),
+            ...translationsData(current, row.translations),
           },
         });
         keptIds.push(current.id);
@@ -984,7 +986,7 @@ export async function upsertModifierGroup(
           name: row.name,
           priceDelta: row.priceDelta,
           sortOrder: index + 1,
-          ...translationsData(row.translations),
+          ...translationsData(null, row.translations),
         },
       });
       keptIds.push(created.id);

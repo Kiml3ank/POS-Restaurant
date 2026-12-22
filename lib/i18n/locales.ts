@@ -1,5 +1,6 @@
 /**
- * สองภาษาเท่านั้น — เวียดนามเป็นค่าตั้งต้น (ร้านอยู่เวียดนาม)
+ * สองภาษา — อังกฤษเป็นค่าตั้งต้นของเครื่องที่ยังไม่เคยเลือก (ผู้ใช้ตัดสิน 2026-12-22 · เดิมเวียดนาม)
+ * · คนละเรื่องกับภาษาของชื่อหลักในฐาน (`MENU_BASE_LOCALE` ใน lib/menu-i18n.ts = เวียดนาม)
  *
  * ไม่มีการเดาภาษาจาก Accept-Language และไม่มี region variant (vi-VN/en-US)
  * เพราะคนที่ยืนอยู่หน้าเครื่อง POS เป็นคนเลือกเอง ไม่ใช่เบราว์เซอร์ —
@@ -9,7 +10,7 @@ export const LOCALES = ["vi", "en"] as const;
 
 export type Locale = (typeof LOCALES)[number];
 
-export const DEFAULT_LOCALE: Locale = "vi";
+export const DEFAULT_LOCALE: Locale = "en";
 
 /**
  * cookie ที่ผู้ใช้แก้เองได้ จึงต้องตรวจก่อนใช้เสมอ **ห้าม cast**

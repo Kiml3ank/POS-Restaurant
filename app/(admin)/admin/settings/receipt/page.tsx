@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { branchEnglishName } from "@/lib/branch-name";
+import { branchTranslatedName } from "@/lib/branch-name";
 import { canEditChainInfo } from "@/lib/rbac";
 import { getSettings } from "@/lib/server/settings";
 
@@ -44,7 +44,8 @@ export default async function ReceiptSettingsPage() {
             tenantName={tenant.name}
             taxId={tenant.taxId}
             branchName={branch.name}
-            branchNameEn={branchEnglishName(branch.translations)}
+            branchNameEn={branchTranslatedName(branch.translations, "en")}
+            branchNameLo={branchTranslatedName(branch.translations, "lo")}
             addressLine={branch.addressLine}
             phone={branch.phone}
             receiptFooter={branch.receiptFooter}

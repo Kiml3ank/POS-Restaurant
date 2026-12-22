@@ -54,6 +54,7 @@ async function inputFromForm(formData: FormData, tenantId: string): Promise<Prom
   return {
     name: String(formData.get("name") ?? ""),
     nameEn: String(formData.get("nameEn") ?? ""),
+    nameLo: String(formData.get("nameLo") ?? ""),
     kind,
     value,
     startDay: String(formData.get("startDay") ?? "").trim(),

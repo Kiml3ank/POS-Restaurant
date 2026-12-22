@@ -1,7 +1,7 @@
 "use server";
 
 import { countKey } from "@/lib/i18n/translate";
-import { buildMenuTranslations, DISH_LANGUAGES } from "@/lib/menu-i18n";
+import { DISH_LANGUAGES } from "@/lib/menu-i18n";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -171,7 +171,10 @@ export async function saveCategoryAction(
     id: optionalText(formData.get("id")),
     name: String(formData.get("name") ?? ""),
     owner: ownerFromForm(formData),
-    translations: buildMenuTranslations({ en: { name: String(formData.get("nameEn") ?? "") } }),
+    translations: {
+      en: { name: String(formData.get("nameEn") ?? "") },
+      lo: { name: String(formData.get("nameLo") ?? "") },
+    },
   });
 
   if (!result.ok) {
@@ -205,9 +208,9 @@ export async function saveMenuItemAction(
      * เพราะห้ามเชื่อตัวเลขที่ client แปลงมาให้ (กฎเดียวกับตอนรับเงินในบทที่ 11)
      */
     basePriceText: String(formData.get("basePrice") ?? ""),
-    translations: buildMenuTranslations({
+    translations: {
       en: { name: String(formData.get("nameEn") ?? ""), description: String(formData.get("descriptionEn") ?? "") },
-      // ภาษาเฉพาะชื่อเมนู (ไทย/ลาว/จีน/เกาหลี · 2026-11-07) — ต้องส่งครบทุกภาษา ไม่งั้นคำแปลที่ไม่ได้ส่งหาย
+      // ภาษาเฉพาะชื่อเมนู (ไทย/ลาว/จีน/เกาหลี · 2026-11-07) — ช่องว่าง = ลบคำแปลภาษานั้น
       ...Object.fromEntries(
         DISH_LANGUAGES.map((lang) => [
           lang,
@@ -217,7 +220,7 @@ export async function saveMenuItemAction(
           },
         ]),
       ),
-    }),
+    },
   });
 
   if (!result.ok) {
@@ -300,10 +303,16 @@ export async function saveModifierGroupAction(
       id: optionalText(formData.getAll("modifierId")[index]),
       name: String(name),
       priceDeltaText: String(formData.getAll("modifierPrice")[index] ?? "0"),
-      translations: buildMenuTranslations({ en: { name: String(formData.getAll("modifierNameEn")[index] ?? "") } }),
+      translations: {
+        en: { name: String(formData.getAll("modifierNameEn")[index] ?? "") },
+        lo: { name: String(formData.getAll("modifierNameLo")[index] ?? "") },
+      },
     })),
     owner: ownerFromForm(formData),
-    translations: buildMenuTranslations({ en: { name: String(formData.get("nameEn") ?? "") } }),
+    translations: {
+      en: { name: String(formData.get("nameEn") ?? "") },
+      lo: { name: String(formData.get("nameLo") ?? "") },
+    },
   });
 
   if (!result.ok) {
@@ -634,6 +643,7 @@ export async function updateBusinessInfoAction(
     taxId: String(formData.get("taxId") ?? ""),
     branchName: String(formData.get("branchName") ?? ""),
     branchNameEn: String(formData.get("branchNameEn") ?? ""),
+    branchNameLo: String(formData.get("branchNameLo") ?? ""),
     addressLine: String(formData.get("addressLine") ?? ""),
     phone: String(formData.get("phone") ?? ""),
     receiptFooter: String(formData.get("receiptFooter") ?? ""),

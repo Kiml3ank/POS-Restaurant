@@ -19,7 +19,7 @@ export function branchDisplayName(
   return localizedMenuText(branch.name, branch.translations, locale);
 }
 
-/** ค่าเดิมของช่อง "ชื่อภาษาอังกฤษ" ในฟอร์มหลังร้าน */
-export function branchEnglishName(translations: unknown): string {
-  return readMenuTranslation(translations, "en", "name") ?? "";
+/** ค่าเดิมของช่อง "ชื่อภาษาอังกฤษ/ลาว" ในฟอร์มหลังร้าน */
+export function branchTranslatedName(translations: unknown, lang: "en" | "lo"): string {
+  return readMenuTranslation(translations, lang, "name") ?? "";
 }
